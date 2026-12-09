@@ -34,7 +34,6 @@ public final class DbFailures {
             "PessimisticLockException",
             "PessimisticLockingFailureException",
             "CannotAcquireLockException",
-            "PessimisticLockException",
             "QueryTimeoutException",
             "LockAcquisitionException",
             "DeadlockLoserDataAccessException",

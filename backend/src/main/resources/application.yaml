@@ -159,6 +159,10 @@ mastersmith:
     initial-admin-password: ${MASTERSMITH_AUTH_INITIAL_ADMIN_PASSWORD:}
     refresh-token-cleanup-retention: ${MASTERSMITH_AUTH_REFRESH_TOKEN_CLEANUP_RETENTION:7d}
     refresh-token-cleanup-cron: ${MASTERSMITH_AUTH_REFRESH_TOKEN_CLEANUP_CRON:0 30 3 * * *}
+  invitation:
+    validity: ${MASTERSMITH_INVITATION_VALIDITY:24h}
+    retention: ${MASTERSMITH_INVITATION_RETENTION:90d}
+    cleanup-cron: ${MASTERSMITH_INVITATION_CLEANUP_CRON:0 45 3 * * *}
   mail:
     from: ${MASTERSMITH_MAIL_FROM:}
     from-name: ${MASTERSMITH_MAIL_FROM_NAME:}
