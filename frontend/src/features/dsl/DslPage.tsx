@@ -31,7 +31,7 @@ import { useI18n } from '../../app/i18n/I18nContext'
 import { ConfirmDialog, Mark, NoticeBar, type Notice } from '../../shared/admin/adminParts'
 import { dispositionName, saveBlob } from '../../shared/admin/download'
 import { api, apiResponse, type ApiResult } from '../../shared/api/apiClient'
-import { Time } from '../../shared/ui/Time'
+import { Time, useMinuteText } from '../../shared/ui/Time'
 
 interface UserRef {
   userId: string
@@ -125,6 +125,7 @@ function counts(changes: string[]) {
 /** DSL の管理（UI-750〜UI-760）。 */
 export function DslPage() {
   const { t } = useI18n()
+  const minuteText = useMinuteText()
   const toast = useToast()
   const [tab, setTab] = useState(0)
   const [status, setStatus] = useState<Status | null>(null)
@@ -393,7 +394,7 @@ export function DslPage() {
             {t('dsl.confirm.current', {
               source: t(`dsl.source.${status.preview.source}`),
               by: status.preview.by?.email ?? t('dsl.unknownUser'),
-              at: status.preview.at,
+              at: minuteText(status.preview.at),
             })}
           </p>
         </ConfirmDialog>
@@ -1029,6 +1030,7 @@ function HistoryTab({
   onDownloadApplied: () => void
 }) {
   const { t } = useI18n()
+  const minuteText = useMinuteText()
   return (
     <div className="ms-page">
       <h2>{t('dsl.history.heading')}</h2>
@@ -1080,7 +1082,7 @@ function HistoryTab({
                         size="sm"
                         variant="secondary"
                         aria-disabled={busy}
-                        aria-label={t('dsl.history.restoreFor', { at: h.at })}
+                        aria-label={t('dsl.history.restoreFor', { at: minuteText(h.at) })}
                         onClick={() => !busy && onRestore(h)}
                       >
                         {t('dsl.history.restore')}

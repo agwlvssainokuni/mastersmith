@@ -29,6 +29,12 @@ export function Time({ value }: { value: string | null | undefined }) {
   return <time dateTime={value}>{formatMinute(value, state.zone)}</time>
 }
 
+/** 文の中に差し込む時刻（表示のタイムゾーンで分まで。タイムゾーンが決まるまでは元の値）。 */
+export function useMinuteText(): (value: string) => string {
+  const { state } = useDisplayTimeZone()
+  return (value) => (state.status === 'ready' ? formatMinute(value, state.zone) : value)
+}
+
 /** NULL の表示（UI-047）。 */
 export function NullValue() {
   const { t } = useI18n()

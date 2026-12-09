@@ -473,7 +473,7 @@ describe('スキーマの読み込み', () => {
     let dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText(/スキーマを読み込むと、今のプレビューは/)).toBeInTheDocument()
     expect(
-      within(dialog).getByText('今のプレビュー: アップロード・不明・2026-12-02T00:00:00Z'),
+      within(dialog).getByText('今のプレビュー: アップロード・不明・2026-12-02 09:00 +09:00'),
     ).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'やめる' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
@@ -607,7 +607,7 @@ describe('適用の履歴', () => {
     await waitFor(() => expect(clickSpy).toHaveBeenCalled())
     expect((clickSpy.mock.contexts[0] as HTMLAnchorElement).download).toBe('applied.yaml')
 
-    const restoreButton = () => button('2026-11-01T00:00:00Z の版をプレビューに戻す')
+    const restoreButton = () => button('2026-11-01 09:00 +09:00 の版をプレビューに戻す')
     await userEvent.click(restoreButton())
     let dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText(/戻すと、今のプレビューは履歴の版に/)).toBeInTheDocument()
