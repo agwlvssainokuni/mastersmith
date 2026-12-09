@@ -17,15 +17,17 @@ package cherry.mastersmith.auth;
 
 import cherry.mastersmith.common.persistence.JdbcTimes;
 import cherry.mastersmith.common.persistence.RowLocks;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Optional;
-import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** ログインの連続失敗とロックの状態（{@code login_attempt_states}。IDB-010）。 */
 @Repository
 public class LoginAttemptRepository {
+
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     /** ダミーの行の数（ID は -1〜-8）。 */
     static final int DUMMY_ROWS = 8;
@@ -76,7 +78,7 @@ public class LoginAttemptRepository {
         if (free.isPresent()) {
             return free.get();
         }
-        long id = -1L - ThreadLocalRandom.current().nextInt(DUMMY_ROWS);
+        long id = -1L - RANDOM.nextInt(DUMMY_ROWS);
         return lock(id).orElseThrow();
     }
 

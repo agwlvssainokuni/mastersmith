@@ -1,0 +1,24 @@
+# Copyright 2026 agwlvssainokuni
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# 秘密情報の検出（PLT-093）。誤検知の除外は、秘密情報でないと確かめたものだけを、パスと値の形の両方で絞って書く。
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "テスト専用の署名鍵（文字列 test-signing-key-for-mastersmith-32 を Base64 にしたもの。秘密情報ではない）"
+paths = ['''backend/src/test/java/cherry/mastersmith/support/WebIntegrationTest\.java''']
+regexes = ['''dGVzdC1zaWduaW5nLWtleS1mb3ItbWFzdGVyc21pdGgtMzI=''']
+condition = "AND"

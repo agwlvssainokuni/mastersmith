@@ -18,9 +18,14 @@ import org.springframework.boot.gradle.plugin.SpringBootPlugin
 plugins {
     alias(libs.plugins.spotless)
     jacoco
+    alias(libs.plugins.spotbugs)
     java
     war
     alias(libs.plugins.spring.boot)
+}
+
+dependencyLocking {
+    lockAllConfigurations()
 }
 
 java {
@@ -48,6 +53,7 @@ dependencies {
 
     runtimeOnly("com.h2database:h2")
     implementation(libs.otel.logback.appender)
+    spotbugsPlugins(libs.findsecbugs)
     runtimeOnly(libs.postgresql)
     runtimeOnly(libs.mariadb)
     runtimeOnly("com.mysql:mysql-connector-j")
@@ -281,6 +287,43 @@ val coverageCheck by tasks.registering(JacocoCoverageVerification::class) {
             element = "PACKAGE"
             limit { counter = "LINE"; minimum = "0.80".toBigDecimal() }
             limit { counter = "BRANCH"; minimum = "0.70".toBigDecimal() }
+        }
+    }
+}
+
+// ---- 安全の検査（SpotBugs＋FindSecBugs。本体だけ。PLT-093） ----
+spotbugs {
+    toolVersion.set(libs.versions.spotbugs.tool.get())
+    ignoreFailures.set(true)
+    excludeFilter.set(file("config/spotbugs-exclude.xml"))
+}
+
+tasks.named<com.github.spotbugs.snom.SpotBugsTask>("spotbugsTest") {
+    enabled = false
+}
+
+tasks.named<com.github.spotbugs.snom.SpotBugsTask>("spotbugsMain") {
+    reports.create("xml") { required.set(true) }
+    reports.create("html") { required.set(true) }
+}
+
+// 確からしさ 1（High）か、パターンが SQL_・PREDICTABLE_RANDOM・SMTP_HEADER_INJECTION の指摘で失敗にする。ほかは警告だけ
+val spotbugsGate by tasks.registering {
+    group = "verification"
+    description = "SpotBugs の指摘のうち統合を止めるものがあれば失敗にする"
+    dependsOn("spotbugsMain")
+    doLast {
+        val report = layout.buildDirectory.file("reports/spotbugs/main.xml").get().asFile
+        val text = report.readText()
+        val bugs = Regex("<BugInstance [^>]*>").findAll(text).map { it.value }.toList()
+        val blocking = bugs.filter {
+            val type = Regex("type=\"([^\"]+)\"").find(it)?.groupValues?.get(1) ?: ""
+            val priority = Regex("priority=\"(\\d)\"").find(it)?.groupValues?.get(1)
+            priority == "1" || type.startsWith("SQL_") || type == "PREDICTABLE_RANDOM" || type == "SMTP_HEADER_INJECTION"
+        }
+        if (bugs.isNotEmpty()) logger.warn("SpotBugs の指摘: ${bugs.size} 件（統合を止めるもの ${blocking.size} 件）。$report")
+        if (blocking.isNotEmpty()) {
+            throw GradleException("SpotBugs が統合を止める指摘を出しました:\n" + blocking.joinToString("\n"))
         }
     }
 }

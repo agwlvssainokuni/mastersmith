@@ -17,6 +17,7 @@
 plugins {
     alias(libs.plugins.spring.boot) apply false
     alias(libs.plugins.spotless) apply false
+    alias(libs.plugins.spotbugs) apply false
 }
 
 // ---- 1コマンドの検査（PLT-090・PLT-091）。段を順に流し、失敗したら後ろの段を流さない ----
@@ -123,11 +124,57 @@ val verifyCoverage by tasks.registering {
     mustRunAfter(verifyIntegrationTest)
 }
 
+val verifySecurity by tasks.registering {
+    group = "verification"
+    description = "8: 安全の検査（SpotBugs＋FindSecBugs・OSV-Scanner・Gitleaks）"
+    dependsOn(":backend:spotbugsGate")
+    mustRunAfter(verifyCoverage)
+    doLast {
+        // 秘密情報（履歴全体）
+        try {
+            run("gitleaks", "git", "--no-banner", "--redact", "-c", ".gitleaks.toml", ".")
+        } catch (e: GradleException) {
+            throw GradleException("Gitleaks が秘密情報を見つけました（または gitleaks がありません）。\n${e.message}")
+        }
+        // 依存の脆弱性
+        val buildTools = file("config/npm-build-tools.txt").readLines().map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
+        val process = ProcessBuilder("osv-scanner", "scan", "--format", "json",
+            "--lockfile", "backend/gradle.lockfile", "--lockfile", "frontend/package-lock.json",
+            "--lockfile", "vendor/make-you-chic-ui/package-lock.json")
+            .directory(rootDir).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        val json = process.inputStream.bufferedReader().readText()
+        process.waitFor()
+        @Suppress("UNCHECKED_CAST")
+        val root = groovy.json.JsonSlurper().parseText(json.ifBlank { "{}" }) as Map<String, Any?>
+        val blocking = mutableListOf<String>()
+        val warnings = mutableListOf<String>()
+        for (result in (root["results"] as List<Map<String, Any?>>?).orEmpty()) {
+            val source = ((result["source"] as Map<String, Any?>?)?.get("path") as String?).orEmpty()
+            for (pkg in (result["packages"] as List<Map<String, Any?>>?).orEmpty()) {
+                val info = pkg["package"] as Map<String, Any?>
+                val name = info["name"] as String
+                val dev = (pkg["dependency_groups"] as List<*>?)?.contains("dev") == true
+                for (group in (pkg["groups"] as List<Map<String, Any?>>?).orEmpty()) {
+                    val ids = (group["ids"] as List<*>).joinToString(",")
+                    val severity = (group["max_severity"] as String?)?.toDoubleOrNull()
+                    val line = "$name ${info["version"]} $ids (CVSS ${severity ?: "?"}) ${source.substringAfterLast('/')}"
+                    val high = severity != null && severity >= 7.0
+                    val malicious = ids.split(",").any { it.startsWith("MAL-") }
+                    if (malicious || (high && (!dev || name in buildTools))) blocking += line else warnings += line
+                }
+            }
+        }
+        if (warnings.isNotEmpty()) logger.warn("依存の脆弱性（警告だけ）:\n" + warnings.joinToString("\n"))
+        if (blocking.isNotEmpty()) throw GradleException("依存の脆弱性（統合を止める）:\n" + blocking.joinToString("\n"))
+    }
+}
+
 val verifyArtifact by tasks.registering {
     group = "verification"
     description = "9: 成果物（実行可能 WAR の中身・JSON Schema の一致・移行の数・素材の一致）"
     dependsOn(":backend:bootWar")
-    mustRunAfter(verifyIntegrationTest, verifyCoverage)
+    mustRunAfter(verifyIntegrationTest, verifyCoverage, verifySecurity)
     doLast {
         val war = file("backend/build/libs/mastersmith.war")
         val entries = java.util.zip.ZipFile(war).use { zip ->
@@ -165,13 +212,14 @@ tasks.register("verify") {
     group = "verification"
     description = "統合の前の全件の検査"
     dependsOn(verifyPrepare, verifyFormat, verifyLint, verifyLicense, verifyBuild, verifyUnitTest, verifyIntegrationTest,
-        verifyCoverage, verifyArtifact)
+        verifyCoverage, verifySecurity, verifyArtifact)
 }
 
 tasks.register("verifyQuick") {
     group = "verification"
     description = "統合の前の速い入口（結合テストを外す）"
-    dependsOn(verifyPrepare, verifyFormat, verifyLint, verifyLicense, verifyBuild, verifyUnitTest, verifyArtifact)
+    dependsOn(verifyPrepare, verifyFormat, verifyLint, verifyLicense, verifyBuild, verifyUnitTest, verifySecurity,
+        verifyArtifact)
 }
 
 verifyLint { mustRunAfter(verifyPrepare) }

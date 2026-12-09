@@ -1,0 +1,9 @@
+# 成果物を作る道具（開発用の依存のうち、High 以上で統合を止めるもの。PLT-093）
+vite
+rollup
+rolldown
+esbuild
+typescript
+@vitejs/plugin-react
+lightningcss
+postcss

@@ -29,3 +29,5 @@
 | 2026-12-10 | 検査の入口（verify・verifyQuick）は、準備・フォーマット（Spotless・Prettier）・リンタ（oxlint）・ライセンスヘッダー・ビルド・単体・結合・成果物の段で作る。カバレッジの下限（JaCoCo）と安全の検査（SpotBugs・OSV-Scanner・Gitleaks）、ESLint・Stylelint は後で足す | まず統合の前の関門を通せる形にする。足していない段は残りの作業に記録する |
 | 2026-12-10 | メソッドの追跡（TRACE）の引数と戻り値は、数・真偽・列挙・集まりの数と、このアプリの record でない型で toString を自分で書いたものだけを値で出し、ほか（文字列・JSON の木・record）は「型の名前[***]」にする | 文字列の引数（パスワード・メールアドレス）や要求の本文を TRACE に出さないため。型ごとの伏せ字に頼るより漏れが少ない |
 | 2026-12-10 | ログの外部エクスポートは OpenTelemetry の Logback の橋渡し（opentelemetry-logback-appender 2.34.0-alpha）を、エクスポートが有効なときだけ root に足す。4つのキーの伏せ字は、送る前の最初の LogRecordProcessor で行う | Spring Boot は送り手は作るが、Logback の出力をつながないため |
+| 2026-12-10 | SpotBugs の業務データの SQL（SQL_INJECTION_JDBC など）は、識別子を DSL の名前と照らして引用符で囲み、値をすべてバインドする作り（BIZ-016）のため、クラスとパターンで絞って理由を書いて外す。CSRF の2件（Bearer の API・/error）も同じ | 規範は SQL_ を優先度によらず失敗にするが、誤検知は理由を書いて外してよい（PLT-093） |
+| 2026-12-10 | テストの署名鍵は Gitleaks の除外に、パスと値の両方で絞って書く | 秘密情報ではない（テスト用の決まった文字列） |

@@ -46,6 +46,13 @@ jobs:
         with:
           node-version: '26'
       - uses: gradle/actions/setup-gradle@v4
+      - name: 安全の検査の道具（版を固定）
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz -C "$HOME/bin" gitleaks
+          curl -sSfL -o "$HOME/bin/osv-scanner" https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          chmod +x "$HOME/bin/osv-scanner"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
       - name: verify
         env:
           IT_FORKS: ${{ github.event.inputs.it_forks || '3' }}
