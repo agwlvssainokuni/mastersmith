@@ -9,6 +9,10 @@ spring:
     # Spring Security の既定の利用者を作らない（生成したパスワードをログに出さないため。PLT-023）
     exclude:
       - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+      # メールの送信の部品は設定の状態を確かめてから自前で作る（USR-027）
+      - org.springframework.boot.mail.autoconfigure.MailSenderAutoConfiguration
+      - org.springframework.boot.mail.autoconfigure.MailSenderValidatorAutoConfiguration
+      - org.springframework.boot.mail.autoconfigure.MailHealthContributorAutoConfiguration
   threads:
     virtual:
       enabled: false
@@ -155,5 +159,8 @@ mastersmith:
     initial-admin-password: ${MASTERSMITH_AUTH_INITIAL_ADMIN_PASSWORD:}
     refresh-token-cleanup-retention: ${MASTERSMITH_AUTH_REFRESH_TOKEN_CLEANUP_RETENTION:7d}
     refresh-token-cleanup-cron: ${MASTERSMITH_AUTH_REFRESH_TOKEN_CLEANUP_CRON:0 30 3 * * *}
+  mail:
+    from: ${MASTERSMITH_MAIL_FROM:}
+    from-name: ${MASTERSMITH_MAIL_FROM_NAME:}
   security:
     content-security-policy: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"

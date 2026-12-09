@@ -4,11 +4,13 @@ cherry-mustache = "0.1.1"
 nimbus-jose-jwt = "10.11"
 spotless = "8.12.0"
 palantir-java-format = "2.103.0"
+greenmail = "2.1.17"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
 cherry-mustache = { module = "cherry.mustache:cherry-mustache-core", version.ref = "cherry-mustache" }
 nimbus-jose-jwt = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimbus-jose-jwt" }
+greenmail-junit5 = { module = "com.icegreen:greenmail-junit5", version.ref = "greenmail" }
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
