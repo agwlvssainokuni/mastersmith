@@ -18,6 +18,7 @@ import { authMessages } from '../../features/auth/messages'
 import { myPermissionsMessages } from '../../features/mypermissions/messages'
 import { preferencesMessages } from '../../features/preferences/messages'
 import { registrationMessages } from '../../features/registration/messages'
+import { tablesMessages } from '../../features/tables/messages'
 import { en } from './messages/en'
 import { ja } from './messages/ja'
 import type { Language, Messages } from './types'
@@ -29,6 +30,7 @@ const sources: { ja: Messages; en: Messages }[] = [
   registrationMessages,
   preferencesMessages,
   myPermissionsMessages,
+  tablesMessages,
 ]
 
 export function registerMessages(source: { ja: Messages; en: Messages }) {
