@@ -44,15 +44,27 @@ export function TargetTree({ label, items, selectedId, onSelect, onToggle, loadi
     <nav aria-label={label} className="ms-tree">
       <ul>
         {items.map((item) => (
-          <Node key={item.id} item={item} selectedId={selectedId} onSelect={onSelect} onToggle={onToggle}
-            loadingText={loadingText} />
+          <Node
+            key={item.id}
+            item={item}
+            selectedId={selectedId}
+            onSelect={onSelect}
+            onToggle={onToggle}
+            loadingText={loadingText}
+          />
         ))}
       </ul>
     </nav>
   )
 }
 
-function Node({ item, selectedId, onSelect, onToggle, loadingText }: Omit<Props, 'label' | 'items'> & { item: TreeItem }) {
+function Node({
+  item,
+  selectedId,
+  onSelect,
+  onToggle,
+  loadingText,
+}: Omit<Props, 'label' | 'items'> & { item: TreeItem }) {
   const { t } = useI18n()
   return (
     <li>
@@ -62,7 +74,11 @@ function Node({ item, selectedId, onSelect, onToggle, loadingText }: Omit<Props,
             type="button"
             className="ms-tree-toggle"
             aria-expanded={Boolean(item.expanded)}
-            aria-label={item.expanded ? t('tree.collapse', { label: item.label }) : t('tree.expand', { label: item.label })}
+            aria-label={
+              item.expanded
+                ? t('tree.collapse', { label: item.label })
+                : t('tree.expand', { label: item.label })
+            }
             onClick={() => onToggle(item.id)}
           >
             {item.expanded ? '▾' : '▸'}
@@ -90,8 +106,14 @@ function Node({ item, selectedId, onSelect, onToggle, loadingText }: Omit<Props,
             <li className="ms-muted">{t('tree.noChildren')}</li>
           ) : (
             item.children.map((child) => (
-              <Node key={child.id} item={child} selectedId={selectedId} onSelect={onSelect} onToggle={onToggle}
-                loadingText={loadingText} />
+              <Node
+                key={child.id}
+                item={child}
+                selectedId={selectedId}
+                onSelect={onSelect}
+                onToggle={onToggle}
+                loadingText={loadingText}
+              />
             ))
           )}
         </ul>

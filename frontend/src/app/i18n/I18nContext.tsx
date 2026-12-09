@@ -28,7 +28,11 @@ interface I18nValue {
 
 const I18nContext = createContext<I18nValue | null>(null)
 
-export function translate(language: Language, key: string, params?: Record<string, string | number>): string {
+export function translate(
+  language: Language,
+  key: string,
+  params?: Record<string, string | number>,
+): string {
   const value = allMessages[language][key] ?? allMessages.ja[key]
   return value === undefined ? key : format(value, params)
 }

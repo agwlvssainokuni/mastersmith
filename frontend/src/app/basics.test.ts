@@ -18,7 +18,15 @@ import { describe, expect, it } from 'vitest'
 import { decideRoute, type RouteSpec } from './routing/decideRoute'
 import { format } from './i18n/format'
 import { missingKeys } from './i18n/registry'
-import { currentAdminItem, currentBusinessId, nodeIcon, nodeLabel, prune, tablesPath, type NavNode } from './shell/navigation'
+import {
+  currentAdminItem,
+  currentBusinessId,
+  nodeIcon,
+  nodeLabel,
+  prune,
+  tablesPath,
+  type NavNode,
+} from './shell/navigation'
 import { DISPLAY_SETTINGS_KEY, loadStored, saveStored } from './display/displaySettings'
 import { formatMinute } from './time/DisplayTimeZone'
 
@@ -32,7 +40,10 @@ const routes: RouteSpec[] = [
 describe('decideRoute', () => {
   it('振り分ける（UI-023）', () => {
     expect(decideRoute(routes, '/', false, false)).toEqual({ kind: 'redirect', to: '/login' })
-    expect(decideRoute(routes, '/no-such', false, false)).toEqual({ kind: 'redirect', to: '/login' })
+    expect(decideRoute(routes, '/no-such', false, false)).toEqual({
+      kind: 'redirect',
+      to: '/login',
+    })
     expect(decideRoute(routes, '/no-such', true, false).kind).toBe('notFound')
     expect(decideRoute(routes, '/admin/users', true, false).kind).toBe('forbidden')
     expect(decideRoute(routes, '/Admin/Users/', true, true).kind).toBe('page')
@@ -63,7 +74,11 @@ const node = (id: string, extra: Partial<NavNode> = {}): NavNode => ({
 
 describe('navigation', () => {
   it('名前・アイコン・今の項目を決める', () => {
-    const leaf = node('0.0', { table: { schemaName: 's', tableName: 't' }, navigable: true, tableKind: 'TABLE' })
+    const leaf = node('0.0', {
+      table: { schemaName: 's', tableName: 't' },
+      navigable: true,
+      tableKind: 'TABLE',
+    })
     expect(nodeLabel(leaf, 'ja', '（名前なし）')).toBe('t')
     expect(nodeLabel(node('x', { label: { ja: ' ', en: 'E' } }), 'ja', '-')).toBe('E')
     expect(nodeIcon(leaf)).toBe('table')

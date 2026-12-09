@@ -40,7 +40,10 @@ export function useTableRef(): TableRef | null {
   return { schema, table, item: params.get('item') }
 }
 
-export type DefState = { status: 'loading' } | { status: 'failed'; failure: Failure } | { status: 'ready'; def: Definition }
+export type DefState =
+  | { status: 'loading' }
+  | { status: 'failed'; failure: Failure }
+  | { status: 'ready'; def: Definition }
 
 /** 定義を読む（用途つき）。403 では業務のメニューと作業ロールを読み直す。 */
 export function useDefinition(ref: TableRef | null, purpose: 'VIEW' | 'CREATE' | 'UPDATE') {
@@ -51,21 +54,27 @@ export function useDefinition(ref: TableRef | null, purpose: 'VIEW' | 'CREATE' |
   resetMemory(`${authEpoch}:${workRoleEpoch}`)
   useEffect(() => {
     if (!ref) {
-      setState({ status: 'failed', failure: { status: 404, code: 'BUSINESS_TABLE_NOT_FOUND', networkError: false } })
+      setState({
+        status: 'failed',
+        failure: { status: 404, code: 'BUSINESS_TABLE_NOT_FOUND', networkError: false },
+      })
       return
     }
     let alive = true
     setState({ status: 'loading' })
-    void call<Definition>('POST', '/api/tables/definition', { schema: ref.schema, table: ref.table, purpose })
-      .then((r) => {
-        if (!alive) return
-        if (r.ok) {
-          setState({ status: 'ready', def: r.data })
-        } else {
-          if (r.status === 403) reloadAll()
-          setState({ status: 'failed', failure: failureOf(r) })
-        }
-      })
+    void call<Definition>('POST', '/api/tables/definition', {
+      schema: ref.schema,
+      table: ref.table,
+      purpose,
+    }).then((r) => {
+      if (!alive) return
+      if (r.ok) {
+        setState({ status: 'ready', def: r.data })
+      } else {
+        if (r.status === 403) reloadAll()
+        setState({ status: 'failed', failure: failureOf(r) })
+      }
+    })
     return () => {
       alive = false
     }

@@ -17,8 +17,18 @@
 import { api, type ApiResult } from '../../shared/api/apiClient'
 
 export type ValueType =
-  | 'STRING' | 'INTEGER' | 'BIG_INTEGER' | 'DECIMAL' | 'BOOLEAN' | 'DATE' | 'DATETIME' | 'DATETIME_TZ' | 'TIME'
-  | 'TIME_TZ' | 'BINARY' | 'OTHER'
+  | 'STRING'
+  | 'INTEGER'
+  | 'BIG_INTEGER'
+  | 'DECIMAL'
+  | 'BOOLEAN'
+  | 'DATE'
+  | 'DATETIME'
+  | 'DATETIME_TZ'
+  | 'TIME'
+  | 'TIME_TZ'
+  | 'BINARY'
+  | 'OTHER'
 
 export interface Label {
   ja: string | null
@@ -129,7 +139,12 @@ const READ_LIMIT = 65_536
 const WRITE_LIMIT = 4_194_304
 
 /** 本文の大きさを送る前に測り、上限を超えたら 413 と同じ扱いにする（UI-402）。 */
-export async function call<T>(method: string, path: string, body: unknown, write = false): Promise<ApiResult<T>> {
+export async function call<T>(
+  method: string,
+  path: string,
+  body: unknown,
+  write = false,
+): Promise<ApiResult<T>> {
   const text = JSON.stringify(body)
   const size = new TextEncoder().encode(text).length
   if (size > (write ? WRITE_LIMIT : READ_LIMIT)) {
@@ -138,7 +153,11 @@ export async function call<T>(method: string, path: string, body: unknown, write
   return api<T>(method, path, text, { 'Content-Type': 'application/json' })
 }
 
-export function labelText(label: Label | null | undefined, language: 'ja' | 'en', fallback: string): string {
+export function labelText(
+  label: Label | null | undefined,
+  language: 'ja' | 'en',
+  fallback: string,
+): string {
   const other = language === 'ja' ? 'en' : 'ja'
   for (const v of [label?.[language], label?.[other]]) {
     if (v && v.trim() !== '') return v

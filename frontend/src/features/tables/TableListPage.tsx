@@ -15,7 +15,17 @@
  */
 
 import {
-  Alert, Button, Checkbox, Dropdown, FormField, Select, Table, TextInput, Tooltip, useToast, type MenuItem,
+  Alert,
+  Button,
+  Checkbox,
+  Dropdown,
+  FormField,
+  Select,
+  Table,
+  TextInput,
+  Tooltip,
+  useToast,
+  type MenuItem,
   type TableColumn,
 } from 'make-you-chic-ui'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
@@ -29,7 +39,14 @@ import { rowLabel } from './format'
 import { getListState, putRowToken, setListState, type ListState } from './memory'
 import { checkDateTime, ValueText, ZoneNotice } from './parts'
 import { compareValues, defaultDrafts, hasCondition, readable, type Draft } from './search'
-import { call, labelText, type Definition, type Row, type SearchFieldDef, type SearchResult } from './tablesApi'
+import {
+  call,
+  labelText,
+  type Definition,
+  type Row,
+  type SearchFieldDef,
+  type SearchResult,
+} from './tablesApi'
 import { useDefinition, useTableName, useTableRef, useZoneFor } from './useTablePage'
 
 type RowWithIndex = Row & { index: number }
@@ -40,7 +57,14 @@ export function TableListPage() {
   const { state: defState, reload } = useDefinition(ref, 'VIEW')
   if (defState.status === 'failed') return <ErrorView failure={defState.failure} onRetry={reload} />
   if (defState.status === 'loading' || !ref) return <Loading />
-  return <ListView key={`${ref.schema}\u0000${ref.table}`} def={defState.def} item={ref.item} reloadDef={reload} />
+  return (
+    <ListView
+      key={`${ref.schema}\u0000${ref.table}`}
+      def={defState.def}
+      item={ref.item}
+      reloadDef={reload}
+    />
+  )
 }
 
 function Loading() {
@@ -66,13 +90,22 @@ function initialState(def: Definition): ListState {
   }
 }
 
-function ListView({ def, item, reloadDef }: { def: Definition; item: string | null; reloadDef: () => void }) {
+function ListView({
+  def,
+  item,
+  reloadDef,
+}: {
+  def: Definition
+  item: string | null
+  reloadDef: () => void
+}) {
   const { t, language } = useI18n()
   const navigate = useNavigate()
   const toast = useToast()
   const tableName = useTableName(def)
-  const needsZone = def.listColumns.some((c) => c.valueType === 'DATETIME_TZ')
-    || def.searchFields.some((f) => f.valueType === 'DATETIME_TZ')
+  const needsZone =
+    def.listColumns.some((c) => c.valueType === 'DATETIME_TZ') ||
+    def.searchFields.some((f) => f.valueType === 'DATETIME_TZ')
   const { wait, zone } = useZoneFor(needsZone)
   const [state, setState] = useState<ListState>(() => initialState(def))
   const [drafts, setDrafts] = useState<Record<string, Draft>>(state.conditions)
@@ -90,8 +123,12 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
 
   useEffect(() => setListState(def.schema, def.table, state), [def.schema, def.table, state])
 
-  const searchOpen = state.searchOpen ?? !(def.searchFields.length > 0 && def.searchFields.every((f) => f.collapsed))
-  const fieldByColumn = useMemo(() => new Map(def.searchFields.map((f) => [f.column, f])), [def.searchFields])
+  const searchOpen =
+    state.searchOpen ?? !(def.searchFields.length > 0 && def.searchFields.every((f) => f.collapsed))
+  const fieldByColumn = useMemo(
+    () => new Map(def.searchFields.map((f) => [f.column, f])),
+    [def.searchFields],
+  )
 
   // 送る条件（表示のタイムゾーンで時点に直す）
   const requestConditions = (source: Record<string, Draft>) => {
@@ -102,12 +139,21 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
       const conv = (v: string | undefined, end?: 'from' | 'to') => {
         if (!v) return v
         if (f.valueType !== 'DATETIME_TZ' && f.valueType !== 'DATETIME') return v
-        const c = checkDateTime(v, f.valueType === 'DATETIME_TZ' ? zone : null, t,
-          end === 'from' ? 'earlier' : end === 'to' ? 'later' : d.choice)
+        const c = checkDateTime(
+          v,
+          f.valueType === 'DATETIME_TZ' ? zone : null,
+          t,
+          end === 'from' ? 'earlier' : end === 'to' ? 'later' : d.choice,
+        )
         return c.kind === 'ok' ? c.value : v
       }
       if (f.operator === 'CHOICE') list.push({ column, values: d.values ?? [] })
-      else if (f.operator === 'RANGE') list.push({ column, from: conv(d.from, 'from') || undefined, to: conv(d.to, 'to') || undefined })
+      else if (f.operator === 'RANGE')
+        list.push({
+          column,
+          from: conv(d.from, 'from') || undefined,
+          to: conv(d.to, 'to') || undefined,
+        })
       else list.push({ column, value: conv(d.value) })
     }
     return list
@@ -138,11 +184,16 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
         }
         return
       }
-      if (r.status === 400 && r.problem.code === 'VALIDATION_FAILED' && r.problem.fieldErrors?.length) {
+      if (
+        r.status === 400 &&
+        r.problem.code === 'VALIDATION_FAILED' &&
+        r.problem.fieldErrors?.length
+      ) {
         const next: Record<string, string> = {}
         let unknownField = false
         for (const fe of r.problem.fieldErrors) {
-          if (fe.field && fieldByColumn.has(fe.field)) next[fe.field] = t(`tables.error.${fe.reason}`)
+          if (fe.field && fieldByColumn.has(fe.field))
+            next[fe.field] = t(`tables.error.${fe.reason}`)
           else unknownField = true
         }
         setErrors(next)
@@ -152,7 +203,10 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
         }
         return
       }
-      if (r.status === 400 || r.status === 409 && r.problem.code === 'BUSINESS_DEFINITION_CHANGED') {
+      if (
+        r.status === 400 ||
+        (r.status === 409 && r.problem.code === 'BUSINESS_DEFINITION_CHANGED')
+      ) {
         setWarning(t('tables.error.badRequest'))
         return
       }
@@ -164,25 +218,33 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
   // 詳細から戻ったら押した行へフォーカスを戻す（UI-427）
   useEffect(() => {
     if (!result || state.focusRow === null) return
-    const selector = state.focusKind === 'actions' ? `[data-row-actions="${state.focusRow}"] button`
-      : `[data-row-link="${state.focusRow}"]`
+    const selector =
+      state.focusKind === 'actions'
+        ? `[data-row-actions="${state.focusRow}"] button`
+        : `[data-row-link="${state.focusRow}"]`
     document.querySelector<HTMLElement>(selector)?.focus()
     setState((s) => ({ ...s, focusRow: null, focusKind: null }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result])
 
   if (failure) {
-    return <ErrorView failure={failure} onRetry={() => {
-      setFailure(null)
-      setCounter((n) => n + 1)
-    }} />
+    return (
+      <ErrorView
+        failure={failure}
+        onRetry={() => {
+          setFailure(null)
+          setCounter((n) => n + 1)
+        }}
+      />
+    )
   }
   if (wait) return <Loading />
 
   const detailAllowed = def.operations.includes('DETAIL')
   const canUpdate = def.operations.includes('UPDATE')
   const canDelete = def.operations.includes('DELETE')
-  const label = (row: Row) => rowLabel(def.listColumns, def.rowLabelColumns, { ...row.values, ...(row.key ?? {}) }, ctx)
+  const label = (row: Row) =>
+    rowLabel(def.listColumns, def.rowLabelColumns, { ...row.values, ...row.key }, ctx)
 
   const openRow = (row: RowWithIndex, kind: 'row' | 'edit', focusKind: 'link' | 'actions') => {
     if (!row.key) return
@@ -204,15 +266,22 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
         if (!v) return null
         if ([...v].length > 1000) return t('tables.error.TOO_LONG')
         if (f.valueType === 'DATETIME_TZ' || f.valueType === 'DATETIME') {
-          const c = checkDateTime(v, f.valueType === 'DATETIME_TZ' ? zone : null, t,
-            end === 'from' ? 'earlier' : end === 'to' ? 'later' : d.choice)
+          const c = checkDateTime(
+            v,
+            f.valueType === 'DATETIME_TZ' ? zone : null,
+            t,
+            end === 'from' ? 'earlier' : end === 'to' ? 'later' : d.choice,
+          )
           if (c.kind === 'error') return c.message
           if (c.kind === 'overlap') return t('tables.datetime.overlap', { zone: zone ?? '' })
           return null
         }
-        return f.operator === 'CONTAINS' || readable(f.valueType, v) ? null : t('tables.error.INVALID_VALUE')
+        return f.operator === 'CONTAINS' || readable(f.valueType, v)
+          ? null
+          : t('tables.error.INVALID_VALUE')
       }
-      const err = f.operator === 'RANGE' ? check(d.from, 'from') ?? check(d.to, 'to') : check(d.value)
+      const err =
+        f.operator === 'RANGE' ? (check(d.from, 'from') ?? check(d.to, 'to')) : check(d.value)
       if (err) {
         next[f.column] = err
         continue
@@ -220,7 +289,12 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
       if (f.operator === 'RANGE' && d.from && d.to) {
         const conv = (v: string, end: 'from' | 'to') => {
           if (f.valueType !== 'DATETIME_TZ' && f.valueType !== 'DATETIME') return v
-          const c = checkDateTime(v, f.valueType === 'DATETIME_TZ' ? zone : null, t, end === 'from' ? 'earlier' : 'later')
+          const c = checkDateTime(
+            v,
+            f.valueType === 'DATETIME_TZ' ? zone : null,
+            t,
+            end === 'from' ? 'earlier' : 'later',
+          )
           return c.kind === 'ok' ? c.value : v
         }
         if (compareValues(f.valueType, conv(d.from, 'from'), conv(d.to, 'to')) > 0) {
@@ -230,7 +304,10 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
     }
     setErrors(next)
     if (Object.keys(next).length > 0) {
-      window.setTimeout(() => firstErrorRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(), 0)
+      window.setTimeout(
+        () => firstErrorRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+        0,
+      )
       return false
     }
     return true
@@ -294,16 +371,30 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
       header: t('common.actions'),
       render: (row) => {
         if (!row.key) return null
-        const items: MenuItem[] = [{ label: t('tables.action.detail'), onClick: () => openRow(row, 'row', 'actions') }]
-        if (canUpdate) items.push({ label: t('tables.action.edit'), onClick: () => openRow(row, 'edit', 'actions') })
-        if (canDelete) items.push({ label: t('tables.action.delete'), onClick: () => setDeleting(row) })
+        const items: MenuItem[] = [
+          { label: t('tables.action.detail'), onClick: () => openRow(row, 'row', 'actions') },
+        ]
+        if (canUpdate)
+          items.push({
+            label: t('tables.action.edit'),
+            onClick: () => openRow(row, 'edit', 'actions'),
+          })
+        if (canDelete)
+          items.push({ label: t('tables.action.delete'), onClick: () => setDeleting(row) })
         return (
           <span data-row-actions={row.index}>
             <Dropdown
               placement="bottom-end"
               items={items}
               trigger={
-                <Button size="sm" variant="ghost" aria-label={t('common.actionsFor', { label: t('common.actions'), row: label(row) })}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={t('common.actionsFor', {
+                    label: t('common.actions'),
+                    row: label(row),
+                  })}
+                >
                   {t('common.actions')}
                 </Button>
               }
@@ -319,7 +410,8 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
   const from = rows.length > 0 ? (state.page - 1) * state.size + 1 : 0
   const to = from + rows.length - 1
   const conditionCount = Object.values(state.conditions).filter(hasCondition).length
-  const canWriteSomething = !def.view && def.detailColumns.some((c) => c.editableOnCreate || c.editableOnUpdate)
+  const canWriteSomething =
+    !def.view && def.detailColumns.some((c) => c.editableOnCreate || c.editableOnUpdate)
 
   const onDeleteOutcome = (outcome: DeleteOutcome) => {
     setDeleting(null)
@@ -341,18 +433,28 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
       <div className="ms-page-head">
         <h1>{tableName}</h1>
         {def.operations.includes('CREATE') && (
-          <Button variant="primary" onClick={() => navigate(tablesPath('new', def.schema, def.table, item))}>
+          <Button
+            variant="primary"
+            onClick={() => navigate(tablesPath('new', def.schema, def.table, item))}
+          >
             {t('tables.create')}
           </Button>
         )}
       </div>
-      <div className="ms-visually-hidden" aria-live="polite">{announce}</div>
+      <div className="ms-visually-hidden" aria-live="polite">
+        {announce}
+      </div>
       {def.listColumns.some((c) => c.valueType === 'DATETIME_TZ') && <ZoneNotice />}
-      {def.restrictionReason === 'VIEW' && <Alert variant="info">{t('tables.restriction.view')}</Alert>}
-      {(def.restrictionReason === 'NO_PRIMARY_KEY' || def.restrictionReason === 'PRIMARY_KEY_HIDDEN') && (
+      {def.restrictionReason === 'VIEW' && (
+        <Alert variant="info">{t('tables.restriction.view')}</Alert>
+      )}
+      {(def.restrictionReason === 'NO_PRIMARY_KEY' ||
+        def.restrictionReason === 'PRIMARY_KEY_HIDDEN') && (
         <Alert variant="info">{t('tables.restriction.noKey')}</Alert>
       )}
-      {!def.writeConfigured && canWriteSomething && <Alert variant="info">{t('tables.restriction.noWrite')}</Alert>}
+      {!def.writeConfigured && canWriteSomething && (
+        <Alert variant="info">{t('tables.restriction.noWrite')}</Alert>
+      )}
       {warning && <Alert variant="warning">{warning}</Alert>}
       {def.searchFields.length > 0 && (
         <div className="ms-search">
@@ -369,12 +471,21 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
           <div id="ms-search-panel" hidden={!searchOpen} ref={firstErrorRef}>
             <form noValidate onSubmit={submit} className="ms-search-form">
               {def.searchFields.map((f) => (
-                <SearchInput key={f.column} field={f} draft={drafts[f.column] ?? {}} error={errors[f.column]}
-                  onChange={(patch) => setDraft(f.column, patch)} />
+                <SearchInput
+                  key={f.column}
+                  field={f}
+                  draft={drafts[f.column] ?? {}}
+                  error={errors[f.column]}
+                  onChange={(patch) => setDraft(f.column, patch)}
+                />
               ))}
               <div className="ms-actions">
-                <Button type="submit" variant="primary">{t('tables.search.submit')}</Button>
-                <Button type="button" variant="secondary" onClick={clear}>{t('tables.search.clear')}</Button>
+                <Button type="submit" variant="primary">
+                  {t('tables.search.submit')}
+                </Button>
+                <Button type="button" variant="secondary" onClick={clear}>
+                  {t('tables.search.clear')}
+                </Button>
               </div>
             </form>
           </div>
@@ -382,7 +493,9 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
       )}
       <div className="ms-list-meta">
         <p aria-live="polite">
-          {rows.length > 0 ? t('tables.count', { total, from, to }) : t('tables.countEmpty', { total })}
+          {rows.length > 0
+            ? t('tables.count', { total, from, to })
+            : t('tables.countEmpty', { total })}
         </p>
         <FormField label={t('tables.pageSize')}>
           <Select
@@ -398,20 +511,30 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
           {total > 0 ? (
             <p>
               {t('tables.empty.page')}{' '}
-              <Button size="sm" variant="secondary" onClick={() => setState((s) => ({ ...s, page: Math.max(1, s.page - 1) }))}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setState((s) => ({ ...s, page: Math.max(1, s.page - 1) }))}
+              >
                 {t('tables.empty.previous')}
               </Button>
             </p>
           ) : conditionCount > 0 ? (
             <p>
               {t('tables.empty.filtered')}{' '}
-              <Button size="sm" variant="secondary" onClick={clear}>{t('tables.search.clear')}</Button>
+              <Button size="sm" variant="secondary" onClick={clear}>
+                {t('tables.search.clear')}
+              </Button>
             </p>
           ) : (
             <p>
               {t('tables.empty.none')}{' '}
               {def.operations.includes('CREATE') && (
-                <Button size="sm" variant="secondary" onClick={() => navigate(tablesPath('new', def.schema, def.table, item))}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => navigate(tablesPath('new', def.schema, def.table, item))}
+                >
                   {t('tables.create')}
                 </Button>
               )}
@@ -419,19 +542,36 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
           )}
         </div>
       ) : (
-        <div className="ms-scroll" role="region" tabIndex={0} aria-label={t('tables.listRegion', { name: tableName })}
-          aria-busy={busy}>
+        <div
+          className="ms-scroll"
+          role="region"
+          tabIndex={0}
+          aria-label={t('tables.listRegion', { name: tableName })}
+          aria-busy={busy}
+        >
           <Table<RowWithIndex>
             aria-label={tableName}
             columns={columns}
             data={rows}
             totalCount={total}
             getRowId={(row) => String(row.index)}
-            sortState={state.sort ? { key: state.sort.column, direction: state.sort.direction === 'ASC' ? 'asc' : 'desc' } : null}
+            sortState={
+              state.sort
+                ? {
+                    key: state.sort.column,
+                    direction: state.sort.direction === 'ASC' ? 'asc' : 'desc',
+                  }
+                : null
+            }
             onSortChange={(s) => {
               if (busy) return
-              setState((prev) => ({ ...prev, page: 1,
-                sort: s ? { column: s.key, direction: s.direction === 'asc' ? 'ASC' : 'DESC' } : null }))
+              setState((prev) => ({
+                ...prev,
+                page: 1,
+                sort: s
+                  ? { column: s.key, direction: s.direction === 'asc' ? 'ASC' : 'DESC' }
+                  : null,
+              }))
             }}
             page={state.page}
             pageSize={state.size}
@@ -446,20 +586,34 @@ function ListView({ def, item, reloadDef }: { def: Definition; item: string | nu
               emptyStatus: t('table.empty'),
               toggleRowDetail: t('table.toggleRowDetail'),
               pageStatus: (page, pages, count) =>
-                count === 0 ? t('tables.pageStatusEmpty') : t('tables.pageStatus', { page, pages, total: count }),
+                count === 0
+                  ? t('tables.pageStatusEmpty')
+                  : t('tables.pageStatus', { page, pages, total: count }),
             }}
           />
         </div>
       )}
       {deleting?.key && (
-        <DeleteDialog open def={def} tableName={tableName} label={label(deleting)} rowKey={deleting.key}
-          onClose={() => setDeleting(null)} onOutcome={onDeleteOutcome} />
+        <DeleteDialog
+          open
+          def={def}
+          tableName={tableName}
+          label={label(deleting)}
+          rowKey={deleting.key}
+          onClose={() => setDeleting(null)}
+          onOutcome={onDeleteOutcome}
+        />
       )}
     </section>
   )
 }
 
-function SearchInput({ field, draft, error, onChange }: {
+function SearchInput({
+  field,
+  draft,
+  error,
+  onChange,
+}: {
   field: SearchFieldDef
   draft: Draft
   error?: string
@@ -476,9 +630,11 @@ function SearchInput({ field, draft, error, onChange }: {
         {field.options.map((o) => (
           <Checkbox
             key={o.value}
-            label={field.valueType === 'BOOLEAN'
-              ? t(o.value === 'true' ? 'tables.value.yes' : 'tables.value.no')
-              : labelText(o.label, language, o.value)}
+            label={
+              field.valueType === 'BOOLEAN'
+                ? t(o.value === 'true' ? 'tables.value.yes' : 'tables.value.no')
+                : labelText(o.label, language, o.value)
+            }
             checked={values.has(o.value)}
             onChange={(checked) => {
               const next = new Set(values)
@@ -488,7 +644,11 @@ function SearchInput({ field, draft, error, onChange }: {
             }}
           />
         ))}
-        {error && <p className="ms-error" role="alert">{error}</p>}
+        {error && (
+          <p className="ms-error" role="alert">
+            {error}
+          </p>
+        )}
       </fieldset>
     )
   }
@@ -497,19 +657,35 @@ function SearchInput({ field, draft, error, onChange }: {
       <fieldset className="ms-fieldset">
         <legend>{label}</legend>
         <FormField label={t('tables.search.from', { name })}>
-          <TextInput value={draft.from ?? ''} onChange={(v) => onChange({ from: v })} autoComplete="off"
-            aria-invalid={error ? true : undefined} />
+          <TextInput
+            value={draft.from ?? ''}
+            onChange={(v) => onChange({ from: v })}
+            autoComplete="off"
+            aria-invalid={error ? true : undefined}
+          />
         </FormField>
         <FormField label={t('tables.search.to', { name })}>
-          <TextInput value={draft.to ?? ''} onChange={(v) => onChange({ to: v })} autoComplete="off" />
+          <TextInput
+            value={draft.to ?? ''}
+            onChange={(v) => onChange({ to: v })}
+            autoComplete="off"
+          />
         </FormField>
-        {error && <p className="ms-error" role="alert">{error}</p>}
+        {error && (
+          <p className="ms-error" role="alert">
+            {error}
+          </p>
+        )}
       </fieldset>
     )
   }
   return (
     <FormField label={label} error={error}>
-      <TextInput value={draft.value ?? ''} onChange={(v) => onChange({ value: v })} autoComplete="off" />
+      <TextInput
+        value={draft.value ?? ''}
+        onChange={(v) => onChange({ value: v })}
+        autoComplete="off"
+      />
     </FormField>
   )
 }

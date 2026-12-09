@@ -20,7 +20,10 @@ import { isValidZone, offsetOf } from '../../app/time/DisplayTimeZone'
 export function zoneOptions(stored: string | null): { value: string; label: string }[] {
   let names: string[] = []
   try {
-    names = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? []
+    names =
+      (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.(
+        'timeZone',
+      ) ?? []
   } catch {
     names = []
   }

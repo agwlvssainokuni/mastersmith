@@ -100,7 +100,8 @@ export const ja: Messages = {
   'home.description': 'MasterSmith へようこそ。下の入口か、左のメニューから機能を選んでください。',
   'home.navFailed': '業務のメニューを読み込めませんでした。',
   'home.notConfigured': '業務のメニューが設定されていません。',
-  'home.nothingVisible': '表示できる業務のメニューがありません。作業ロールに見てよいテーブルがありません。',
+  'home.nothingVisible':
+    '表示できる業務のメニューがありません。作業ロールに見てよいテーブルがありません。',
   'home.noRole': 'ロールが割り当てられていません。管理者に依頼してください。',
   'workRole.line': '作業ロール: {{name}}',
 }

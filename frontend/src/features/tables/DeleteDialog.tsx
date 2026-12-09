@@ -57,8 +57,12 @@ export function DeleteDialog({ open, def, tableName, label, rowKey, onClose, onO
     }
     setBusy(true)
     setMessage(null)
-    const r = await call('POST', '/api/tables/rows/delete', { schema: def.schema, table: def.table,
-      definitionId: def.definitionId, key: rowKey })
+    const r = await call('POST', '/api/tables/rows/delete', {
+      schema: def.schema,
+      table: def.table,
+      definitionId: def.definitionId,
+      key: rowKey,
+    })
     setBusy(false)
     setResendConfirm(false)
     if (r.ok) {
@@ -120,7 +124,13 @@ export function DeleteDialog({ open, def, tableName, label, rowKey, onClose, onO
         </div>
       )}
       <div className="ms-actions">
-        <Button variant="danger" loading={busy} aria-disabled={busy} aria-busy={busy} onClick={() => void send()}>
+        <Button
+          variant="danger"
+          loading={busy}
+          aria-disabled={busy}
+          aria-busy={busy}
+          onClick={() => void send()}
+        >
           {busy ? t('tables.delete.deleting') : t('tables.delete.submit')}
         </Button>
         <Button ref={cancelRef} variant="secondary" onClick={close}>

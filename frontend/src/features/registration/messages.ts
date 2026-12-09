@@ -40,15 +40,18 @@ export const registrationMessages = {
     'registration.fontSize': '文字の大きさ',
     'registration.submit': '登録を完了する',
     'registration.submitting': '登録しています',
-    'registration.validationFailed': '入力を確かめてください。直しても登録できないときは、招待した管理者に連絡してください。',
+    'registration.validationFailed':
+      '入力を確かめてください。直しても登録できないときは、招待した管理者に連絡してください。',
     'registration.failed': '登録できませんでした。しばらくしてから、もう一度お試しください。',
     'registration.error.name.required': '氏名を入力してください',
     'registration.error.name.tooLong': '氏名は 254 文字以内で入力してください',
-    'registration.error.name.invalidChar': '氏名に使えない文字（改行・タブ・見えない文字など）が含まれています',
+    'registration.error.name.invalidChar':
+      '氏名に使えない文字（改行・タブ・見えない文字など）が含まれています',
     'registration.error.password.required': 'パスワードを入力してください',
     'registration.error.password.tooShort': 'パスワードは 12 文字以上で入力してください',
     'registration.error.password.tooLong': '長すぎます（半角で 72 文字、全角でおよそ 24 文字まで）',
-    'registration.error.confirmation.required': '確かめのため、同じパスワードをもう一度入力してください',
+    'registration.error.confirmation.required':
+      '確かめのため、同じパスワードをもう一度入力してください',
     'registration.error.confirmation.mismatch': 'パスワードが一致しません',
   },
   en: {
@@ -80,10 +83,12 @@ export const registrationMessages = {
     'registration.failed': 'The registration failed. Please try again later.',
     'registration.error.name.required': 'Enter your name',
     'registration.error.name.tooLong': 'Enter a name of 254 characters or fewer',
-    'registration.error.name.invalidChar': 'The name contains characters that cannot be used (line breaks, tabs, invisible characters, and so on)',
+    'registration.error.name.invalidChar':
+      'The name contains characters that cannot be used (line breaks, tabs, invisible characters, and so on)',
     'registration.error.password.required': 'Enter a password',
     'registration.error.password.tooShort': 'Enter a password of at least 12 characters',
-    'registration.error.password.tooLong': 'Too long (up to 72 single-byte characters, or about 24 full-width characters)',
+    'registration.error.password.tooLong':
+      'Too long (up to 72 single-byte characters, or about 24 full-width characters)',
     'registration.error.confirmation.required': 'Enter the same password again to confirm it',
     'registration.error.confirmation.mismatch': 'The passwords do not match',
   },

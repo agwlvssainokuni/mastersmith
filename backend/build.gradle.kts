@@ -181,6 +181,12 @@ val integrationTest by tasks.registering(Test::class) {
     useJUnitPlatform()
     jvmArgs(commonTestJvmArgs)
     useContainerRuntime()
+    // 並べて流す JVM の数（-PitForks=<1〜8>。CI の手動の入力から渡す）
+    val forks = (findProperty("itForks") as String?)?.toIntOrNull() ?: 1
+    if (forks !in 1..8) {
+        throw GradleException("itForks は 1〜8 の整数にしてください")
+    }
+    maxParallelForks = forks
     filter {
         includeTestsMatching("*IT")
     }
@@ -201,4 +207,20 @@ spotless {
         target("*.gradle.kts", "../*.gradle.kts")
         licenseHeaderFile(rootProject.file("config/license-header-java.txt"), "(plugins|import|rootProject|dependencyResolutionManagement|pluginManagement)")
     }
+}
+
+val frontendFormatCheck by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "画面のフォーマット（Prettier）を確かめる"
+    dependsOn(frontendInstall)
+    workingDir = frontendDir
+    commandLine(npm, "run", "format:check")
+}
+
+val frontendLint by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "画面のリンタ（oxlint）"
+    dependsOn(frontendInstall)
+    workingDir = frontendDir
+    commandLine(npm, "run", "lint")
 }

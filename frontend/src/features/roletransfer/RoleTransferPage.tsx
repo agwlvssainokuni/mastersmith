@@ -109,7 +109,11 @@ export function RoleTransferPage() {
     setFileError(f && f.size > LIMIT ? t('roletransfer.tooLarge') : null)
   }
 
-  const handleFailure = (status: number, code: string | undefined, problem: Record<string, unknown>) => {
+  const handleFailure = (
+    status: number,
+    code: string | undefined,
+    problem: Record<string, unknown>,
+  ) => {
     if (status === 400 && code === 'ROLE_TRANSFER_INVALID') {
       setCheck(null)
       setErrors(Array.isArray(problem.errors) ? (problem.errors as TransferError[]) : [])
@@ -119,10 +123,19 @@ export function RoleTransferPage() {
       setNotice({ variant: 'danger', text: t('roletransfer.tooLarge') })
       return
     }
-    const key = code === 'ROLE_TRANSFER_STALE' ? 'roletransfer.stale409' : code === 'DSL_NOT_APPLIED' ? 'roletransfer.dslNotApplied'
-      : code === 'ROLE_NO_CHANGE' ? 'roletransfer.noChange' : code === 'ROLE_BUSY' ? 'roletransfer.busy' : 'roletransfer.failed'
+    const key =
+      code === 'ROLE_TRANSFER_STALE'
+        ? 'roletransfer.stale409'
+        : code === 'DSL_NOT_APPLIED'
+          ? 'roletransfer.dslNotApplied'
+          : code === 'ROLE_NO_CHANGE'
+            ? 'roletransfer.noChange'
+            : code === 'ROLE_BUSY'
+              ? 'roletransfer.busy'
+              : 'roletransfer.failed'
     if (code === 'ROLE_TRANSFER_STALE') setCheck(null)
-    if (status !== 403) setNotice({ variant: code === 'ROLE_NO_CHANGE' ? 'info' : 'warning', text: t(key) })
+    if (status !== 403)
+      setNotice({ variant: code === 'ROLE_NO_CHANGE' ? 'info' : 'warning', text: t(key) })
   }
 
   const doCheck = async () => {
@@ -131,7 +144,9 @@ export function RoleTransferPage() {
     setNotice(null)
     setErrors(null)
     const text = await file.text()
-    const r = await api<Check>('POST', '/api/admin/role-transfer/check', text, { 'Content-Type': 'application/yaml' })
+    const r = await api<Check>('POST', '/api/admin/role-transfer/check', text, {
+      'Content-Type': 'application/yaml',
+    })
     setChecking(false)
     if (r.ok) {
       setBody(text)
@@ -144,12 +159,19 @@ export function RoleTransferPage() {
   const apply = async () => {
     if (!check || body === null) return
     setApplying(true)
-    const r = await api<{ created: number; replaced: number }>('POST', '/api/admin/role-transfer/apply', body,
-      { 'Content-Type': 'application/yaml', 'X-Role-Transfer-Fingerprint': check.fingerprint })
+    const r = await api<{ created: number; replaced: number }>(
+      'POST',
+      '/api/admin/role-transfer/apply',
+      body,
+      { 'Content-Type': 'application/yaml', 'X-Role-Transfer-Fingerprint': check.fingerprint },
+    )
     setApplying(false)
     setConfirm(false)
     if (r.ok) {
-      setNotice({ variant: 'success', text: t('roletransfer.applied', { created: r.data.created, replaced: r.data.replaced }) })
+      setNotice({
+        variant: 'success',
+        text: t('roletransfer.applied', { created: r.data.created, replaced: r.data.replaced }),
+      })
       setBody(null)
       setCheck(null)
       setFile(null)
@@ -167,7 +189,12 @@ export function RoleTransferPage() {
       <h2>{t('roletransfer.exportHeading')}</h2>
       <p>{t('roletransfer.exportBody')}</p>
       <div>
-        <Button variant="secondary" loading={exporting} aria-disabled={exporting} onClick={() => void exportFile()}>
+        <Button
+          variant="secondary"
+          loading={exporting}
+          aria-disabled={exporting}
+          onClick={() => void exportFile()}
+        >
           {t('roletransfer.export')}
         </Button>
       </div>
@@ -175,26 +202,58 @@ export function RoleTransferPage() {
       <p>{t('roletransfer.importBody')}</p>
       <label className="ms-file">
         <span className="ms-file-label">{t('roletransfer.chooseFile')}</span>
-        <input ref={fileRef} type="file" accept=".yaml,.yml" onChange={(e) => choose(e.target.files?.[0] ?? null)} />
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".yaml,.yml"
+          onChange={(e) => choose(e.target.files?.[0] ?? null)}
+        />
       </label>
-      <p>{file ? t('roletransfer.chosen', { name: file.name, size: file.size }) : t('roletransfer.noFile')}</p>
-      {fileError && <p className="ms-error" role="alert">{fileError}</p>}
+      <p>
+        {file
+          ? t('roletransfer.chosen', { name: file.name, size: file.size })
+          : t('roletransfer.noFile')}
+      </p>
+      {fileError && (
+        <p className="ms-error" role="alert">
+          {fileError}
+        </p>
+      )}
       <div>
-        <Button variant="primary" loading={checking} aria-disabled={!file || Boolean(fileError) || checking}
-          onClick={() => void doCheck()}>
+        <Button
+          variant="primary"
+          loading={checking}
+          aria-disabled={!file || Boolean(fileError) || checking}
+          onClick={() => void doCheck()}
+        >
           {checking ? t('roletransfer.checking') : t('roletransfer.check')}
         </Button>
       </div>
-      {checkSlow && <p role="status" className="ms-help">{t('roletransfer.checkSlow')}</p>}
+      {checkSlow && (
+        <p role="status" className="ms-help">
+          {t('roletransfer.checkSlow')}
+        </p>
+      )}
       {errors && (
         <div>
           <div ref={errorsRef} tabIndex={-1} role="alert">
             <Alert variant="warning">{t('roletransfer.invalid', { n: errors.length })}</Alert>
           </div>
-          <div className="ms-scroll" role="region" tabIndex={0} aria-label={t('roletransfer.invalid', { n: errors.length })}>
+          <div
+            className="ms-scroll"
+            role="region"
+            tabIndex={0}
+            aria-label={t('roletransfer.invalid', { n: errors.length })}
+          >
             <table className="ms-simple-table">
               <thead>
-                <tr>{['line', 'column', 'path', 'kind'].map((c) => <th key={c} scope="col">{t(`roletransfer.col.${c}`)}</th>)}</tr>
+                <tr>
+                  {['line', 'column', 'path', 'kind'].map((c) => (
+                    <th key={c} scope="col">
+                      {t(`roletransfer.col.${c}`)}
+                    </th>
+                  ))}
+                </tr>
               </thead>
               <tbody>
                 {errors.map((e, i) => {
@@ -202,9 +261,15 @@ export function RoleTransferPage() {
                   const text = t(key)
                   return (
                     <tr key={i}>
-                      <td><Mark>{e.line ?? null}</Mark></td>
-                      <td><Mark>{e.column ?? null}</Mark></td>
-                      <td><Mark>{e.path || null}</Mark></td>
+                      <td>
+                        <Mark>{e.line ?? null}</Mark>
+                      </td>
+                      <td>
+                        <Mark>{e.column ?? null}</Mark>
+                      </td>
+                      <td>
+                        <Mark>{e.path || null}</Mark>
+                      </td>
                       <td>{text === key ? t('roletransfer.err.unknown') : text}</td>
                     </tr>
                   )
@@ -217,34 +282,59 @@ export function RoleTransferPage() {
       {check && (
         <>
           <h3>{t('roletransfer.resultHeading')}</h3>
-          <div className="ms-scroll" role="region" tabIndex={0} aria-label={t('roletransfer.tableName')}>
+          <div
+            className="ms-scroll"
+            role="region"
+            tabIndex={0}
+            aria-label={t('roletransfer.tableName')}
+          >
             <table className="ms-simple-table">
               <caption className="ms-visually-hidden">{t('roletransfer.tableName')}</caption>
               <thead>
                 <tr>
-                  {['role', 'action', 'added', 'changed', 'cleared', 'notInDsl'].map((c) => <th key={c} scope="col">{t(`roletransfer.col.${c}`)}</th>)}
+                  {['role', 'action', 'added', 'changed', 'cleared', 'notInDsl'].map((c) => (
+                    <th key={c} scope="col">
+                      {t(`roletransfer.col.${c}`)}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {check.roles.map((role, i) => <RoleRow key={i} role={role} index={i} />)}
+                {check.roles.map((role, i) => (
+                  <RoleRow key={i} role={role} index={i} />
+                ))}
               </tbody>
             </table>
           </div>
           <p>{t('roletransfer.clearedNote', { n: totalCleared })}</p>
-          {check.untouchedRoles.length > 0 && <p>{t('roletransfer.untouched', { names: check.untouchedRoles.join('、') })}</p>}
+          {check.untouchedRoles.length > 0 && (
+            <p>{t('roletransfer.untouched', { names: check.untouchedRoles.join('、') })}</p>
+          )}
           <div>
-            <Button ref={applyRef} variant="primary" onClick={() => setConfirm(true)}>{t('roletransfer.apply')}</Button>
+            <Button ref={applyRef} variant="primary" onClick={() => setConfirm(true)}>
+              {t('roletransfer.apply')}
+            </Button>
           </div>
         </>
       )}
       {confirm && check && (
-        <ConfirmDialog open title={t('roletransfer.applyTitle')} confirmLabel={t('roletransfer.apply')} busy={applying}
+        <ConfirmDialog
+          open
+          title={t('roletransfer.applyTitle')}
+          confirmLabel={t('roletransfer.apply')}
+          busy={applying}
           onCancel={() => {
             setConfirm(false)
             window.setTimeout(() => applyRef.current?.focus(), 0)
-          }} onConfirm={() => void apply()}>
+          }}
+          onConfirm={() => void apply()}
+        >
           <p>{t('roletransfer.applyBody', { n: check.roles.length, cleared: totalCleared })}</p>
-          {applySlow && <p role="status" className="ms-help">{t('roletransfer.applySlow')}</p>}
+          {applySlow && (
+            <p role="status" className="ms-help">
+              {t('roletransfer.applySlow')}
+            </p>
+          )}
         </ConfirmDialog>
       )}
     </section>
@@ -258,17 +348,31 @@ function RoleRow({ role, index }: { role: TransferRole; index: number }) {
   const id = `transfer-role-${index}`
   const values = (v: Values | null) => {
     if (!v) return t('roletransfer.unset')
-    const aux = (b: boolean | null) => (b === null ? t('roletransfer.unset') : b ? t('roletransfer.allow') : t('roletransfer.deny'))
-    return t('roletransfer.values', { main: v.main ?? t('roletransfer.unset'), create: aux(v.create), delete: aux(v.delete) })
+    const aux = (b: boolean | null) =>
+      b === null ? t('roletransfer.unset') : b ? t('roletransfer.allow') : t('roletransfer.deny')
+    return t('roletransfer.values', {
+      main: v.main ?? t('roletransfer.unset'),
+      create: aux(v.create),
+      delete: aux(v.delete),
+    })
   }
   const shown = role.changes.slice(page * 100, page * 100 + 100)
   return (
     <>
       <tr>
         <td>
-          <button type="button" className="ms-search-toggle" aria-expanded={open} aria-controls={id}
-            aria-label={open ? t('roletransfer.close', { role: role.name }) : t('roletransfer.open', { role: role.name })}
-            onClick={() => setOpen(!open)}>
+          <button
+            type="button"
+            className="ms-search-toggle"
+            aria-expanded={open}
+            aria-controls={id}
+            aria-label={
+              open
+                ? t('roletransfer.close', { role: role.name })
+                : t('roletransfer.open', { role: role.name })
+            }
+            onClick={() => setOpen(!open)}
+          >
             {open ? '▾' : '▸'}
           </button>{' '}
           {role.name}
@@ -281,18 +385,30 @@ function RoleRow({ role, index }: { role: TransferRole; index: number }) {
       </tr>
       <tr id={id} hidden={!open}>
         <td colSpan={6}>
-          {role.changes.length === 0 ? <p>{t('roletransfer.noChanges')}</p> : (
+          {role.changes.length === 0 ? (
+            <p>{t('roletransfer.noChanges')}</p>
+          ) : (
             <>
               <table className="ms-simple-table">
                 <thead>
-                  <tr>{['target', 'before', 'after', 'reason'].map((c) => <th key={c} scope="col">{t(`roletransfer.col.${c}`)}</th>)}</tr>
+                  <tr>
+                    {['target', 'before', 'after', 'reason'].map((c) => (
+                      <th key={c} scope="col">
+                        {t(`roletransfer.col.${c}`)}
+                      </th>
+                    ))}
+                  </tr>
                 </thead>
                 <tbody>
                   {shown.map((c, i) => (
                     <tr key={i}>
                       <td>
-                        {[c.target.schemaName, c.target.tableName, c.target.columnName].filter(Boolean).join('.')}
-                        {!c.inCurrentDsl && <span className="ms-help"> {t('roletransfer.stale')}</span>}
+                        {[c.target.schemaName, c.target.tableName, c.target.columnName]
+                          .filter(Boolean)
+                          .join('.')}
+                        {!c.inCurrentDsl && (
+                          <span className="ms-help"> {t('roletransfer.stale')}</span>
+                        )}
                       </td>
                       <td>{values(c.before)}</td>
                       <td>{values(c.after)}</td>
@@ -301,14 +417,31 @@ function RoleRow({ role, index }: { role: TransferRole; index: number }) {
                   ))}
                 </tbody>
               </table>
-              <p>{t('roletransfer.range', { from: page * 100 + 1, to: page * 100 + shown.length, total: role.changes.length })}</p>
+              <p>
+                {t('roletransfer.range', {
+                  from: page * 100 + 1,
+                  to: page * 100 + shown.length,
+                  total: role.changes.length,
+                })}
+              </p>
               {role.changes.length > 100 && (
                 <div className="ms-pager">
-                  <Button size="sm" variant="secondary" aria-disabled={page === 0} onClick={() => page > 0 && setPage(page - 1)}>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-disabled={page === 0}
+                    onClick={() => page > 0 && setPage(page - 1)}
+                  >
                     {t('table.previousPage')}
                   </Button>
-                  <Button size="sm" variant="secondary" aria-disabled={(page + 1) * 100 >= role.changes.length}
-                    onClick={() => (page + 1) * 100 < role.changes.length && setPage(page + 1)}>{t('table.nextPage')}</Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-disabled={(page + 1) * 100 >= role.changes.length}
+                    onClick={() => (page + 1) * 100 < role.changes.length && setPage(page + 1)}
+                  >
+                    {t('table.nextPage')}
+                  </Button>
                 </div>
               )}
             </>

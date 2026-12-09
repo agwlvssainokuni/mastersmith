@@ -24,28 +24,37 @@ export const tablesMessages = {
     'tables.retry': 'もう一度',
     'tables.switchWorkRole': '作業ロールを切り替える',
     'tables.error.forbidden': 'このテーブルを見る権限がありません。作業ロールを確かめてください。',
-    'tables.error.forbiddenWrite': '権限が変わったため、保存できませんでした。作業ロールを確かめてください。',
-    'tables.error.forbiddenDelete': '権限が変わったため、削除できませんでした。作業ロールを確かめてください。',
+    'tables.error.forbiddenWrite':
+      '権限が変わったため、保存できませんでした。作業ロールを確かめてください。',
+    'tables.error.forbiddenDelete':
+      '権限が変わったため、削除できませんでした。作業ロールを確かめてください。',
     'tables.error.currentWorkRole': '今の作業ロール: {{name}}',
     'tables.error.chooseAgain': 'メニューからテーブルを選び直してください。',
     'tables.error.tableNotFound': 'テーブルが見つかりません。',
     'tables.error.rowNotFound': '行が見つかりません（ほかの人が削除した可能性があります）。',
-    'tables.error.dslNotApplied': 'いまは業務データを使える状態ではありません。管理者に確かめてください。',
-    'tables.error.unavailable': '業務データのデータベースとつながりません。時間をおいてやり直してください。',
-    'tables.error.mismatch': 'テーブルの定義とデータベースが食い違っています。管理者に確かめてください。',
+    'tables.error.dslNotApplied':
+      'いまは業務データを使える状態ではありません。管理者に確かめてください。',
+    'tables.error.unavailable':
+      '業務データのデータベースとつながりません。時間をおいてやり直してください。',
+    'tables.error.mismatch':
+      'テーブルの定義とデータベースが食い違っています。管理者に確かめてください。',
     'tables.error.notUnique': '行を1件に決められないため、この操作はできません。',
     'tables.error.tooLarge': '入力が大きすぎるため送れませんでした。値を短くしてください。',
-    'tables.error.badRequest': '条件か表示の範囲を読めませんでした。条件を見直してやり直してください。',
+    'tables.error.badRequest':
+      '条件か表示の範囲を読めませんでした。条件を見直してやり直してください。',
     'tables.error.client': '要求を受け付けられませんでした。',
     'tables.error.server': 'サーバーで問題が起きました。時間をおいてやり直してください。',
     'tables.error.network': '読み込めませんでした。',
     'tables.definitionChanged': '表示の設定が変わりました。',
     'tables.restriction.view': 'このビューは読み取りだけです。',
-    'tables.restriction.noKey': 'このテーブルは行を1件に決められないため、詳細・更新・削除はできません。',
-    'tables.restriction.noWrite': 'いまは業務データを変えられません（書き込みの設定がありません）。管理者に確かめてください。',
+    'tables.restriction.noKey':
+      'このテーブルは行を1件に決められないため、詳細・更新・削除はできません。',
+    'tables.restriction.noWrite':
+      'いまは業務データを変えられません（書き込みの設定がありません）。管理者に確かめてください。',
     'tables.timeZone.saved': '表示のタイムゾーン: {{zone}}',
     'tables.timeZone.browser': '表示のタイムゾーン: ブラウザのタイムゾーン（{{zone}}）',
-    'tables.timeZone.unusable': '保存したタイムゾーンを使えないため、ブラウザのタイムゾーン（{{zone}}）で表示しています',
+    'tables.timeZone.unusable':
+      '保存したタイムゾーンを使えないため、ブラウザのタイムゾーン（{{zone}}）で表示しています',
     'tables.timeZone.change': 'プリファレンスで変更',
     'tables.search.heading': '検索の条件',
     'tables.search.count': '（{{n}} 件の条件）',
@@ -105,18 +114,24 @@ export const tablesMessages = {
     'tables.form.noChange': '変えた項目がありません。',
     'tables.form.duplicate': '同じ値がすでにあります。',
     'tables.form.referenceNotFound': '選べない値です。選び直してください',
-    'tables.form.saveRejected': '保存できませんでした（保存はされていません）。入力を確かめてやり直し、続くときは管理者に確かめてください。',
+    'tables.form.saveRejected':
+      '保存できませんでした（保存はされていません）。入力を確かめてやり直し、続くときは管理者に確かめてください。',
     'tables.form.unavailable': '保存されていません。時間をおいてやり直してください。',
-    'tables.form.writeNotConfigured': 'いまは業務データを変えられません（書き込みの設定がありません）。管理者に確かめてください。',
-    'tables.form.definitionChanged': '表示の設定が変わりました。入力できなくなった項目の変更は捨てました。確かめてもう一度保存してください。',
+    'tables.form.writeNotConfigured':
+      'いまは業務データを変えられません（書き込みの設定がありません）。管理者に確かめてください。',
+    'tables.form.definitionChanged':
+      '表示の設定が変わりました。入力できなくなった項目の変更は捨てました。確かめてもう一度保存してください。',
     'tables.form.unknown': '保存されたか分かりません。',
     'tables.form.checkList': '一覧で同じ行が無いか確かめる',
     'tables.form.checkRow': 'この行を開き直して確かめる',
     'tables.form.resendTitle': '保存済みかもしれません',
-    'tables.form.resendUpdate': '前の保存が済んだかどうか分かりません。もう一度送ると、同じ内容で保存し直します。',
-    'tables.form.resendCreate': '前の保存が済んだかどうか分かりません。もう一度送ると、同じ行が2つできることがあります。',
+    'tables.form.resendUpdate':
+      '前の保存が済んだかどうか分かりません。もう一度送ると、同じ内容で保存し直します。',
+    'tables.form.resendCreate':
+      '前の保存が済んだかどうか分かりません。もう一度送ると、同じ行が2つできることがあります。',
     'tables.form.resend': 'もう一度送る',
-    'tables.form.requiredReference': '必須の参照項目に値を入れられません。管理者に確かめてください。',
+    'tables.form.requiredReference':
+      '必須の参照項目に値を入れられません。管理者に確かめてください。',
     'tables.unsaved.title': '保存していない変更があります',
     'tables.unsaved.message': 'この画面を離れると、入力した内容は失われます。',
     'tables.unsaved.leave': '離れる',
@@ -134,14 +149,17 @@ export const tablesMessages = {
     'tables.error.RANGE_REVERSED': '下限が上限より大きくなっています。',
     'tables.error.DUPLICATE': '同じ値がすでにあります。',
     'tables.error.REFERENCE_NOT_FOUND': '選べない値です。選び直してください',
-    'tables.error.NOT_EDITABLE_NOT_NULL': 'この項目には値が要りますが、入れられません。管理者に確かめてください。',
+    'tables.error.NOT_EDITABLE_NOT_NULL':
+      'この項目には値が要りますが、入れられません。管理者に確かめてください。',
     'tables.error.KEY_MISMATCH': '行を指せませんでした。',
     'tables.error.NO_CHANGE': '変えた項目がありません。',
     'tables.error.fallback': '入力を確かめてください。',
-    'tables.datetime.help': '{{zone}} ({{offset}}) で入力。例: 2026-11-02 09:30:15（秒の端数は .123 のように付けられます）',
+    'tables.datetime.help':
+      '{{zone}} ({{offset}}) で入力。例: 2026-11-02 09:30:15（秒の端数は .123 のように付けられます）',
     'tables.datetime.helpLocal': '例: 2026-11-02 09:30:15',
     'tables.datetime.format': '日時を YYYY-MM-DD HH:mm:ss の形で入れてください',
-    'tables.datetime.gap': '{{zone}} では、この時刻はありません（夏時間の切り替えで飛ばされる時刻です）',
+    'tables.datetime.gap':
+      '{{zone}} では、この時刻はありません（夏時間の切り替えで飛ばされる時刻です）',
     'tables.datetime.overlap': '{{zone}} では、この時刻は2回あります。どちらですか',
     'tables.datetime.earlier': '先（{{offset}}）',
     'tables.datetime.later': '後（{{offset}}）',
@@ -153,11 +171,13 @@ export const tablesMessages = {
     'tables.delete.unavailable': '削除されていません。時間をおいてやり直してください。',
     'tables.delete.unknown': '削除されたか分かりません。',
     'tables.delete.checkList': '一覧を読み直して確かめる',
-    'tables.delete.resend': '前の削除が済んだかどうか分かりません。済んでいれば、行が見つからない旨が出ます。',
+    'tables.delete.resend':
+      '前の削除が済んだかどうか分かりません。済んでいれば、行が見つからない旨が出ます。',
     'tables.reference.noCandidates': '選べる候補がありません',
     'tables.reference.requiredNoCandidates': 'この項目は必須のため、候補が入るまで保存できません',
     'tables.reference.noPermission': '参照先を読む権限がないため変更できません',
-    'tables.reference.tooMany': '候補が多いため選べません。管理者に、検索（ピッカー）への切り替えを依頼してください',
+    'tables.reference.tooMany':
+      '候補が多いため選べません。管理者に、検索（ピッカー）への切り替えを依頼してください',
     'tables.reference.choose': '選ぶ…',
     'tables.reference.chooseFor': '選ぶ…（{{name}}）',
     'tables.reference.clear': 'クリア',
@@ -190,29 +210,38 @@ export const tablesMessages = {
     'tables.backToList': 'Back to the list',
     'tables.retry': 'Try again',
     'tables.switchWorkRole': 'Switch the work role',
-    'tables.error.forbidden': 'You do not have permission to view this table. Check your work role.',
-    'tables.error.forbiddenWrite': 'The changes could not be saved because your permissions changed. Check your work role.',
-    'tables.error.forbiddenDelete': 'The row could not be deleted because your permissions changed. Check your work role.',
+    'tables.error.forbidden':
+      'You do not have permission to view this table. Check your work role.',
+    'tables.error.forbiddenWrite':
+      'The changes could not be saved because your permissions changed. Check your work role.',
+    'tables.error.forbiddenDelete':
+      'The row could not be deleted because your permissions changed. Check your work role.',
     'tables.error.currentWorkRole': 'Current work role: {{name}}',
     'tables.error.chooseAgain': 'Choose the table from the menu again.',
     'tables.error.tableNotFound': 'The table was not found.',
     'tables.error.rowNotFound': 'The row was not found (someone else may have deleted it).',
     'tables.error.dslNotApplied': 'Business data cannot be used right now. Ask an administrator.',
     'tables.error.unavailable': 'Cannot connect to the business database. Please try again later.',
-    'tables.error.mismatch': 'The table definition does not match the database. Ask an administrator.',
-    'tables.error.notUnique': 'This operation is not possible because the row cannot be identified.',
+    'tables.error.mismatch':
+      'The table definition does not match the database. Ask an administrator.',
+    'tables.error.notUnique':
+      'This operation is not possible because the row cannot be identified.',
     'tables.error.tooLarge': 'The input is too large to send. Shorten the values.',
-    'tables.error.badRequest': 'The conditions or the range could not be read. Review the conditions and try again.',
+    'tables.error.badRequest':
+      'The conditions or the range could not be read. Review the conditions and try again.',
     'tables.error.client': 'The request was not accepted.',
     'tables.error.server': 'A problem occurred on the server. Please try again later.',
     'tables.error.network': 'Could not load.',
     'tables.definitionChanged': 'The display settings have changed.',
     'tables.restriction.view': 'This view is read-only.',
-    'tables.restriction.noKey': 'Rows of this table cannot be identified, so details, updates, and deletion are not available.',
-    'tables.restriction.noWrite': 'Business data cannot be changed right now (no write settings). Ask an administrator.',
+    'tables.restriction.noKey':
+      'Rows of this table cannot be identified, so details, updates, and deletion are not available.',
+    'tables.restriction.noWrite':
+      'Business data cannot be changed right now (no write settings). Ask an administrator.',
     'tables.timeZone.saved': 'Display time zone: {{zone}}',
     'tables.timeZone.browser': 'Display time zone: the browser time zone ({{zone}})',
-    'tables.timeZone.unusable': 'The saved time zone cannot be used, so times are shown in the browser time zone ({{zone}})',
+    'tables.timeZone.unusable':
+      'The saved time zone cannot be used, so times are shown in the browser time zone ({{zone}})',
     'tables.timeZone.change': 'Change in Preferences',
     'tables.search.heading': 'Search conditions',
     'tables.search.count': '({{n}} conditions)',
@@ -272,18 +301,24 @@ export const tablesMessages = {
     'tables.form.noChange': 'Nothing has been changed.',
     'tables.form.duplicate': 'The same value already exists.',
     'tables.form.referenceNotFound': 'This value cannot be chosen. Choose again',
-    'tables.form.saveRejected': 'The changes could not be saved (nothing was saved). Check the input and try again. If it continues, ask an administrator.',
+    'tables.form.saveRejected':
+      'The changes could not be saved (nothing was saved). Check the input and try again. If it continues, ask an administrator.',
     'tables.form.unavailable': 'Nothing was saved. Please try again later.',
-    'tables.form.writeNotConfigured': 'Business data cannot be changed right now (no write settings). Ask an administrator.',
-    'tables.form.definitionChanged': 'The display settings have changed. Changes to fields you can no longer edit were discarded. Check and save again.',
+    'tables.form.writeNotConfigured':
+      'Business data cannot be changed right now (no write settings). Ask an administrator.',
+    'tables.form.definitionChanged':
+      'The display settings have changed. Changes to fields you can no longer edit were discarded. Check and save again.',
     'tables.form.unknown': 'It is not known whether the changes were saved.',
     'tables.form.checkList': 'Check the list for the same row',
     'tables.form.checkRow': 'Open this row again to check',
     'tables.form.resendTitle': 'It may already be saved',
-    'tables.form.resendUpdate': 'It is not known whether the previous save completed. Sending again saves the same content again.',
-    'tables.form.resendCreate': 'It is not known whether the previous save completed. Sending again may create the same row twice.',
+    'tables.form.resendUpdate':
+      'It is not known whether the previous save completed. Sending again saves the same content again.',
+    'tables.form.resendCreate':
+      'It is not known whether the previous save completed. Sending again may create the same row twice.',
     'tables.form.resend': 'Send again',
-    'tables.form.requiredReference': 'A required reference field cannot be filled in. Ask an administrator.',
+    'tables.form.requiredReference':
+      'A required reference field cannot be filled in. Ask an administrator.',
     'tables.unsaved.title': 'You have unsaved changes',
     'tables.unsaved.message': 'If you leave this page, what you entered will be lost.',
     'tables.unsaved.leave': 'Leave',
@@ -301,14 +336,17 @@ export const tablesMessages = {
     'tables.error.RANGE_REVERSED': 'The lower bound is greater than the upper bound.',
     'tables.error.DUPLICATE': 'The same value already exists.',
     'tables.error.REFERENCE_NOT_FOUND': 'This value cannot be chosen. Choose again',
-    'tables.error.NOT_EDITABLE_NOT_NULL': 'This field needs a value, but it cannot be entered. Ask an administrator.',
+    'tables.error.NOT_EDITABLE_NOT_NULL':
+      'This field needs a value, but it cannot be entered. Ask an administrator.',
     'tables.error.KEY_MISMATCH': 'The row could not be identified.',
     'tables.error.NO_CHANGE': 'Nothing has been changed.',
     'tables.error.fallback': 'Check the input.',
-    'tables.datetime.help': 'Enter in {{zone}} ({{offset}}). Example: 2026-11-02 09:30:15 (you can add fractional seconds such as .123)',
+    'tables.datetime.help':
+      'Enter in {{zone}} ({{offset}}). Example: 2026-11-02 09:30:15 (you can add fractional seconds such as .123)',
     'tables.datetime.helpLocal': 'Example: 2026-11-02 09:30:15',
     'tables.datetime.format': 'Enter the date and time as YYYY-MM-DD HH:mm:ss',
-    'tables.datetime.gap': 'This time does not exist in {{zone}} (it is skipped by a daylight saving time change)',
+    'tables.datetime.gap':
+      'This time does not exist in {{zone}} (it is skipped by a daylight saving time change)',
     'tables.datetime.overlap': 'This time occurs twice in {{zone}}. Which one?',
     'tables.datetime.earlier': 'Earlier ({{offset}})',
     'tables.datetime.later': 'Later ({{offset}})',
@@ -320,11 +358,15 @@ export const tablesMessages = {
     'tables.delete.unavailable': 'Nothing was deleted. Please try again later.',
     'tables.delete.unknown': 'It is not known whether the row was deleted.',
     'tables.delete.checkList': 'Reload the list to check',
-    'tables.delete.resend': 'It is not known whether the previous deletion completed. If it did, you will see that the row was not found.',
+    'tables.delete.resend':
+      'It is not known whether the previous deletion completed. If it did, you will see that the row was not found.',
     'tables.reference.noCandidates': 'There are no candidates to choose from',
-    'tables.reference.requiredNoCandidates': 'This field is required, so it cannot be saved until candidates are available',
-    'tables.reference.noPermission': 'You cannot change this because you are not allowed to read the referenced table',
-    'tables.reference.tooMany': 'There are too many candidates to choose from. Ask an administrator to switch to a search (picker).',
+    'tables.reference.requiredNoCandidates':
+      'This field is required, so it cannot be saved until candidates are available',
+    'tables.reference.noPermission':
+      'You cannot change this because you are not allowed to read the referenced table',
+    'tables.reference.tooMany':
+      'There are too many candidates to choose from. Ask an administrator to switch to a search (picker).',
     'tables.reference.choose': 'Choose…',
     'tables.reference.chooseFor': 'Choose… ({{name}})',
     'tables.reference.clear': 'Clear',

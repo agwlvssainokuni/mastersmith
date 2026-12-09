@@ -50,7 +50,12 @@ export function RoleDetailPage({ params }: { params: Record<string, string | und
   const location = useLocation()
   const navigate = useNavigate()
   const id = positiveId(params.roleId)
-  const [role, setRole] = useState<{ status: 'loading' } | { status: 'notFound' } | { status: 'failed' } | { status: 'ready'; name: string }>({ status: 'loading' })
+  const [role, setRole] = useState<
+    | { status: 'loading' }
+    | { status: 'notFound' }
+    | { status: 'failed' }
+    | { status: 'ready'; name: string }
+  >({ status: 'loading' })
   const assignments = /\/assignments\/?$/i.test(location.pathname)
 
   useEffect(() => {
@@ -66,25 +71,49 @@ export function RoleDetailPage({ params }: { params: Record<string, string | und
     return (
       <section className="ms-page">
         <h1>{t('roleadmin.roleNotFound')}</h1>
-        <p><AppLink href="/admin/roles">{t('roleadmin.toList')}</AppLink></p>
+        <p>
+          <AppLink href="/admin/roles">{t('roleadmin.toList')}</AppLink>
+        </p>
       </section>
     )
   }
-  if (role.status === 'loading') return <section className="ms-page"><p role="status">{t('roleadmin.loading')}</p></section>
+  if (role.status === 'loading')
+    return (
+      <section className="ms-page">
+        <p role="status">{t('roleadmin.loading')}</p>
+      </section>
+    )
   if (role.status === 'failed') {
-    return <section className="ms-page"><div role="alert"><Alert variant="danger">{t('entity.loadFailed')}</Alert></div></section>
+    return (
+      <section className="ms-page">
+        <div role="alert">
+          <Alert variant="danger">{t('entity.loadFailed')}</Alert>
+        </div>
+      </section>
+    )
   }
   const base = `/admin/roles/${encodeURIComponent(id)}`
   return (
     <section className="ms-page">
-      <p><AppLink href="/admin/roles">{t('roleadmin.back')}</AppLink></p>
+      <p>
+        <AppLink href="/admin/roles">{t('roleadmin.back')}</AppLink>
+      </p>
       <h1>{t('roleadmin.detailTitle', { name: role.name })}</h1>
-      <Tabs aria-label={t('roleadmin.tabs')} activeIndex={assignments ? 1 : 0}
+      <Tabs
+        aria-label={t('roleadmin.tabs')}
+        activeIndex={assignments ? 1 : 0}
         onChange={(i) => navigate(i === 0 ? base : `${base}/assignments`)}
         items={[
-          { label: t('roleadmin.tab.permissions'), content: assignments ? null : <PermissionsTab roleId={id} /> },
-          { label: t('roleadmin.tab.assignments'), content: assignments ? <AssignmentsTab roleId={id} roleName={role.name} /> : null },
-        ]} />
+          {
+            label: t('roleadmin.tab.permissions'),
+            content: assignments ? null : <PermissionsTab roleId={id} />,
+          },
+          {
+            label: t('roleadmin.tab.assignments'),
+            content: assignments ? <AssignmentsTab roleId={id} roleName={role.name} /> : null,
+          },
+        ]}
+      />
     </section>
   )
 }
@@ -92,7 +121,12 @@ export function RoleDetailPage({ params }: { params: Record<string, string | und
 function PermissionsTab({ roleId }: { roleId: number }) {
   const { t } = useI18n()
   const guard = useUnsavedGuard()
-  const [schemas, setSchemas] = useState<{ status: 'loading' } | { status: 'failed' } | { status: 'dslNotApplied' } | { status: 'ready'; items: PermNode[] }>({ status: 'loading' })
+  const [schemas, setSchemas] = useState<
+    | { status: 'loading' }
+    | { status: 'failed' }
+    | { status: 'dslNotApplied' }
+    | { status: 'ready'; items: PermNode[] }
+  >({ status: 'loading' })
   const [tables, setTables] = useState<Record<string, PermNode[] | null | 'failed'>>({})
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [selected, setSelected] = useState<{ schema: string; table: string | null } | null>(null)
@@ -123,7 +157,11 @@ function PermissionsTab({ roleId }: { roleId: number }) {
 
   const count = Object.keys(drafts).length
   useEffect(() => {
-    guard.setDirty(count > 0, { title: t('roleadmin.unsavedTitle'), message: t('roleadmin.unsavedBody'), leave: t('common.leave') })
+    guard.setDirty(count > 0, {
+      title: t('roleadmin.unsavedTitle'),
+      message: t('roleadmin.unsavedBody'),
+      leave: t('common.leave'),
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count])
   useEffect(() => () => guard.setDirty(false), [guard])
@@ -137,15 +175,19 @@ function PermissionsTab({ roleId }: { roleId: number }) {
     })
     if (force || !(schema in tables)) {
       setTables((prev) => ({ ...prev, [schema]: null }))
-      void api<{ items: PermNode[] }>('GET', `${base}/tables?${new URLSearchParams({ schema })}`).then((r) =>
-        setTables((prev) => ({ ...prev, [schema]: r.ok ? r.data.items : 'failed' })))
+      void api<{ items: PermNode[] }>(
+        'GET',
+        `${base}/tables?${new URLSearchParams({ schema })}`,
+      ).then((r) => setTables((prev) => ({ ...prev, [schema]: r.ok ? r.data.items : 'failed' })))
     }
   }
 
   const loadColumns = (schema: string, table: string) => {
     setColumns(null)
-    void api<{ items: PermNode[] }>('GET', `${base}/columns?${new URLSearchParams({ schema, table })}`).then((r) =>
-      setColumns(r.ok ? r.data.items : 'failed'))
+    void api<{ items: PermNode[] }>(
+      'GET',
+      `${base}/columns?${new URLSearchParams({ schema, table })}`,
+    ).then((r) => setColumns(r.ok ? r.data.items : 'failed'))
   }
 
   const select = async (treeId: string) => {
@@ -155,15 +197,29 @@ function PermissionsTab({ roleId }: { roleId: number }) {
     setSelected({ schema, table: table ?? null })
     if (table !== undefined) loadColumns(schema, table)
     else setColumns(null)
-    if (window.matchMedia?.('(max-width: 767.98px)').matches) window.setTimeout(() => heading.current?.focus(), 0)
+    if (window.matchMedia?.('(max-width: 767.98px)').matches)
+      window.setTimeout(() => heading.current?.focus(), 0)
   }
 
   if (schemas.status === 'loading') return <p role="status">{t('roleadmin.loading')}</p>
   if (schemas.status === 'dslNotApplied') {
-    return <p>{t('roleadmin.dslNotApplied')} <AppLink href="/admin/dsl">{t('roleadmin.toDsl')}</AppLink></p>
+    return (
+      <p>
+        {t('roleadmin.dslNotApplied')} <AppLink href="/admin/dsl">{t('roleadmin.toDsl')}</AppLink>
+      </p>
+    )
   }
   if (schemas.status === 'failed') {
-    return <div role="alert"><Alert variant="danger" action={{ label: t('entity.retry'), onClick: () => setCounter((n) => n + 1) }}>{t('entity.loadFailed')}</Alert></div>
+    return (
+      <div role="alert">
+        <Alert
+          variant="danger"
+          action={{ label: t('entity.retry'), onClick: () => setCounter((n) => n + 1) }}
+        >
+          {t('entity.loadFailed')}
+        </Alert>
+      </div>
+    )
   }
 
   const items: TreeItem[] = schemas.items.map((s) => {
@@ -173,15 +229,34 @@ function PermissionsTab({ roleId }: { roleId: number }) {
       label: s.displayName,
       expandable: true,
       expanded: expanded.has(s.schemaName),
-      suffix: !s.inCurrentDsl ? <span className="ms-help"> {t('roleadmin.stale')}</span> : undefined,
-      children: children === undefined ? undefined : children === null || children === 'failed' ? (children === null ? null : [])
-        : children.map((tb) => ({ id: `${s.schemaName}\u0000${tb.tableName}`, label: tb.displayName, expandable: false,
-          suffix: !tb.inCurrentDsl ? <span className="ms-help"> {t('roleadmin.stale')}</span> : undefined })),
+      suffix: !s.inCurrentDsl ? (
+        <span className="ms-help"> {t('roleadmin.stale')}</span>
+      ) : undefined,
+      children:
+        children === undefined
+          ? undefined
+          : children === null || children === 'failed'
+            ? children === null
+              ? null
+              : []
+            : children.map((tb) => ({
+                id: `${s.schemaName}\u0000${tb.tableName}`,
+                label: tb.displayName,
+                expandable: false,
+                suffix: !tb.inCurrentDsl ? (
+                  <span className="ms-help"> {t('roleadmin.stale')}</span>
+                ) : undefined,
+              })),
     }
   })
-  const schemaNode = selected ? schemas.items.find((s) => s.schemaName === selected.schema) : undefined
+  const schemaNode = selected
+    ? schemas.items.find((s) => s.schemaName === selected.schema)
+    : undefined
   const tableList = selected ? tables[selected.schema] : undefined
-  const tableNode = selected?.table && Array.isArray(tableList) ? tableList.find((x) => x.tableName === selected.table) : undefined
+  const tableNode =
+    selected?.table && Array.isArray(tableList)
+      ? tableList.find((x) => x.tableName === selected.table)
+      : undefined
   const node = selected?.table ? tableNode : schemaNode
 
   const setDraft = (n: PermNode, patch: Partial<Explicit>) => {
@@ -190,7 +265,12 @@ function PermissionsTab({ roleId }: { roleId: number }) {
       const current = prev[k]?.value ?? n.explicit
       const value = { ...current, ...patch }
       const next = { ...prev }
-      if (value.main === n.explicit.main && value.create === n.explicit.create && value.delete === n.explicit.delete) delete next[k]
+      if (
+        value.main === n.explicit.main &&
+        value.create === n.explicit.create &&
+        value.delete === n.explicit.delete
+      )
+        delete next[k]
       else next[k] = { node: n, value }
       return next
     })
@@ -198,8 +278,11 @@ function PermissionsTab({ roleId }: { roleId: number }) {
 
   const save = async () => {
     if (busy || count === 0 || !selected) return
-    const inScope = Object.values(drafts).filter((d) => d.node.schemaName === selected.schema
-      && (selected.table === null ? d.node.tableName === null : d.node.tableName === selected.table))
+    const inScope = Object.values(drafts).filter(
+      (d) =>
+        d.node.schemaName === selected.schema &&
+        (selected.table === null ? d.node.tableName === null : d.node.tableName === selected.table),
+    )
     setBusy(true)
     const scope: Record<string, string> = { schemaName: selected.schema }
     if (selected.table) scope.tableName = selected.table
@@ -248,10 +331,18 @@ function PermissionsTab({ roleId }: { roleId: number }) {
   }
 
   const clear = async (n: PermNode) => {
-    const r = await api('POST', `${base}/clear`, { targets: [{ schemaName: n.schemaName,
-      ...(n.tableName ? { tableName: n.tableName } : {}), ...(n.columnName ? { columnName: n.columnName } : {}) }] })
+    const r = await api('POST', `${base}/clear`, {
+      targets: [
+        {
+          schemaName: n.schemaName,
+          ...(n.tableName ? { tableName: n.tableName } : {}),
+          ...(n.columnName ? { columnName: n.columnName } : {}),
+        },
+      ],
+    })
     if (r.ok) setNotice({ variant: 'success', text: t('roleadmin.cleared') })
-    else if (r.problem.code === 'ROLE_NO_CHANGE') setNotice({ variant: 'info', text: t('roleadmin.nothingToClear') })
+    else if (r.problem.code === 'ROLE_NO_CHANGE')
+      setNotice({ variant: 'info', text: t('roleadmin.nothingToClear') })
     else if (r.status !== 403) setNotice({ variant: 'danger', text: t('entity.error.other') })
     setCounter((x) => x + 1)
     if (selected?.table) loadColumns(selected.schema, selected.table)
@@ -265,48 +356,79 @@ function PermissionsTab({ roleId }: { roleId: number }) {
   const effectiveText = (n: PermNode) =>
     t(`roleadmin.eff.${n.inheritedFrom}`, { main: n.effective.main, name: inheritName(n) })
   const auxText = (value: boolean, explicit: boolean | null) =>
-    (value ? t('roleadmin.allow') : t('roleadmin.deny')) + (explicit !== null ? t('roleadmin.explicit') : '')
+    (value ? t('roleadmin.allow') : t('roleadmin.deny')) +
+    (explicit !== null ? t('roleadmin.explicit') : '')
 
-  const mainOptions = [{ value: '', label: t('roleadmin.unset') }, ...['NONE', 'READ', 'FULL'].map((v) => ({ value: v, label: v }))]
-  const auxOptions = [{ value: '', label: t('roleadmin.unset') }, { value: 'true', label: t('roleadmin.allow') },
-    { value: 'false', label: t('roleadmin.deny') }]
+  const mainOptions = [
+    { value: '', label: t('roleadmin.unset') },
+    ...['NONE', 'READ', 'FULL'].map((v) => ({ value: v, label: v })),
+  ]
+  const auxOptions = [
+    { value: '', label: t('roleadmin.unset') },
+    { value: 'true', label: t('roleadmin.allow') },
+    { value: 'false', label: t('roleadmin.deny') },
+  ]
   const row = (n: PermNode, column: boolean) => {
     const draft = drafts[keyOf(n)]
     const value = draft?.value ?? n.explicit
     if (!n.inCurrentDsl) {
       return (
         <tr key={keyOf(n)}>
-          <td>{n.displayName} <span className="ms-help">{t('roleadmin.stale')}</span></td>
+          <td>
+            {n.displayName} <span className="ms-help">{t('roleadmin.stale')}</span>
+          </td>
           <td colSpan={column ? 2 : 4}>
-            {t('roleadmin.staleBody')} <Button size="sm" variant="secondary" onClick={() => void clear(n)}>{t('roleadmin.clear')}</Button>
+            {t('roleadmin.staleBody')}{' '}
+            <Button size="sm" variant="secondary" onClick={() => void clear(n)}>
+              {t('roleadmin.clear')}
+            </Button>
           </td>
         </tr>
       )
     }
     return (
       <tr key={keyOf(n)}>
-        <td>{n.displayName}{draft && <span className="ms-help">{t('roleadmin.unsaved')}</span>}</td>
         <td>
-          <Select aria-label={t('roleadmin.mainFor', { name: n.displayName })} options={mainOptions} value={value.main ?? ''}
-            onChange={(v) => setDraft(n, { main: v === '' ? null : v })} />
+          {n.displayName}
+          {draft && <span className="ms-help">{t('roleadmin.unsaved')}</span>}
+        </td>
+        <td>
+          <Select
+            aria-label={t('roleadmin.mainFor', { name: n.displayName })}
+            options={mainOptions}
+            value={value.main ?? ''}
+            onChange={(v) => setDraft(n, { main: v === '' ? null : v })}
+          />
         </td>
         {!column && (
           <>
             <td>
-              <Select aria-label={t('roleadmin.createFor', { name: n.displayName })} options={auxOptions}
+              <Select
+                aria-label={t('roleadmin.createFor', { name: n.displayName })}
+                options={auxOptions}
                 value={value.create === null ? '' : String(value.create)}
-                onChange={(v) => setDraft(n, { create: v === '' ? null : v === 'true' })} />
+                onChange={(v) => setDraft(n, { create: v === '' ? null : v === 'true' })}
+              />
             </td>
             <td>
-              <Select aria-label={t('roleadmin.deleteFor', { name: n.displayName })} options={auxOptions}
+              <Select
+                aria-label={t('roleadmin.deleteFor', { name: n.displayName })}
+                options={auxOptions}
                 value={value.delete === null ? '' : String(value.delete)}
-                onChange={(v) => setDraft(n, { delete: v === '' ? null : v === 'true' })} />
+                onChange={(v) => setDraft(n, { delete: v === '' ? null : v === 'true' })}
+              />
             </td>
           </>
         )}
         <td>
           {effectiveText(n)}
-          {!column && <> / CREATE {auxText(n.effective.create, n.explicit.create)} / DELETE {auxText(n.effective.delete, n.explicit.delete)}</>}
+          {!column && (
+            <>
+              {' '}
+              / CREATE {auxText(n.effective.create, n.explicit.create)} / DELETE{' '}
+              {auxText(n.effective.delete, n.explicit.delete)}
+            </>
+          )}
         </td>
       </tr>
     )
@@ -315,62 +437,112 @@ function PermissionsTab({ roleId }: { roleId: number }) {
   return (
     <div className="ms-page">
       <NoticeBar notice={notice} onClose={() => setNotice(null)} />
-      {schemas.items.length === 0 ? <p>{t('roleadmin.empty2')}</p> : (
+      {schemas.items.length === 0 ? (
+        <p>{t('roleadmin.empty2')}</p>
+      ) : (
         <div className="ms-split">
-          <TargetTree label={t('roleadmin.tree')} items={items}
-            selectedId={selected ? (selected.table ? `${selected.schema}\u0000${selected.table}` : selected.schema) : null}
-            onSelect={(x) => void select(x)} onToggle={(s) => openSchema(s)} loadingText={t('roleadmin.loading')} />
+          <TargetTree
+            label={t('roleadmin.tree')}
+            items={items}
+            selectedId={
+              selected
+                ? selected.table
+                  ? `${selected.schema}\u0000${selected.table}`
+                  : selected.schema
+                : null
+            }
+            onSelect={(x) => void select(x)}
+            onToggle={(s) => openSchema(s)}
+            loadingText={t('roleadmin.loading')}
+          />
           <div className="ms-split-main">
-            {!node ? <p>{t('roleadmin.choose')}</p> : (
+            {!node ? (
+              <p>{t('roleadmin.choose')}</p>
+            ) : (
               <>
                 <h2 ref={heading} tabIndex={-1}>
-                  {selected?.table ? t('roleadmin.tableSettings', { name: node.displayName })
+                  {selected?.table
+                    ? t('roleadmin.tableSettings', { name: node.displayName })
                     : t('roleadmin.schemaSettings', { name: node.displayName })}
                 </h2>
                 {count > 0 && (
                   <p>
                     {t('roleadmin.pending', { n: count })}{' '}
-                    <Button size="sm" variant="secondary" onClick={() => setDrafts({})}>{t('roleadmin.discard')}</Button>
+                    <Button size="sm" variant="secondary" onClick={() => setDrafts({})}>
+                      {t('roleadmin.discard')}
+                    </Button>
                   </p>
                 )}
                 <div className="ms-scroll" role="region" tabIndex={0} aria-label={node.displayName}>
                   <table className="ms-simple-table">
                     <thead>
                       <tr>
-                        {['target', 'main', 'create', 'delete', 'effective'].map((c) => <th key={c} scope="col">{t(`roleadmin.col.${c}`)}</th>)}
+                        {['target', 'main', 'create', 'delete', 'effective'].map((c) => (
+                          <th key={c} scope="col">
+                            {t(`roleadmin.col.${c}`)}
+                          </th>
+                        ))}
                       </tr>
                     </thead>
                     <tbody>{row(node, false)}</tbody>
                   </table>
                 </div>
-                {selected?.table && <p>{node.inMenu ? t('roleadmin.menuShown') : t('roleadmin.menuHidden')}</p>}
+                {selected?.table && (
+                  <p>{node.inMenu ? t('roleadmin.menuShown') : t('roleadmin.menuHidden')}</p>
+                )}
                 {selected?.table && (
                   <>
                     <h3>{t('roleadmin.columns')}</h3>
                     {columns === null && <p role="status">{t('roleadmin.columnsLoading')}</p>}
                     {columns === 'failed' && <p>{t('roleadmin.columnsFailed')}</p>}
-                    {Array.isArray(columns) && (columns.length === 0 ? <p>{t('roleadmin.noColumns')}</p> : (
-                      <div className="ms-scroll" role="region" tabIndex={0} aria-label={t('roleadmin.columns')}>
-                        <table className="ms-simple-table">
-                          <thead>
-                            <tr>
-                              {['target', 'main', 'effective'].map((c) => <th key={c} scope="col">{t(`roleadmin.col.${c}`)}</th>)}
-                            </tr>
-                          </thead>
-                          <tbody>{columns.map((c) => row(c, true))}</tbody>
-                        </table>
-                      </div>
-                    ))}
+                    {Array.isArray(columns) &&
+                      (columns.length === 0 ? (
+                        <p>{t('roleadmin.noColumns')}</p>
+                      ) : (
+                        <div
+                          className="ms-scroll"
+                          role="region"
+                          tabIndex={0}
+                          aria-label={t('roleadmin.columns')}
+                        >
+                          <table className="ms-simple-table">
+                            <thead>
+                              <tr>
+                                {['target', 'main', 'effective'].map((c) => (
+                                  <th key={c} scope="col">
+                                    {t(`roleadmin.col.${c}`)}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>{columns.map((c) => row(c, true))}</tbody>
+                          </table>
+                        </div>
+                      ))}
                   </>
                 )}
                 <div className="ms-actions">
-                  <Button ref={saveRef} variant="primary" loading={busy} aria-disabled={busy || count === 0}
-                    aria-describedby={count === 0 ? 'ms-no-changes' : undefined} onClick={() => void save()}>
+                  <Button
+                    ref={saveRef}
+                    variant="primary"
+                    loading={busy}
+                    aria-disabled={busy || count === 0}
+                    aria-describedby={count === 0 ? 'ms-no-changes' : undefined}
+                    onClick={() => void save()}
+                  >
                     {t('roleadmin.save')}
                   </Button>
-                  {count === 0 && <span id="ms-no-changes" className="ms-help">{t('roleadmin.noChanges')}</span>}
+                  {count === 0 && (
+                    <span id="ms-no-changes" className="ms-help">
+                      {t('roleadmin.noChanges')}
+                    </span>
+                  )}
                 </div>
-                {slow && <p role="status" className="ms-help">{t('admin.slow')}</p>}
+                {slow && (
+                  <p role="status" className="ms-help">
+                    {t('admin.slow')}
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -381,7 +553,13 @@ function PermissionsTab({ roleId }: { roleId: number }) {
 }
 
 interface Assignments {
-  users: { userId: number; displayName: string; email: string; suspended: boolean; sources: { type: string; groupId: number | null; name: string | null }[] }[]
+  users: {
+    userId: number
+    displayName: string
+    email: string
+    suspended: boolean
+    sources: { type: string; groupId: number | null; name: string | null }[]
+  }[]
   groups: { groupId: number; name: string }[]
 }
 
@@ -391,7 +569,10 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
   const [notice, setNotice] = useState<Notice>(null)
   const [counter, setCounter] = useState(0)
   const [adding, setAdding] = useState<'users' | 'groups' | null>(null)
-  const [confirm, setConfirm] = useState<{ user: Assignments['users'][number]; text: string } | null>(null)
+  const [confirm, setConfirm] = useState<{
+    user: Assignments['users'][number]
+    text: string
+  } | null>(null)
   const [busy, setBusy] = useState(false)
   const base = `/api/admin/roles/${roleId}/assignments`
   const reload = () => setCounter((n) => n + 1)
@@ -403,23 +584,32 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
     })
   }, [base, counter])
 
-  const sourceText = (s: { type: string; name: string | null }) => s.type === 'DIRECT' ? t('useradmin.roles.direct')
-    : t('useradmin.roles.group', { name: s.name ?? '' })
+  const sourceText = (s: { type: string; name: string | null }) =>
+    s.type === 'DIRECT'
+      ? t('useradmin.roles.direct')
+      : t('useradmin.roles.group', { name: s.name ?? '' })
 
   const doRemoveUser = async (u: Assignments['users'][number]) => {
     setBusy(true)
     const r = await api('DELETE', `${base}/users/${encodeURIComponent(u.userId)}`)
     setBusy(false)
     setConfirm(null)
-    if (r.ok) setNotice({ variant: 'success', text: t('roleadmin.unassignedUser', { name: u.displayName, role: roleName }) })
-    else if (r.problem.code === 'ROLE_NO_CHANGE') setNotice({ variant: 'info', text: t('roleadmin.alreadyUnassigned') })
+    if (r.ok)
+      setNotice({
+        variant: 'success',
+        text: t('roleadmin.unassignedUser', { name: u.displayName, role: roleName }),
+      })
+    else if (r.problem.code === 'ROLE_NO_CHANGE')
+      setNotice({ variant: 'info', text: t('roleadmin.alreadyUnassigned') })
     else if (r.status !== 403) setNotice({ variant: 'danger', text: t('entity.error.other') })
     window.setTimeout(reload, 0)
   }
 
   const removeUser = async (u: Assignments['users'][number]) => {
-    const r = await api<{ roleId: number; name: string; sources: { type: string }[] }[]>('GET',
-      `/api/admin/users/${encodeURIComponent(u.userId)}/roles`)
+    const r = await api<{ roleId: number; name: string; sources: { type: string }[] }[]>(
+      'GET',
+      `/api/admin/users/${encodeURIComponent(u.userId)}/roles`,
+    )
     if (r.ok) {
       const mine = r.data.find((x) => x.roleId === roleId)
       const onlyDirect = mine ? mine.sources.every((s) => s.type === 'DIRECT') : true
@@ -428,8 +618,13 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
         return
       }
       const others = r.data.filter((x) => x.roleId !== roleId).sort((a, b) => a.roleId - b.roleId)
-      setConfirm({ user: u, text: others.length > 0 ? t('roleadmin.unassignNext', { name: u.displayName, role: others[0].name })
-        : t('roleadmin.unassignNone', { name: u.displayName }) })
+      setConfirm({
+        user: u,
+        text:
+          others.length > 0
+            ? t('roleadmin.unassignNext', { name: u.displayName, role: others[0].name })
+            : t('roleadmin.unassignNone', { name: u.displayName }),
+      })
     } else {
       setConfirm({ user: u, text: t('roleadmin.unassignUnknown', { name: u.displayName }) })
     }
@@ -437,24 +632,40 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
 
   const removeGroup = async (g: Assignments['groups'][number]) => {
     const r = await api('DELETE', `${base}/groups/${encodeURIComponent(g.groupId)}`)
-    if (r.ok) setNotice({ variant: 'success', text: t('roleadmin.unassignedGroup', { name: g.name, role: roleName }) })
-    else if (r.problem.code === 'ROLE_NO_CHANGE') setNotice({ variant: 'info', text: t('roleadmin.alreadyUnassigned') })
+    if (r.ok)
+      setNotice({
+        variant: 'success',
+        text: t('roleadmin.unassignedGroup', { name: g.name, role: roleName }),
+      })
+    else if (r.problem.code === 'ROLE_NO_CHANGE')
+      setNotice({ variant: 'info', text: t('roleadmin.alreadyUnassigned') })
     else if (r.status !== 403) setNotice({ variant: 'danger', text: t('entity.error.other') })
     reload()
   }
 
   if (data === null) return <p role="status">{t('roleadmin.assignLoading')}</p>
-  if (data === 'failed') return <div role="alert"><Alert variant="danger">{t('roleadmin.assignFailed')}</Alert></div>
-  const userIds = new Set(data.users.filter((u) => u.sources.some((s) => s.type === 'DIRECT')).map((u) => u.userId))
+  if (data === 'failed')
+    return (
+      <div role="alert">
+        <Alert variant="danger">{t('roleadmin.assignFailed')}</Alert>
+      </div>
+    )
+  const userIds = new Set(
+    data.users.filter((u) => u.sources.some((s) => s.type === 'DIRECT')).map((u) => u.userId),
+  )
   const groupIds = new Set(data.groups.map((g) => g.groupId))
   return (
     <div className="ms-page">
       <NoticeBar notice={notice} onClose={() => setNotice(null)} />
       <div className="ms-page-head">
         <h2>{t('roleadmin.users')}</h2>
-        <Button variant="secondary" onClick={() => setAdding('users')}>{t('roleadmin.addUser')}</Button>
+        <Button variant="secondary" onClick={() => setAdding('users')}>
+          {t('roleadmin.addUser')}
+        </Button>
       </div>
-      {data.users.length === 0 ? <p>{t('roleadmin.noUsers')}</p> : (
+      {data.users.length === 0 ? (
+        <p>{t('roleadmin.noUsers')}</p>
+      ) : (
         <div className="ms-scroll" role="region" tabIndex={0} aria-label={t('roleadmin.users')}>
           <table className="ms-simple-table">
             <thead>
@@ -468,13 +679,22 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
             <tbody>
               {data.users.map((u) => (
                 <tr key={u.userId}>
-                  <td className="ms-wrap">{u.displayName}{u.suspended && ` ${t('entity.suspended')}`}</td>
+                  <td className="ms-wrap">
+                    {u.displayName}
+                    {u.suspended && ` ${t('entity.suspended')}`}
+                  </td>
                   <td className="ms-wrap">{u.email}</td>
                   <td>{u.sources.map(sourceText).join('・')}</td>
                   <td>
                     {u.sources.some((s) => s.type === 'DIRECT') && (
-                      <Button size="sm" variant="ghost" aria-label={t('entity.removeFor', { name: u.displayName })}
-                        onClick={() => void removeUser(u)}>{t('entity.remove')}</Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={t('entity.removeFor', { name: u.displayName })}
+                        onClick={() => void removeUser(u)}
+                      >
+                        {t('entity.remove')}
+                      </Button>
                     )}
                   </td>
                 </tr>
@@ -485,9 +705,13 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
       )}
       <div className="ms-page-head">
         <h2>{t('roleadmin.groups')}</h2>
-        <Button variant="secondary" onClick={() => setAdding('groups')}>{t('roleadmin.addGroup')}</Button>
+        <Button variant="secondary" onClick={() => setAdding('groups')}>
+          {t('roleadmin.addGroup')}
+        </Button>
       </div>
-      {data.groups.length === 0 ? <p>{t('roleadmin.noGroups')}</p> : (
+      {data.groups.length === 0 ? (
+        <p>{t('roleadmin.noGroups')}</p>
+      ) : (
         <div className="ms-scroll" role="region" tabIndex={0} aria-label={t('roleadmin.groups')}>
           <table className="ms-simple-table">
             <thead>
@@ -501,8 +725,14 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
                 <tr key={g.groupId}>
                   <td className="ms-wrap">{g.name}</td>
                   <td>
-                    <Button size="sm" variant="ghost" aria-label={t('entity.removeFor', { name: g.name })}
-                      onClick={() => void removeGroup(g)}>{t('entity.remove')}</Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={t('entity.removeFor', { name: g.name })}
+                      onClick={() => void removeGroup(g)}
+                    >
+                      {t('entity.remove')}
+                    </Button>
                   </td>
                 </tr>
               ))}
@@ -511,22 +741,40 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
         </div>
       )}
       {adding && (
-        <CandidateDialog title={adding === 'users' ? t('roleadmin.addUser') : t('roleadmin.addGroup')} mode={adding}
-          doneLabel={t('roleadmin.assignDone')} isDone={(cid) => (adding === 'users' ? userIds : groupIds).has(cid)}
+        <CandidateDialog
+          title={adding === 'users' ? t('roleadmin.addUser') : t('roleadmin.addGroup')}
+          mode={adding}
+          doneLabel={t('roleadmin.assignDone')}
+          isDone={(cid) => (adding === 'users' ? userIds : groupIds).has(cid)}
           add={async (c) => {
-            const r = await api('POST', base, adding === 'users' ? { userId: c.id } : { groupId: c.id })
-            if (r.ok) return adding === 'users' ? t('roleadmin.assignedUser', { name: c.name }) : t('roleadmin.assignedGroup', { name: c.name })
+            const r = await api(
+              'POST',
+              base,
+              adding === 'users' ? { userId: c.id } : { groupId: c.id },
+            )
+            if (r.ok)
+              return adding === 'users'
+                ? t('roleadmin.assignedUser', { name: c.name })
+                : t('roleadmin.assignedGroup', { name: c.name })
             if (r.problem.code === 'ROLE_NO_CHANGE') return t('roleadmin.alreadyAssigned')
             return t('entity.error.other')
           }}
           onClose={() => {
             setAdding(null)
             window.setTimeout(reload, 0)
-          }} />
+          }}
+        />
       )}
       {confirm && (
-        <ConfirmDialog open title={t('roleadmin.unassignTitle')} confirmLabel={t('entity.remove')} danger busy={busy}
-          onCancel={() => setConfirm(null)} onConfirm={() => void doRemoveUser(confirm.user)}>
+        <ConfirmDialog
+          open
+          title={t('roleadmin.unassignTitle')}
+          confirmLabel={t('entity.remove')}
+          danger
+          busy={busy}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => void doRemoveUser(confirm.user)}
+        >
           <p>{confirm.text}</p>
         </ConfirmDialog>
       )}

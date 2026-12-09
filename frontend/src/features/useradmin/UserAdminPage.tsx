@@ -14,13 +14,31 @@
  * limitations under the License.
  */
 
-import { Alert, Badge, Button, Dropdown, FormField, Modal, RadioGroup, TextInput, useToast, type MenuItem } from 'make-you-chic-ui'
+import {
+  Alert,
+  Badge,
+  Button,
+  Dropdown,
+  FormField,
+  Modal,
+  RadioGroup,
+  TextInput,
+  useToast,
+  type MenuItem,
+} from 'make-you-chic-ui'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useI18n } from '../../app/i18n/I18nContext'
 import { LANGUAGES, LANGUAGE_NAMES, isLanguage, type Language } from '../../app/i18n/types'
 import { useAppState } from '../../app/session/AppStateContext'
 import { formatMinute, useDisplayTimeZone } from '../../app/time/DisplayTimeZone'
-import { ConfirmDialog, Mark, NoticeBar, Pager, rangeText, type Notice } from '../../shared/admin/adminParts'
+import {
+  ConfirmDialog,
+  Mark,
+  NoticeBar,
+  Pager,
+  rangeText,
+  type Notice,
+} from '../../shared/admin/adminParts'
 import { api } from '../../shared/api/apiClient'
 import { AppLink } from '../../shared/ui/AppLink'
 import { Time } from '../../shared/ui/Time'
@@ -135,7 +153,10 @@ export function UserAdminPage() {
     setConfirm(null)
     focusAfter.current = row.userId
     if (r.ok) {
-      toast.show({ message: t(`useradmin.${op}.done`, { name: row.displayName }), variant: 'success' })
+      toast.show({
+        message: t(`useradmin.${op}.done`, { name: row.displayName }),
+        variant: 'success',
+      })
     } else if (r.status !== 403 && r.status !== 401) {
       const code = r.problem.code ?? ''
       const key = `useradmin.error.${code}`
@@ -155,18 +176,43 @@ export function UserAdminPage() {
     }
     if (!row.suspended) {
       if (row.admin) {
-        items.push({ label: t('useradmin.action.revoke') + suffix, disabled: busy || row.self,
-          description: row.self ? t('useradmin.action.revokeSelf') : undefined, onClick: open('revoke') })
+        items.push({
+          label: t('useradmin.action.revoke') + suffix,
+          disabled: busy || row.self,
+          description: row.self ? t('useradmin.action.revokeSelf') : undefined,
+          onClick: open('revoke'),
+        })
       } else {
-        items.push({ label: t('useradmin.action.grant') + suffix, disabled: busy, onClick: open('grant') })
+        items.push({
+          label: t('useradmin.action.grant') + suffix,
+          disabled: busy,
+          onClick: open('grant'),
+        })
       }
-      items.push({ label: t('useradmin.action.suspend') + suffix, disabled: busy || row.self,
-        description: row.self ? t('useradmin.action.suspendSelf') : undefined, onClick: open('suspend') })
+      items.push({
+        label: t('useradmin.action.suspend') + suffix,
+        disabled: busy || row.self,
+        description: row.self ? t('useradmin.action.suspendSelf') : undefined,
+        onClick: open('suspend'),
+      })
     } else {
-      items.push({ label: t('useradmin.action.resume') + suffix, disabled: busy, onClick: open('resume') })
+      items.push({
+        label: t('useradmin.action.resume') + suffix,
+        disabled: busy,
+        onClick: open('resume'),
+      })
     }
-    if (row.resettable) items.push({ label: t('useradmin.action.reset') + suffix, disabled: busy, onClick: open('reset') })
-    items.push({ label: t('useradmin.action.profile'), disabled: busy, onClick: () => setProfile(row) })
+    if (row.resettable)
+      items.push({
+        label: t('useradmin.action.reset') + suffix,
+        disabled: busy,
+        onClick: open('reset'),
+      })
+    items.push({
+      label: t('useradmin.action.profile'),
+      disabled: busy,
+      onClick: () => setProfile(row),
+    })
     items.push({ label: t('useradmin.action.roles'), onClick: () => setRoles(row) })
     return items
   }
@@ -176,41 +222,72 @@ export function UserAdminPage() {
     <section className="ms-page">
       <h1>{t('useradmin.heading')}</h1>
       <form role="search" noValidate onSubmit={search} className="ms-inline-form">
-        <FormField label={t('useradmin.searchLabel')} helperText={t('useradmin.searchHelp')} error={searchError ?? undefined}>
+        <FormField
+          label={t('useradmin.searchLabel')}
+          helperText={t('useradmin.searchHelp')}
+          error={searchError ?? undefined}
+        >
           <TextInput value={input} onChange={setInput} autoComplete="off" />
         </FormField>
         <div className="ms-actions">
-          <Button type="submit" variant="primary" aria-disabled={status === 'loading'}>{t('useradmin.search')}</Button>
-          <Button type="button" variant="secondary" aria-disabled={status === 'loading'} onClick={() => {
-            setInput('')
-            setQuery('')
-            setSearchError(null)
-            setPage(1)
-            reload()
-          }}>{t('useradmin.searchClear')}</Button>
+          <Button type="submit" variant="primary" aria-disabled={status === 'loading'}>
+            {t('useradmin.search')}
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            aria-disabled={status === 'loading'}
+            onClick={() => {
+              setInput('')
+              setQuery('')
+              setSearchError(null)
+              setPage(1)
+              reload()
+            }}
+          >
+            {t('useradmin.searchClear')}
+          </Button>
         </div>
       </form>
       <NoticeBar notice={notice} onClose={() => setNotice(null)} />
       {status === 'failed' && (
         <div role="alert">
-          <Alert variant="danger" action={{ label: t('admin.reload'), onClick: reload }}>{t('useradmin.loadFailed')}</Alert>
+          <Alert variant="danger" action={{ label: t('admin.reload'), onClick: reload }}>
+            {t('useradmin.loadFailed')}
+          </Alert>
         </div>
       )}
-      <h2 ref={listHeading} tabIndex={-1}>{t('useradmin.listHeading')}</h2>
+      <h2 ref={listHeading} tabIndex={-1}>
+        {t('useradmin.listHeading')}
+      </h2>
       <p role="status">
-        {status === 'loading' && !data ? t('useradmin.loading')
-          : data ? rangeText(t, data.page, data.size, rows.length, data.total) : ''}
+        {status === 'loading' && !data
+          ? t('useradmin.loading')
+          : data
+            ? rangeText(t, data.page, data.size, rows.length, data.total)
+            : ''}
       </p>
       {data && rows.length === 0 && (
-        <p>{query && data.total === 0 ? t('useradmin.searchNoHit', { q: query }) : t('useradmin.emptyPage')}</p>
+        <p>
+          {query && data.total === 0
+            ? t('useradmin.searchNoHit', { q: query })
+            : t('useradmin.emptyPage')}
+        </p>
       )}
       {rows.length > 0 && (
-        <div className="ms-scroll" role="region" tabIndex={0} aria-label={t('useradmin.listHeading')}>
+        <div
+          className="ms-scroll"
+          role="region"
+          tabIndex={0}
+          aria-label={t('useradmin.listHeading')}
+        >
           <table className="ms-simple-table">
             <thead>
               <tr>
                 {['email', 'name', 'admin', 'status', 'lock', 'registered'].map((c) => (
-                  <th key={c} scope="col">{t(`useradmin.col.${c}`)}</th>
+                  <th key={c} scope="col">
+                    {t(`useradmin.col.${c}`)}
+                  </th>
                 ))}
                 <th scope="col">{t('common.actions')}</th>
               </tr>
@@ -220,13 +297,20 @@ export function UserAdminPage() {
                 <tr key={row.userId}>
                   <td className="ms-wrap">{row.email}</td>
                   <td className="ms-wrap">
-                    {row.displayName} {row.self && <Badge variant="secondary">{t('useradmin.badge.self')}</Badge>}
+                    {row.displayName}{' '}
+                    {row.self && <Badge variant="secondary">{t('useradmin.badge.self')}</Badge>}
                   </td>
-                  <td><Mark>{row.admin && <Badge variant="primary">{t('useradmin.badge.admin')}</Badge>}</Mark></td>
                   <td>
-                    {row.suspended
-                      ? <Badge variant="danger">{t('useradmin.badge.suspended')}</Badge>
-                      : <Badge variant="success">{t('useradmin.badge.active')}</Badge>}
+                    <Mark>
+                      {row.admin && <Badge variant="primary">{t('useradmin.badge.admin')}</Badge>}
+                    </Mark>
+                  </td>
+                  <td>
+                    {row.suspended ? (
+                      <Badge variant="danger">{t('useradmin.badge.suspended')}</Badge>
+                    ) : (
+                      <Badge variant="success">{t('useradmin.badge.active')}</Badge>
+                    )}
                   </td>
                   <td>
                     <Mark>
@@ -238,14 +322,29 @@ export function UserAdminPage() {
                       )}
                     </Mark>
                   </td>
-                  <td><Time value={row.registeredAt} /></td>
+                  <td>
+                    <Time value={row.registeredAt} />
+                  </td>
                   <td data-user-actions={row.userId}>
-                    <Dropdown placement="bottom-end" items={actions(row)} trigger={
-                      <Button size="sm" variant="ghost" aria-label={t('common.actionsFor', { label: t('common.actions'),
-                        row: t('useradmin.actionsFor', { name: row.displayName, email: row.email }) })}>
-                        {t('common.actions')}
-                      </Button>
-                    } />
+                    <Dropdown
+                      placement="bottom-end"
+                      items={actions(row)}
+                      trigger={
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={t('common.actionsFor', {
+                            label: t('common.actions'),
+                            row: t('useradmin.actionsFor', {
+                              name: row.displayName,
+                              email: row.email,
+                            }),
+                          })}
+                        >
+                          {t('common.actions')}
+                        </Button>
+                      }
+                    />
                   </td>
                 </tr>
               ))}
@@ -254,36 +353,68 @@ export function UserAdminPage() {
         </div>
       )}
       {data && data.total > 0 && (
-        <Pager page={data.page} total={data.total} size={data.size} busy={status === 'loading'} onPage={(p) => {
-          setPage(p)
-          window.setTimeout(() => {
-            const last = Math.max(1, Math.ceil(data.total / data.size))
-            if (p <= 1 || p >= last) listHeading.current?.focus()
-          }, 0)
-        }} />
+        <Pager
+          page={data.page}
+          total={data.total}
+          size={data.size}
+          busy={status === 'loading'}
+          onPage={(p) => {
+            setPage(p)
+            window.setTimeout(() => {
+              const last = Math.max(1, Math.ceil(data.total / data.size))
+              if (p <= 1 || p >= last) listHeading.current?.focus()
+            }, 0)
+          }}
+        />
       )}
       {confirm && (
-        <ConfirmDialog open title={t(`useradmin.${confirm.op}.title`)} confirmLabel={t(`useradmin.${confirm.op}.submit`)}
-          danger={confirm.op === 'revoke' || confirm.op === 'suspend'} busy={busyRow !== null} error={dialogError}
-          onCancel={() => setConfirm(null)} onConfirm={() => void run()}>
-          <p>{t('useradmin.target', { name: confirm.row.displayName, email: confirm.row.email })}</p>
+        <ConfirmDialog
+          open
+          title={t(`useradmin.${confirm.op}.title`)}
+          confirmLabel={t(`useradmin.${confirm.op}.submit`)}
+          danger={confirm.op === 'revoke' || confirm.op === 'suspend'}
+          busy={busyRow !== null}
+          error={dialogError}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => void run()}
+        >
+          <p>
+            {t('useradmin.target', { name: confirm.row.displayName, email: confirm.row.email })}
+          </p>
           <p>{t(`useradmin.${confirm.op}.body`, { name: confirm.row.displayName })}</p>
         </ConfirmDialog>
       )}
       {profile && (
-        <ProfileDialog row={profile} onClose={() => setProfile(null)} onSaved={(name, language) => {
-          setProfile(null)
-          if (profile.self) updateUser({ displayName: name, language })
-          window.setTimeout(() => toast.show({ message: t('useradmin.profile.done', { name }), variant: 'success' }), 0)
-          focusAfter.current = profile.userId
-          reload()
-        }} />
+        <ProfileDialog
+          row={profile}
+          onClose={() => setProfile(null)}
+          onSaved={(name, language) => {
+            setProfile(null)
+            if (profile.self) updateUser({ displayName: name, language })
+            window.setTimeout(
+              () =>
+                toast.show({ message: t('useradmin.profile.done', { name }), variant: 'success' }),
+              0,
+            )
+            focusAfter.current = profile.userId
+            reload()
+          }}
+        />
       )}
-      {roles && <RolesDialog row={roles} onClose={() => {
-        const id = roles.userId
-        setRoles(null)
-        window.setTimeout(() => document.querySelector<HTMLElement>(`[data-user-actions="${id}"] button`)?.focus(), 0)
-      }} />}
+      {roles && (
+        <RolesDialog
+          row={roles}
+          onClose={() => {
+            const id = roles.userId
+            setRoles(null)
+            window.setTimeout(
+              () =>
+                document.querySelector<HTMLElement>(`[data-user-actions="${id}"] button`)?.focus(),
+              0,
+            )
+          }}
+        />
+      )}
     </section>
   )
 }
@@ -298,8 +429,15 @@ function LockedUntil({ value }: { value: string }) {
   return <time dateTime={value}>{t('useradmin.lockedUntil', { time: text })}</time>
 }
 
-function ProfileDialog({ row, onClose, onSaved }: { row: UserRow; onClose: () => void;
-  onSaved: (name: string, language: Language) => void }) {
+function ProfileDialog({
+  row,
+  onClose,
+  onSaved,
+}: {
+  row: UserRow
+  onClose: () => void
+  onSaved: (name: string, language: Language) => void
+}) {
   const { t } = useI18n()
   const [name, setName] = useState(row.displayName)
   const [language, setLanguage] = useState<Language>(isLanguage(row.language) ? row.language : 'ja')
@@ -322,7 +460,10 @@ function ProfileDialog({ row, onClose, onSaved }: { row: UserRow; onClose: () =>
     setFailure(null)
     setBusy(true)
     const trimmed = trimWhiteSpace(name)
-    const r = await api('PUT', `/api/admin/users/${encodeURIComponent(row.userId)}/profile`, { displayName: trimmed, language })
+    const r = await api('PUT', `/api/admin/users/${encodeURIComponent(row.userId)}/profile`, {
+      displayName: trimmed,
+      language,
+    })
     setBusy(false)
     if (r.ok) {
       onSaved(trimmed, language)
@@ -339,20 +480,45 @@ function ProfileDialog({ row, onClose, onSaved }: { row: UserRow; onClose: () =>
   }
 
   return (
-    <Modal open onClose={() => !busy && onClose()} title={t('useradmin.profile.title')} closeOnBackdropClick={false}
-      initialFocusRef={nameRef} closeLabel={t('common.close')}>
+    <Modal
+      open
+      onClose={() => !busy && onClose()}
+      title={t('useradmin.profile.title')}
+      closeOnBackdropClick={false}
+      initialFocusRef={nameRef}
+      closeLabel={t('common.close')}
+    >
       <form noValidate onSubmit={save} className="ms-form">
         <p>{t('useradmin.target', { name: row.displayName, email: row.email })}</p>
-        {failure && <div role="alert"><Alert variant="danger">{failure}</Alert></div>}
+        {failure && (
+          <div role="alert">
+            <Alert variant="danger">{failure}</Alert>
+          </div>
+        )}
         <FormField label={t('useradmin.profile.name')} error={error ?? undefined}>
-          <TextInput ref={nameRef} value={name} onChange={setName} autoComplete="off" readOnly={busy} />
+          <TextInput
+            ref={nameRef}
+            value={name}
+            onChange={setName}
+            autoComplete="off"
+            readOnly={busy}
+          />
         </FormField>
-        <RadioGroup name="profile-language" legend={t('useradmin.profile.language')} value={language} disabled={busy}
+        <RadioGroup
+          name="profile-language"
+          legend={t('useradmin.profile.language')}
+          value={language}
+          disabled={busy}
           options={LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_NAMES[l], lang: l }))}
-          onChange={(v) => setLanguage(v as Language)} />
+          onChange={(v) => setLanguage(v as Language)}
+        />
         <div className="ms-actions">
-          <Button type="button" variant="secondary" onClick={() => !busy && onClose()}>{t('common.cancel')}</Button>
-          <Button type="submit" variant="primary" loading={busy} aria-disabled={busy || notFound}>{t('useradmin.profile.save')}</Button>
+          <Button type="button" variant="secondary" onClick={() => !busy && onClose()}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="submit" variant="primary" loading={busy} aria-disabled={busy || notFound}>
+            {t('useradmin.profile.save')}
+          </Button>
         </div>
       </form>
     </Modal>
@@ -367,28 +533,64 @@ interface UserRole {
 
 function RolesDialog({ row, onClose }: { row: UserRow; onClose: () => void }) {
   const { t } = useI18n()
-  const [state, setState] = useState<{ status: 'loading' } | { status: 'ready'; roles: UserRole[] } | { status: 'error'; key: string }>({ status: 'loading' })
+  const [state, setState] = useState<
+    | { status: 'loading' }
+    | { status: 'ready'; roles: UserRole[] }
+    | { status: 'error'; key: string }
+  >({ status: 'loading' })
   useEffect(() => {
-    void api<UserRole[]>('GET', `/api/admin/users/${encodeURIComponent(row.userId)}/roles`).then((r) => {
-      if (r.ok) setState({ status: 'ready', roles: r.data })
-      else setState({ status: 'error', key: r.problem.code === 'USER_NOT_FOUND' ? 'useradmin.roles.notFound' : 'useradmin.roles.failed' })
-    })
+    void api<UserRole[]>('GET', `/api/admin/users/${encodeURIComponent(row.userId)}/roles`).then(
+      (r) => {
+        if (r.ok) setState({ status: 'ready', roles: r.data })
+        else
+          setState({
+            status: 'error',
+            key:
+              r.problem.code === 'USER_NOT_FOUND'
+                ? 'useradmin.roles.notFound'
+                : 'useradmin.roles.failed',
+          })
+      },
+    )
   }, [row.userId])
   return (
-    <Modal open onClose={onClose} title={t('useradmin.roles.title', { name: row.displayName })} closeLabel={t('common.close')}>
+    <Modal
+      open
+      onClose={onClose}
+      title={t('useradmin.roles.title', { name: row.displayName })}
+      closeLabel={t('common.close')}
+    >
       {state.status === 'loading' && <p role="status">{t('useradmin.roles.loading')}</p>}
-      {state.status === 'error' && <div role="alert"><Alert variant="danger">{t(state.key)}</Alert></div>}
-      {state.status === 'ready' && (state.roles.length === 0 ? <p>{t('useradmin.roles.empty')}</p> : (
-        <ul>
-          {state.roles.map((role) => (
-            <li key={role.roleId}>
-              {role.name}（{role.sources.map((s) => s.type === 'DIRECT' ? t('useradmin.roles.direct')
-                : t('useradmin.roles.group', { name: s.name ?? '' })).join('・')}）
-            </li>
-          ))}
-        </ul>
-      ))}
-      <p><AppLink href="/admin/roles" onClick={onClose}>{t('useradmin.roles.link')}</AppLink></p>
+      {state.status === 'error' && (
+        <div role="alert">
+          <Alert variant="danger">{t(state.key)}</Alert>
+        </div>
+      )}
+      {state.status === 'ready' &&
+        (state.roles.length === 0 ? (
+          <p>{t('useradmin.roles.empty')}</p>
+        ) : (
+          <ul>
+            {state.roles.map((role) => (
+              <li key={role.roleId}>
+                {role.name}（
+                {role.sources
+                  .map((s) =>
+                    s.type === 'DIRECT'
+                      ? t('useradmin.roles.direct')
+                      : t('useradmin.roles.group', { name: s.name ?? '' }),
+                  )
+                  .join('・')}
+                ）
+              </li>
+            ))}
+          </ul>
+        ))}
+      <p>
+        <AppLink href="/admin/roles" onClick={onClose}>
+          {t('useradmin.roles.link')}
+        </AppLink>
+      </p>
     </Modal>
   )
 }

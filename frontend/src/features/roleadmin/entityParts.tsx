@@ -17,7 +17,14 @@
 import { Alert, Button, Dropdown, FormField, Modal, TextInput } from 'make-you-chic-ui'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useI18n } from '../../app/i18n/I18nContext'
-import { ConfirmDialog, NoticeBar, pages, rangeText, useSlow, type Notice } from '../../shared/admin/adminParts'
+import {
+  ConfirmDialog,
+  NoticeBar,
+  pages,
+  rangeText,
+  useSlow,
+  type Notice,
+} from '../../shared/admin/adminParts'
 import { api, type ApiResult } from '../../shared/api/apiClient'
 import { AppLink } from '../../shared/ui/AppLink'
 import { codePoints, trimWhiteSpace } from '../../shared/validation/userInput'
@@ -35,7 +42,8 @@ export function nameError(value: string): 'required' | 'tooLong' | 'control' | n
 
 /** 失敗の文（BUSY・知らない失敗）。 */
 export function failureText(t: (k: string) => string, r: ApiResult<unknown>): string {
-  if (!r.ok && (r.problem.code === 'ROLE_BUSY' || r.problem.code === 'GROUP_BUSY')) return t('entity.error.busy')
+  if (!r.ok && (r.problem.code === 'ROLE_BUSY' || r.problem.code === 'GROUP_BUSY'))
+    return t('entity.error.busy')
   return t('entity.error.other')
 }
 
@@ -50,7 +58,15 @@ interface NameDialogProps {
 }
 
 /** 名前の入力（作る・名前を変える）。 */
-export function NameDialog({ kind, title, initial, submitLabel, send, onDone, onClose }: NameDialogProps) {
+export function NameDialog({
+  kind,
+  title,
+  initial,
+  submitLabel,
+  send,
+  onDone,
+  onClose,
+}: NameDialogProps) {
   const { t } = useI18n()
   const [name, setName] = useState(initial)
   const [touched, setTouched] = useState(false)
@@ -61,7 +77,8 @@ export function NameDialog({ kind, title, initial, submitLabel, send, onDone, on
   const inputRef = useRef<HTMLInputElement>(null)
   const err = nameError(name)
   const length = codePoints(trimWhiteSpace(name))
-  const help = length > 64 ? t('entity.over', { n: length - 64 }) : t('entity.remaining', { n: 64 - length })
+  const help =
+    length > 64 ? t('entity.over', { n: length - 64 }) : t('entity.remaining', { n: 64 - length })
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -87,28 +104,57 @@ export function NameDialog({ kind, title, initial, submitLabel, send, onDone, on
     }
     const code = r.problem.code ?? ''
     if (code === 'VALIDATION_FAILED') setServerError(t('entity.error.invalid'))
-    else if (code.endsWith('_NAME_DUPLICATE')) setServerError(t('entity.error.duplicate', { kind: t(`kind.${kind}`) }))
+    else if (code.endsWith('_NAME_DUPLICATE'))
+      setServerError(t('entity.error.duplicate', { kind: t(`kind.${kind}`) }))
     else if (code.endsWith('_NO_CHANGE')) setServerError(t('entity.error.noChange'))
     else if (r.status !== 403) setFailure(failureText(t, r))
   }
 
   const shownError = serverError ?? (touched && err ? t(`entity.error.${err}`) : undefined)
   return (
-    <Modal open onClose={() => !busy && onClose()} title={title} closeOnBackdropClick={false} initialFocusRef={inputRef}
-      closeLabel={t('common.close')}>
+    <Modal
+      open
+      onClose={() => !busy && onClose()}
+      title={title}
+      closeOnBackdropClick={false}
+      initialFocusRef={inputRef}
+      closeLabel={t('common.close')}
+    >
       <form noValidate onSubmit={submit} className="ms-form">
-        {failure && <div role="alert"><Alert variant="danger">{failure}</Alert></div>}
-        <FormField label={t('entity.name')} error={shownError} helperText={shownError ? undefined : help}>
-          <TextInput ref={inputRef} value={name} onChange={(v) => {
-            setName(v)
-            setTouched(true)
-            setServerError(null)
-          }} autoComplete="off" readOnly={busy} />
+        {failure && (
+          <div role="alert">
+            <Alert variant="danger">{failure}</Alert>
+          </div>
+        )}
+        <FormField
+          label={t('entity.name')}
+          error={shownError}
+          helperText={shownError ? undefined : help}
+        >
+          <TextInput
+            ref={inputRef}
+            value={name}
+            onChange={(v) => {
+              setName(v)
+              setTouched(true)
+              setServerError(null)
+            }}
+            autoComplete="off"
+            readOnly={busy}
+          />
         </FormField>
-        {slow && <p role="status" className="ms-help">{t('admin.slow')}</p>}
+        {slow && (
+          <p role="status" className="ms-help">
+            {t('admin.slow')}
+          </p>
+        )}
         <div className="ms-actions">
-          <Button type="button" variant="secondary" onClick={() => !busy && onClose()}>{t('common.cancel')}</Button>
-          <Button type="submit" variant="primary" loading={busy} aria-disabled={busy}>{submitLabel}</Button>
+          <Button type="button" variant="secondary" onClick={() => !busy && onClose()}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="submit" variant="primary" loading={busy} aria-disabled={busy}>
+            {submitLabel}
+          </Button>
         </div>
       </form>
     </Modal>
@@ -137,7 +183,12 @@ interface EntityListProps {
 export function EntityListPage(p: EntityListProps) {
   const { t } = useI18n()
   const [page, setPage] = useState(1)
-  const [data, setData] = useState<{ items: Record<string, unknown>[]; page: number; size: number; total: number } | null>(null)
+  const [data, setData] = useState<{
+    items: Record<string, unknown>[]
+    page: number
+    size: number
+    total: number
+  } | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [notice, setNotice] = useState<Notice>(null)
   const [noticeLink, setNoticeLink] = useState<string | null>(null)
@@ -154,8 +205,10 @@ export function EntityListPage(p: EntityListProps) {
   useEffect(() => {
     const id = ++seq.current
     setStatus((s) => (s === 'ready' ? 'ready' : 'loading'))
-    void api<{ items: Record<string, unknown>[]; page: number; size: number; total: number }>('GET',
-      `${p.apiPath}?page=${page}`).then((r) => {
+    void api<{ items: Record<string, unknown>[]; page: number; size: number; total: number }>(
+      'GET',
+      `${p.apiPath}?page=${page}`,
+    ).then((r) => {
       if (id !== seq.current) return
       if (r.ok) {
         if (r.data.items.length === 0 && r.data.total > 0 && page > 1 && !retried.current) {
@@ -181,7 +234,10 @@ export function EntityListPage(p: EntityListProps) {
     const r = await api('DELETE', `${p.apiPath}/${encodeURIComponent(deleting.id)}`)
     setDeleteBusy(false)
     if (r.ok) {
-      setNotice({ variant: 'success', text: t('entity.deleted', { kind: kindName, name: deleting.name }) })
+      setNotice({
+        variant: 'success',
+        text: t('entity.deleted', { kind: kindName, name: deleting.name }),
+      })
       setNoticeLink(null)
       setDeleting(null)
       window.setTimeout(reload, 0)
@@ -210,28 +266,55 @@ export function EntityListPage(p: EntityListProps) {
     <section className="ms-page">
       <div className="ms-page-head">
         <h1>{t(`${p.prefix}.heading`)}</h1>
-        <Button variant="primary" onClick={() => setCreating(true)}>{t(`${p.prefix}.create`)}</Button>
+        <Button variant="primary" onClick={() => setCreating(true)}>
+          {t(`${p.prefix}.create`)}
+        </Button>
       </div>
-      <NoticeBar notice={notice} onClose={() => {
-        setNotice(null)
-        setNoticeLink(null)
-      }} />
-      {noticeLink && <p><AppLink href={noticeLink}>{t('roleadmin.openAssignments')}</AppLink></p>}
+      <NoticeBar
+        notice={notice}
+        onClose={() => {
+          setNotice(null)
+          setNoticeLink(null)
+        }}
+      />
+      {noticeLink && (
+        <p>
+          <AppLink href={noticeLink}>{t('roleadmin.openAssignments')}</AppLink>
+        </p>
+      )}
       {status === 'failed' && (
         <div role="alert">
-          <Alert variant="danger" action={{ label: t('entity.retry'), onClick: reload }}>{t('entity.loadFailed')}</Alert>
+          <Alert variant="danger" action={{ label: t('entity.retry'), onClick: reload }}>
+            {t('entity.loadFailed')}
+          </Alert>
         </div>
       )}
-      <h2 ref={listHeading} tabIndex={-1}>{t(`${p.prefix}.listHeading`)}</h2>
-      <p role="status">{status === 'loading' ? t('admin.loadingAgain')
-        : data ? rangeText(t, data.page, data.size, rows.length, data.total) : ''}</p>
+      <h2 ref={listHeading} tabIndex={-1}>
+        {t(`${p.prefix}.listHeading`)}
+      </h2>
+      <p role="status">
+        {status === 'loading'
+          ? t('admin.loadingAgain')
+          : data
+            ? rangeText(t, data.page, data.size, rows.length, data.total)
+            : ''}
+      </p>
       {data && rows.length === 0 && status === 'ready' && <p>{t(`${p.prefix}.empty`)}</p>}
       {rows.length > 0 && (
-        <div className="ms-scroll" role="region" tabIndex={0} aria-label={t(`${p.prefix}.listHeading`)}>
+        <div
+          className="ms-scroll"
+          role="region"
+          tabIndex={0}
+          aria-label={t(`${p.prefix}.listHeading`)}
+        >
           <table className="ms-simple-table">
             <thead>
               <tr>
-                {p.columns.map((c) => <th key={c} scope="col">{t(`${p.prefix}.col.${c}`)}</th>)}
+                {p.columns.map((c) => (
+                  <th key={c} scope="col">
+                    {t(`${p.prefix}.col.${c}`)}
+                  </th>
+                ))}
                 <th scope="col">{t('common.actions')}</th>
               </tr>
             </thead>
@@ -239,22 +322,42 @@ export function EntityListPage(p: EntityListProps) {
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td className="ms-wrap">{row.name}</td>
-                  {row.cells.map((cell, i) => <td key={i}>{cell}</td>)}
+                  {row.cells.map((cell, i) => (
+                    <td key={i}>{cell}</td>
+                  ))}
                   <td>
                     <div className="ms-row-actions">
-                      <AppLink href={`${p.basePath}/${encodeURIComponent(row.id)}`}
-                        aria-label={t('entity.openFor', { name: row.name })}>{t('entity.open')}</AppLink>
-                      <Dropdown placement="bottom-end" items={[
-                        { label: t('entity.rename'), onClick: () => setRenaming(row) },
-                        { label: t('entity.delete'), onClick: () => {
-                          setDeleteError(null)
-                          setDeleting(row)
-                        } },
-                      ]} trigger={
-                        <Button size="sm" variant="ghost" aria-label={t('common.actionsFor', { label: t('common.actions'), row: row.name })}>
-                          {t('common.actions')}
-                        </Button>
-                      } />
+                      <AppLink
+                        href={`${p.basePath}/${encodeURIComponent(row.id)}`}
+                        aria-label={t('entity.openFor', { name: row.name })}
+                      >
+                        {t('entity.open')}
+                      </AppLink>
+                      <Dropdown
+                        placement="bottom-end"
+                        items={[
+                          { label: t('entity.rename'), onClick: () => setRenaming(row) },
+                          {
+                            label: t('entity.delete'),
+                            onClick: () => {
+                              setDeleteError(null)
+                              setDeleting(row)
+                            },
+                          },
+                        ]}
+                        trigger={
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={t('common.actionsFor', {
+                              label: t('common.actions'),
+                              row: row.name,
+                            })}
+                          >
+                            {t('common.actions')}
+                          </Button>
+                        }
+                      />
                     </div>
                   </td>
                 </tr>
@@ -265,36 +368,76 @@ export function EntityListPage(p: EntityListProps) {
       )}
       {data && data.total > 0 && (
         <div className="ms-pager">
-          <Button size="sm" variant="secondary" aria-disabled={data.page <= 1 || status === 'loading'}
-            onClick={() => data.page > 1 && status !== 'loading' && setPage(data.page - 1)}>{t('table.previousPage')}</Button>
-          <span>{t('admin.pageStatus', { page: data.page, pages: pages(data.total, data.size), total: data.total })}</span>
-          <Button size="sm" variant="secondary" aria-disabled={data.page >= pages(data.total, data.size) || status === 'loading'}
-            onClick={() => data.page < pages(data.total, data.size) && status !== 'loading' && setPage(data.page + 1)}>
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-disabled={data.page <= 1 || status === 'loading'}
+            onClick={() => data.page > 1 && status !== 'loading' && setPage(data.page - 1)}
+          >
+            {t('table.previousPage')}
+          </Button>
+          <span>
+            {t('admin.pageStatus', {
+              page: data.page,
+              pages: pages(data.total, data.size),
+              total: data.total,
+            })}
+          </span>
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-disabled={data.page >= pages(data.total, data.size) || status === 'loading'}
+            onClick={() =>
+              data.page < pages(data.total, data.size) &&
+              status !== 'loading' &&
+              setPage(data.page + 1)
+            }
+          >
             {t('table.nextPage')}
           </Button>
         </div>
       )}
       {creating && (
-        <NameDialog kind={p.kind} title={t(`${p.prefix}.createTitle`)} initial="" submitLabel={t('entity.create')}
-          send={(name) => api('POST', p.apiPath, { name })} onClose={() => setCreating(false)}
+        <NameDialog
+          kind={p.kind}
+          title={t(`${p.prefix}.createTitle`)}
+          initial=""
+          submitLabel={t('entity.create')}
+          send={(name) => api('POST', p.apiPath, { name })}
+          onClose={() => setCreating(false)}
           onDone={(name) => {
             setCreating(false)
             setNotice({ variant: 'success', text: t('entity.created', { kind: kindName, name }) })
             window.setTimeout(reload, 0)
-          }} />
+          }}
+        />
       )}
       {renaming && (
-        <NameDialog kind={p.kind} title={t(`${p.prefix}.renameTitle`)} initial={renaming.name} submitLabel={t('entity.save')}
+        <NameDialog
+          kind={p.kind}
+          title={t(`${p.prefix}.renameTitle`)}
+          initial={renaming.name}
+          submitLabel={t('entity.save')}
           send={(name) => api('PUT', `${p.apiPath}/${encodeURIComponent(renaming.id)}`, { name })}
-          onClose={() => setRenaming(null)} onDone={(name) => {
+          onClose={() => setRenaming(null)}
+          onDone={(name) => {
             setRenaming(null)
             setNotice({ variant: 'success', text: t('entity.renamed', { kind: kindName, name }) })
             window.setTimeout(reload, 0)
-          }} />
+          }}
+        />
       )}
       {deleting && (
-        <ConfirmDialog open title={t(`${p.prefix}.deleteTitle`)} confirmLabel={t('entity.deleteSubmit')} danger
-          busy={deleteBusy} error={deleteError} onCancel={() => setDeleting(null)} onConfirm={() => void remove()}>
+        <ConfirmDialog
+          open
+          title={t(`${p.prefix}.deleteTitle`)}
+          confirmLabel={t('entity.deleteSubmit')}
+          danger
+          busy={deleteBusy}
+          error={deleteError}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => void remove()}
+        >
           <p>{t(`${p.prefix}.deleteBody`, { name: deleting.name })}</p>
         </ConfirmDialog>
       )}
@@ -319,7 +462,14 @@ interface CandidateDialogProps {
 }
 
 /** 候補の Modal（メンバー・割り当てを足す。UI-600）。 */
-export function CandidateDialog({ title, mode, doneLabel, isDone, add, onClose }: CandidateDialogProps) {
+export function CandidateDialog({
+  title,
+  mode,
+  doneLabel,
+  isDone,
+  add,
+  onClose,
+}: CandidateDialogProps) {
   const { t } = useI18n()
   const [query, setQuery] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -334,17 +484,27 @@ export function CandidateDialog({ title, mode, doneLabel, isDone, add, onClose }
 
   const load = async (target: number) => {
     setState('searching')
-    const path = mode === 'users'
-      ? `/api/admin/users?${new URLSearchParams({ page: '1', ...(query.trim() ? { q: trimWhiteSpace(query) } : {}) })}`
-      : `/api/admin/groups?page=${target}`
+    const path =
+      mode === 'users'
+        ? `/api/admin/users?${new URLSearchParams({ page: '1', ...(query.trim() ? { q: trimWhiteSpace(query) } : {}) })}`
+        : `/api/admin/groups?page=${target}`
     const r = await api<{ items: Record<string, unknown>[]; total: number }>('GET', path)
     if (!r.ok) {
       setState('failed')
       return
     }
-    setItems(r.data.items.slice(0, 20).map((i) => mode === 'users'
-      ? { id: Number(i.userId), name: String(i.displayName), sub: String(i.email), suspended: Boolean(i.suspended) }
-      : { id: Number(i.groupId), name: String(i.name) }))
+    setItems(
+      r.data.items.slice(0, 20).map((i) =>
+        mode === 'users'
+          ? {
+              id: Number(i.userId),
+              name: String(i.displayName),
+              sub: String(i.email),
+              suspended: Boolean(i.suspended),
+            }
+          : { id: Number(i.groupId), name: String(i.name) },
+      ),
+    )
     setTotal(r.data.total)
     setPage(target)
     setState('ready')
@@ -365,21 +525,41 @@ export function CandidateDialog({ title, mode, doneLabel, isDone, add, onClose }
     void load(1)
   }
 
-  const statusText = state === 'searching' ? t('entity.searching') : state === 'failed' ? t('entity.candidateFailed')
-    : state === 'ready' ? (items.length === 0 ? t('entity.notFoundCandidates') : t('entity.found', { n: mode === 'users' ? items.length : total })) : ''
+  const statusText =
+    state === 'searching'
+      ? t('entity.searching')
+      : state === 'failed'
+        ? t('entity.candidateFailed')
+        : state === 'ready'
+          ? items.length === 0
+            ? t('entity.notFoundCandidates')
+            : t('entity.found', { n: mode === 'users' ? items.length : total })
+          : ''
   return (
-    <Modal open onClose={onClose} title={title} size="lg" initialFocusRef={mode === 'users' ? inputRef : undefined}
-      closeLabel={t('common.close')}>
+    <Modal
+      open
+      onClose={onClose}
+      title={title}
+      size="lg"
+      initialFocusRef={mode === 'users' ? inputRef : undefined}
+      closeLabel={t('common.close')}
+    >
       {mode === 'users' && (
         <form role="search" noValidate onSubmit={search} className="ms-inline-form">
           <FormField label={t('entity.userSearch')} error={error ?? undefined}>
             <TextInput ref={inputRef} value={query} onChange={setQuery} autoComplete="off" />
           </FormField>
-          <div className="ms-actions"><Button type="submit" variant="primary">{t('entity.search')}</Button></div>
+          <div className="ms-actions">
+            <Button type="submit" variant="primary">
+              {t('entity.search')}
+            </Button>
+          </div>
         </form>
       )}
       <p role="status">{statusText}</p>
-      <p role="status" className="ms-help">{result}</p>
+      <p role="status" className="ms-help">
+        {result}
+      </p>
       {items.length > 0 && (
         <ul className="ms-candidates">
           {items.map((c) => {
@@ -388,19 +568,32 @@ export function CandidateDialog({ title, mode, doneLabel, isDone, add, onClose }
             return (
               <li key={c.id}>
                 <span>
-                  {c.name}{c.sub ? `（${c.sub}）` : ''}{c.suspended ? ` ${t('entity.suspended')}` : ''}
-                  {already && <span id={reasonId} className="ms-help"> {doneLabel}</span>}
+                  {c.name}
+                  {c.sub ? `（${c.sub}）` : ''}
+                  {c.suspended ? ` ${t('entity.suspended')}` : ''}
+                  {already && (
+                    <span id={reasonId} className="ms-help">
+                      {' '}
+                      {doneLabel}
+                    </span>
+                  )}
                 </span>
-                <Button size="sm" variant="secondary" aria-disabled={already || busy !== null}
-                  aria-describedby={already ? reasonId : undefined} aria-label={t('entity.addFor', { name: c.name })}
-                  loading={busy === c.id} onClick={async () => {
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  aria-disabled={already || busy !== null}
+                  aria-describedby={already ? reasonId : undefined}
+                  aria-label={t('entity.addFor', { name: c.name })}
+                  loading={busy === c.id}
+                  onClick={async () => {
                     if (already || busy !== null) return
                     setBusy(c.id)
                     const text = await add(c)
                     setBusy(null)
                     setDone((prev) => new Set(prev).add(c.id))
                     setResult(text)
-                  }}>
+                  }}
+                >
                   {t('entity.add')}
                 </Button>
               </li>
@@ -410,15 +603,28 @@ export function CandidateDialog({ title, mode, doneLabel, isDone, add, onClose }
       )}
       {mode === 'groups' && total > 20 && (
         <div className="ms-pager">
-          <Button size="sm" variant="secondary" aria-disabled={page <= 1} onClick={() => page > 1 && void load(page - 1)}>
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-disabled={page <= 1}
+            onClick={() => page > 1 && void load(page - 1)}
+          >
             {t('table.previousPage')}
           </Button>
-          <Button size="sm" variant="secondary" aria-disabled={page >= pages(total, 20)}
-            onClick={() => page < pages(total, 20) && void load(page + 1)}>{t('table.nextPage')}</Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-disabled={page >= pages(total, 20)}
+            onClick={() => page < pages(total, 20) && void load(page + 1)}
+          >
+            {t('table.nextPage')}
+          </Button>
         </div>
       )}
       <div className="ms-actions">
-        <Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>
+        <Button variant="secondary" onClick={onClose}>
+          {t('common.close')}
+        </Button>
       </div>
     </Modal>
   )

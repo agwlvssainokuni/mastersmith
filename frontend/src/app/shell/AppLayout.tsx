@@ -14,7 +14,13 @@
  * limitations under the License.
  */
 
-import { AppShell, getInitials, type MenuItem, type SidebarNavItem, type SidebarNavSection } from 'make-you-chic-ui'
+import {
+  AppShell,
+  getInitials,
+  type MenuItem,
+  type SidebarNavItem,
+  type SidebarNavSection,
+} from 'make-you-chic-ui'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { subscribe } from '../../shared/api/apiClient'
@@ -78,10 +84,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
   pathRef.current = location.pathname
 
   useEffect(
-    () => subscribe({ onAdminForbidden: (pathname) => pathname === pathRef.current && setForbiddenPath(pathname) }),
+    () =>
+      subscribe({
+        onAdminForbidden: (pathname) => pathname === pathRef.current && setForbiddenPath(pathname),
+      }),
     [],
   )
-  useEffect(() => setForbiddenPath((prev) => (prev === location.pathname ? prev : null)), [location.pathname])
+  useEffect(
+    () => setForbiddenPath((prev) => (prev === location.pathname ? prev : null)),
+    [location.pathname],
+  )
 
   const go = (path: string) => (e: React.MouseEvent) => {
     if (!isPlainClick(e)) return
@@ -91,19 +103,24 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const params = new URLSearchParams(location.search)
   const lowerPath = location.pathname.toLowerCase().replace(/\/+$/, '') || '/'
-  const businessRoute = ['/tables', '/tables/row', '/tables/new', '/tables/edit'].includes(lowerPath)
+  const businessRoute = ['/tables', '/tables/row', '/tables/new', '/tables/edit'].includes(
+    lowerPath,
+  )
   const tree = useMemo(() => prune(navigation.data?.items ?? []), [navigation.data])
   const currentBiz = businessRoute
     ? currentBusinessId(tree, params.get('schema'), params.get('table'), params.get('item'))
     : null
-  const currentAdmin = lowerPath === '/' || businessRoute ? null : currentAdminItem(location.pathname)
+  const currentAdmin =
+    lowerPath === '/' || businessRoute ? null : currentAdminItem(location.pathname)
 
   // 業務のメニューを読み終えたときだけ、無くなった biz: の id を捨てる（UI-109）
   useEffect(() => {
     if (navigation.status !== 'ready') return
     const ids = allIds(tree)
     setExpanded((prev) => {
-      const next = new Set([...prev].filter((id) => !id.startsWith('biz:') || ids.has(id.substring(4))))
+      const next = new Set(
+        [...prev].filter((id) => !id.startsWith('biz:') || ids.has(id.substring(4))),
+      )
       return next.size === prev.size ? prev : next
     })
   }, [navigation.status, tree])
@@ -135,11 +152,24 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const sections: SidebarNavSection[] = [
     {
       id: 'home',
-      items: [{ id: 'home', label: t('nav.home'), icon: 'home', href: '/', onClick: go('/'), current: lowerPath === '/' }],
+      items: [
+        {
+          id: 'home',
+          label: t('nav.home'),
+          icon: 'home',
+          href: '/',
+          onClick: go('/'),
+          current: lowerPath === '/',
+        },
+      ],
     },
   ]
   if (navigation.status === 'failed') {
-    sections.push({ id: 'business', heading: t('nav.business'), items: [{ id: 'biz-failed', label: t('nav.loadFailed') }] })
+    sections.push({
+      id: 'business',
+      heading: t('nav.business'),
+      items: [{ id: 'biz-failed', label: t('nav.loadFailed') }],
+    })
   } else if (tree.length > 0) {
     sections.push({ id: 'business', heading: t('nav.business'), items: tree.map(toItem) })
   }
@@ -160,9 +190,21 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const name = auth.status === 'loggedIn' ? auth.user.displayName : ''
   const userMenuItems: MenuItem[] = [
-    { label: t('topbar.myPermissions'), href: '/me/permissions', onClick: (e) => go('/me/permissions')(e as React.MouseEvent) },
-    { label: t('topbar.preferences'), href: '/me/preferences', onClick: (e) => go('/me/preferences')(e as React.MouseEvent) },
-    { label: t('topbar.password'), href: '/me/password', onClick: (e) => go('/me/password')(e as React.MouseEvent) },
+    {
+      label: t('topbar.myPermissions'),
+      href: '/me/permissions',
+      onClick: (e) => go('/me/permissions')(e as React.MouseEvent),
+    },
+    {
+      label: t('topbar.preferences'),
+      href: '/me/preferences',
+      onClick: (e) => go('/me/preferences')(e as React.MouseEvent),
+    },
+    {
+      label: t('topbar.password'),
+      href: '/me/password',
+      onClick: (e) => go('/me/password')(e as React.MouseEvent),
+    },
     {
       label: t('topbar.logout'),
       href: '/logout',
@@ -193,7 +235,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
         expandSidebar: t('topbar.expandSidebar'),
         userMenu: (n) => {
           const initials = getInitials(n)
-          return initials ? t('topbar.userMenu', { initials, name: n }) : t('topbar.userMenuNoInitials', { name: n })
+          return initials
+            ? t('topbar.userMenu', { initials, name: n })
+            : t('topbar.userMenuNoInitials', { name: n })
         },
       }}
     >
@@ -202,7 +246,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <WorkRoleSwitcher />
         </div>
       )}
-      {forbiddenPath === location.pathname ? <AdminForbidden pathname={location.pathname} /> : children}
+      {forbiddenPath === location.pathname ? (
+        <AdminForbidden pathname={location.pathname} />
+      ) : (
+        children
+      )}
     </AppShell>
   )
 }

@@ -53,7 +53,15 @@ export function ZoneNotice() {
 }
 
 /** 書式を当てた値（NULL は「（値なし）」、伏せた値は読み上げを添える）。 */
-export function ValueText({ column, value, ctx }: { column: ColumnDef; value: string | null; ctx: FormatCtx }) {
+export function ValueText({
+  column,
+  value,
+  ctx,
+}: {
+  column: ColumnDef
+  value: string | null
+  ctx: FormatCtx
+}) {
   const text = formatValue(column, value, ctx)
   if (text === null) return <NullValue />
   if (column.masked) {
@@ -75,8 +83,12 @@ export type DateTimeCheck =
   | { kind: 'overlap'; overlap: Overlap }
 
 /** 日時の欄の値を送る値にする（zone が null なら時差の無い日時。UI-443）。 */
-export function checkDateTime(text: string, zone: string | null, t: (k: string, p?: Record<string, string>) => string,
-  choice?: 'earlier' | 'later'): DateTimeCheck {
+export function checkDateTime(
+  text: string,
+  zone: string | null,
+  t: (k: string, p?: Record<string, string>) => string,
+  choice?: 'earlier' | 'later',
+): DateTimeCheck {
   if (zone === null) {
     const value = localWallToValue(text)
     return value ? { kind: 'ok', value } : { kind: 'error', message: t('tables.datetime.format') }
@@ -119,8 +131,15 @@ export function DateTimeField(p: DateTimeFieldProps) {
   return (
     <div>
       <FormField label={p.label} helperText={help} error={p.error}>
-        <TextInput value={p.value} onChange={p.onChange} onBlur={p.onBlur} autoComplete="off" readOnly={p.readOnly}
-          maxLength={26} aria-required={p.required} />
+        <TextInput
+          value={p.value}
+          onChange={p.onChange}
+          onBlur={p.onBlur}
+          autoComplete="off"
+          readOnly={p.readOnly}
+          maxLength={26}
+          aria-required={p.required}
+        />
       </FormField>
       {p.overlap && p.onChoose && (
         <RadioGroup
@@ -128,8 +147,14 @@ export function DateTimeField(p: DateTimeFieldProps) {
           legend={t('tables.datetime.overlap', { zone: p.zone ?? '' })}
           value={p.choice}
           options={[
-            { value: 'earlier', label: t('tables.datetime.earlier', { offset: p.overlap.earlierOffset }) },
-            { value: 'later', label: t('tables.datetime.later', { offset: p.overlap.laterOffset }) },
+            {
+              value: 'earlier',
+              label: t('tables.datetime.earlier', { offset: p.overlap.earlierOffset }),
+            },
+            {
+              value: 'later',
+              label: t('tables.datetime.later', { offset: p.overlap.laterOffset }),
+            },
           ]}
           onChange={(v) => p.onChoose?.(v as 'earlier' | 'later')}
         />
@@ -145,7 +170,11 @@ export function requiredLabel(label: string, required: boolean, t: (k: string) =
 
 export function SlowNotice({ show }: { show: boolean }) {
   const { t } = useI18n()
-  return show ? <p role="status" className="ms-help">{t('tables.form.slow')}</p> : null
+  return show ? (
+    <p role="status" className="ms-help">
+      {t('tables.form.slow')}
+    </p>
+  ) : null
 }
 
 export function BackButton({ onClick }: { onClick: () => void }) {

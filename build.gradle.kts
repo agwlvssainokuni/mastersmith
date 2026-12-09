@@ -18,3 +18,154 @@ plugins {
     alias(libs.plugins.spring.boot) apply false
     alias(libs.plugins.spotless) apply false
 }
+
+// ---- 1コマンドの検査（PLT-090・PLT-091）。段を順に流し、失敗したら後ろの段を流さない ----
+
+fun run(vararg command: String): String {
+    val process = ProcessBuilder(*command).directory(rootDir).redirectErrorStream(true).start()
+    val out = process.inputStream.bufferedReader().readText()
+    if (process.waitFor() != 0) {
+        throw GradleException("${command.joinToString(" ")} が失敗しました:\n$out")
+    }
+    return out
+}
+
+val verifyPrepare by tasks.registering {
+    group = "verification"
+    description = "0: 道具の確認（Node 26・npm・git）と、サブモジュールの中身が変わっていないこと"
+    doLast {
+        val node = try {
+            run("node", "--version").trim()
+        } catch (e: Exception) {
+            throw GradleException("Node.js 26 が要ります。https://nodejs.org/ から 26 系を入れてください。")
+        }
+        if (!node.startsWith("v26.")) {
+            throw GradleException("Node.js は 26 系が要ります（今は $node）。26 系を入れてください。")
+        }
+        run("npm", "--version")
+        for (module in listOf("vendor/make-you-chic-ui", "vendor/java-mustache-processor")) {
+            val changed = run("git", "-C", module, "status", "--porcelain", "--untracked-files=no").trim()
+            if (changed.isNotEmpty()) {
+                throw GradleException("$module の追跡されるファイルが変わっています。サブモジュールの中身は変えません。\n$changed")
+            }
+        }
+    }
+}
+
+val licenseHeaderTargets = listOf("frontend/src", "frontend/index.html", "frontend/public", "frontend/vite.config.ts",
+    "frontend/scripts")
+val licenseExtensions = setOf("ts", "tsx", "js", "mjs", "cjs", "css", "html", "svg", "py")
+
+val verifyLicense by tasks.registering {
+    group = "verification"
+    description = "3: 画面のファイルのライセンスヘッダーと、自作の SVG の中身"
+    doLast {
+        val missing = mutableListOf<String>()
+        for (target in licenseHeaderTargets) {
+            val base = file(target)
+            val files = if (base.isDirectory) base.walkTopDown().filter { it.isFile }.toList() else listOf(base)
+            for (f in files) {
+                if (f.extension !in licenseExtensions) continue
+                val head = f.readLines().take(20).joinToString("\\n")
+                if (!head.contains("Licensed under the Apache License, Version 2.0")) missing += f.relativeTo(rootDir).path
+                if (f.extension == "svg") {
+                    val text = f.readText()
+                    val forbidden = listOf("<script", " on", "href", "style", "<?", "<![CDATA[")
+                    if (text.length > 4096 || forbidden.any { text.contains(it, ignoreCase = true) } ||
+                        Regex("<!--").findAll(text).count() != 1 || !text.startsWith("<!--")) {
+                        missing += "${f.relativeTo(rootDir).path}（SVG の中身が許可リストに合わない）"
+                    }
+                }
+            }
+        }
+        if (missing.isNotEmpty()) throw GradleException("ライセンスヘッダーが無いファイル:\n" + missing.joinToString("\n"))
+    }
+}
+
+val verifyFormat by tasks.registering {
+    group = "verification"
+    description = "1: フォーマット（Spotless・Prettier）"
+    dependsOn(verifyPrepare, ":backend:spotlessCheck", ":backend:frontendFormatCheck")
+}
+
+val verifyLint by tasks.registering {
+    group = "verification"
+    description = "2: リンタ（oxlint）"
+    dependsOn(":backend:frontendLint")
+    mustRunAfter(verifyFormat)
+}
+
+val verifyBuild by tasks.registering {
+    group = "verification"
+    description = "4: ビルド（Java のコンパイル・画面の型の検査と Vite のビルド）"
+    dependsOn(":backend:compileTestJava", ":backend:frontendBuild")
+    mustRunAfter(verifyLicense)
+}
+
+val verifyUnitTest by tasks.registering {
+    group = "verification"
+    description = "5: 単体テスト（JUnit・Vitest）"
+    dependsOn(":backend:test", ":backend:frontendTest")
+    mustRunAfter(verifyBuild)
+}
+
+val verifyIntegrationTest by tasks.registering {
+    group = "verification"
+    description = "6: 結合テスト（Spring・H2・対象DB の3種類のコンテナ・SMTP）"
+    dependsOn(":backend:integrationTest")
+    mustRunAfter(verifyUnitTest)
+}
+
+val verifyArtifact by tasks.registering {
+    group = "verification"
+    description = "9: 成果物（実行可能 WAR の中身・JSON Schema の一致・移行の数・素材の一致）"
+    dependsOn(":backend:bootWar")
+    mustRunAfter(verifyIntegrationTest)
+    doLast {
+        val war = file("backend/build/libs/mastersmith.war")
+        val entries = java.util.zip.ZipFile(war).use { zip ->
+            zip.entries().toList().associate { it.name to zip.getInputStream(it).readBytes() }
+        }
+        val problems = mutableListOf<String>()
+        for (name in listOf("WEB-INF/classes/static/index.html", "WEB-INF/classes/static/dsl/dsl-schema-v2.json")) {
+            if (name !in entries) problems += "$name が無い"
+        }
+        if (entries.keys.none { it.startsWith("WEB-INF/classes/static/assets/") && it.endsWith(".js") }) {
+            problems += "WEB-INF/classes/static/assets/ に JavaScript が無い"
+        }
+        val schema = file("backend/src/main/resources/dsl/dsl-schema-v2.json").readBytes()
+        if (!entries["WEB-INF/classes/static/dsl/dsl-schema-v2.json"].contentEquals(schema)) {
+            problems += "WAR の中の DSL の JSON Schema が正本と違う"
+        }
+        fun migrations(dir: String) = entries.keys.filter { it.startsWith(dir) && it.endsWith(".sql") }
+            .map { it.substringAfterLast('/') }.toSortedSet()
+        if (migrations("WEB-INF/classes/db/migration/") != migrations("WEB-INF/classes/db/migration-postgresql/")) {
+            problems += "PostgreSQL 用の移行が H2 用と同じ名前・同じ数でない"
+        }
+        for (asset in listOf("favicon.svg", "favicon.ico", "app-icon.svg")) {
+            if (!entries["WEB-INF/classes/static/$asset"].contentEquals(file("frontend/public/$asset").readBytes())) {
+                problems += "$asset が frontend/public/ と違う"
+            }
+        }
+        val index = String(entries["WEB-INF/classes/static/index.html"] ?: ByteArray(0))
+        val initial = Regex("/assets/[^\"]+\\\\.js").findAll(index).sumOf { entries["WEB-INF/classes/static" + it.value]?.size ?: 0 }
+        if (initial > 500 * 1024) logger.warn("初回の読み込みの JavaScript が 500KB を超えています（${initial / 1024}KB）")
+        if (problems.isNotEmpty()) throw GradleException("成果物の確かめに失敗しました:\n" + problems.joinToString("\n"))
+    }
+}
+
+tasks.register("verify") {
+    group = "verification"
+    description = "統合の前の全件の検査"
+    dependsOn(verifyPrepare, verifyFormat, verifyLint, verifyLicense, verifyBuild, verifyUnitTest, verifyIntegrationTest,
+        verifyArtifact)
+}
+
+tasks.register("verifyQuick") {
+    group = "verification"
+    description = "統合の前の速い入口（結合テストを外す）"
+    dependsOn(verifyPrepare, verifyFormat, verifyLint, verifyLicense, verifyBuild, verifyUnitTest, verifyArtifact)
+}
+
+verifyLint { mustRunAfter(verifyPrepare) }
+verifyLicense { mustRunAfter(verifyLint) }

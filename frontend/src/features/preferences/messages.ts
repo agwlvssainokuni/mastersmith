@@ -52,13 +52,17 @@ export const preferencesMessages = {
     'preferences.password.submitting': '変更しています',
     'preferences.password.changed': 'パスワードを変更しました',
     'preferences.password.currentMismatch': '今のパスワードが正しくありません',
-    'preferences.password.failed': 'パスワードを変更できませんでした。しばらくしてから、もう一度お試しください。',
+    'preferences.password.failed':
+      'パスワードを変更できませんでした。しばらくしてから、もう一度お試しください。',
     'preferences.password.error.current.required': '今のパスワードを入力してください',
     'preferences.password.error.new.required': '新しいパスワードを入力してください',
     'preferences.password.error.new.tooShort': '12 文字以上で入力してください',
-    'preferences.password.error.new.tooLong': '長すぎます（半角で 72 文字、全角でおよそ 24 文字まで）',
-    'preferences.password.error.confirmation.required': '確かめのため、新しいパスワードをもう一度入力してください',
-    'preferences.password.error.confirmation.mismatch': '新しいパスワードと同じ値を入力してください',
+    'preferences.password.error.new.tooLong':
+      '長すぎます（半角で 72 文字、全角でおよそ 24 文字まで）',
+    'preferences.password.error.confirmation.required':
+      '確かめのため、新しいパスワードをもう一度入力してください',
+    'preferences.password.error.confirmation.mismatch':
+      '新しいパスワードと同じ値を入力してください',
     'preferences.error.field': '入力を確かめてください',
   },
   en: {
@@ -69,11 +73,13 @@ export const preferencesMessages = {
     'preferences.displayName': 'Name',
     'preferences.language': 'Language',
     'preferences.languageHelp': 'Applied when you save',
-    'preferences.previewHelp': 'The theme and the font size are applied to the screen when you choose them',
+    'preferences.previewHelp':
+      'The theme and the font size are applied to the screen when you choose them',
     'preferences.theme': 'Theme',
     'preferences.fontSize': 'Font size',
     'preferences.timeZone': 'Display time zone',
-    'preferences.timeZoneHelp': 'Times on the administration pages and elsewhere are shown in this time zone',
+    'preferences.timeZoneHelp':
+      'Times on the administration pages and elsewhere are shown in this time zone',
     'preferences.timeZoneBrowser': 'Match the browser',
     'preferences.timeZoneUnusable':
       'This browser cannot use the saved time zone. Times are shown in the browser time zone. Choosing again replaces it.',
@@ -87,7 +93,8 @@ export const preferencesMessages = {
     'preferences.error.timeZone': 'Choose the time zone again',
     'preferences.error.name.required': 'Enter your name',
     'preferences.error.name.tooLong': 'Enter a name of 254 characters or fewer',
-    'preferences.error.name.invalidChar': 'The name cannot contain line breaks, tabs, or invisible characters',
+    'preferences.error.name.invalidChar':
+      'The name cannot contain line breaks, tabs, or invisible characters',
     'preferences.password.heading': 'Change password',
     'preferences.password.current': 'Current password',
     'preferences.password.new': 'New password',
@@ -101,8 +108,10 @@ export const preferencesMessages = {
     'preferences.password.error.current.required': 'Enter your current password',
     'preferences.password.error.new.required': 'Enter a new password',
     'preferences.password.error.new.tooShort': 'Enter at least 12 characters',
-    'preferences.password.error.new.tooLong': 'Too long (up to 72 single-byte characters, or about 24 full-width characters)',
-    'preferences.password.error.confirmation.required': 'Enter the new password again to confirm it',
+    'preferences.password.error.new.tooLong':
+      'Too long (up to 72 single-byte characters, or about 24 full-width characters)',
+    'preferences.password.error.confirmation.required':
+      'Enter the new password again to confirm it',
     'preferences.password.error.confirmation.mismatch': 'Enter the same value as the new password',
     'preferences.error.field': 'Check this field',
   },

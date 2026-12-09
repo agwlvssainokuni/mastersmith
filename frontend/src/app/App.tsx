@@ -14,7 +14,14 @@
  * limitations under the License.
  */
 
-import { ModalStackProvider, ThemeProvider, ToastProvider, useTheme, type ThemeBrand, type ThemeFontFamily } from 'make-you-chic-ui'
+import {
+  ModalStackProvider,
+  ThemeProvider,
+  ToastProvider,
+  useTheme,
+  type ThemeBrand,
+  type ThemeFontFamily,
+} from 'make-you-chic-ui'
 import { useEffect, useMemo } from 'react'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import type { Session } from '../shared/api/apiClient'
@@ -55,7 +62,13 @@ function Root() {
   )
 }
 
-export function App({ session, appearance }: { session: Session | null; appearance: Appearance | null }) {
+export function App({
+  session,
+  appearance,
+}: {
+  session: Session | null
+  appearance: Appearance | null
+}) {
   const router = useMemo(() => createBrowserRouter([{ path: '*', element: <Root /> }]), [])
   return (
     <ThemeProvider>

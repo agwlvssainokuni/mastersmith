@@ -16,7 +16,12 @@
 
 import { Alert, Button, FormField, Select, TextInput, useToast } from 'make-you-chic-ui'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { isFontSize, isTheme, type FontSize, type ThemeSetting } from '../../app/display/displaySettings'
+import {
+  isFontSize,
+  isTheme,
+  type FontSize,
+  type ThemeSetting,
+} from '../../app/display/displaySettings'
 import { useI18n } from '../../app/i18n/I18nContext'
 import { isLanguage, type Language } from '../../app/i18n/types'
 import { useAppState } from '../../app/session/AppStateContext'
@@ -40,7 +45,10 @@ function toPrefs(raw: Record<string, unknown>): Prefs {
     language: isLanguage(raw.language) ? raw.language : 'ja',
     theme: isTheme(raw.theme) ? raw.theme : 'system',
     fontSize: isFontSize(raw.fontSize) ? raw.fontSize : 'md',
-    displayTimeZone: typeof raw.displayTimeZone === 'string' && raw.displayTimeZone !== '' ? raw.displayTimeZone : null,
+    displayTimeZone:
+      typeof raw.displayTimeZone === 'string' && raw.displayTimeZone !== ''
+        ? raw.displayTimeZone
+        : null,
   }
 }
 
@@ -81,8 +89,12 @@ export function PreferencesPage() {
       const prefs = toPrefs(r.data)
       setSaved(prefs)
       setForm(prefs)
-      updateUser({ displayName: prefs.displayName, language: prefs.language, theme: prefs.theme,
-        fontSize: prefs.fontSize })
+      updateUser({
+        displayName: prefs.displayName,
+        language: prefs.language,
+        theme: prefs.theme,
+        fontSize: prefs.fontSize,
+      })
       timeZone.apply(prefs.displayTimeZone)
       setStatus('ready')
     })
@@ -122,22 +134,33 @@ export function PreferencesPage() {
     setBusy(false)
     if (r.ok) {
       const prefs = r.data && typeof r.data === 'object' ? toPrefs(r.data) : form
-      updateUser({ displayName: prefs.displayName, language: prefs.language, theme: prefs.theme,
-        fontSize: prefs.fontSize })
+      updateUser({
+        displayName: prefs.displayName,
+        language: prefs.language,
+        theme: prefs.theme,
+        fontSize: prefs.fontSize,
+      })
       timeZone.apply(prefs.displayTimeZone)
       if (!mounted.current) return
       setSaved(prefs)
       setForm(prefs)
       setPreview(null)
-      window.setTimeout(() => toast.show({ message: t('preferences.saved'), variant: 'success' }), 0)
+      window.setTimeout(
+        () => toast.show({ message: t('preferences.saved'), variant: 'success' }),
+        0,
+      )
       return
     }
     if (r.status === 400 && r.problem.code === 'VALIDATION_FAILED') {
       const next: Record<string, string> = {}
       for (const fe of r.problem.fieldErrors ?? []) {
         if (fe.field === 'displayName') {
-          next.displayName = fe.reason === 'TOO_LONG' ? t('preferences.error.name.tooLong')
-            : fe.reason === 'REQUIRED' ? t('preferences.error.name.required') : t('preferences.error.name.invalidChar')
+          next.displayName =
+            fe.reason === 'TOO_LONG'
+              ? t('preferences.error.name.tooLong')
+              : fe.reason === 'REQUIRED'
+                ? t('preferences.error.name.required')
+                : t('preferences.error.name.invalidChar')
         } else if (fe.field === 'displayTimeZone') {
           next.displayTimeZone = t('preferences.error.timeZone')
         } else {
@@ -164,7 +187,10 @@ export function PreferencesPage() {
       <section className="ms-page">
         <h1>{t('preferences.heading')}</h1>
         <div role="alert">
-          <Alert variant="danger" action={{ label: t('preferences.reload'), onClick: () => setAttempt((n) => n + 1) }}>
+          <Alert
+            variant="danger"
+            action={{ label: t('preferences.reload'), onClick: () => setAttempt((n) => n + 1) }}
+          >
             {t('preferences.loadFailed')}
           </Alert>
         </div>
@@ -174,7 +200,9 @@ export function PreferencesPage() {
   const storedUnusable = form.displayTimeZone !== null && !isValidZone(form.displayTimeZone)
   const zoneSelectOptions = [
     { value: '', label: t('preferences.timeZoneBrowser') },
-    ...(form.displayTimeZone && !storedUnusable && !options.some((o) => o.value === form.displayTimeZone)
+    ...(form.displayTimeZone &&
+    !storedUnusable &&
+    !options.some((o) => o.value === form.displayTimeZone)
       ? zoneOptions(form.displayTimeZone).filter((o) => o.value === form.displayTimeZone)
       : []),
     ...options,
@@ -189,13 +217,21 @@ export function PreferencesPage() {
           </div>
         )}
         <FormField label={t('preferences.displayName')} error={errors.displayName}>
-          <TextInput ref={nameRef} value={form.displayName} readOnly={busy} autoComplete="name"
-            onChange={(v) => setForm({ ...form, displayName: v })} />
+          <TextInput
+            ref={nameRef}
+            value={form.displayName}
+            readOnly={busy}
+            autoComplete="name"
+            onChange={(v) => setForm({ ...form, displayName: v })}
+          />
         </FormField>
         <DisplayRadios
           idPrefix="preferences"
-          labels={{ language: t('preferences.language'), theme: t('preferences.theme'),
-            fontSize: t('preferences.fontSize') }}
+          labels={{
+            language: t('preferences.language'),
+            theme: t('preferences.theme'),
+            fontSize: t('preferences.fontSize'),
+          }}
           languageHelp={t('preferences.languageHelp')}
           themeHelp={t('preferences.previewHelp')}
           value={form}
@@ -203,24 +239,43 @@ export function PreferencesPage() {
           onChange={(v) => change({ ...form, ...v })}
         />
         {storedUnusable && <Alert variant="warning">{t('preferences.timeZoneUnusable')}</Alert>}
-        <FormField label={t('preferences.timeZone')} helperText={t('preferences.timeZoneHelp')}
-          error={errors.displayTimeZone}>
+        <FormField
+          label={t('preferences.timeZone')}
+          helperText={t('preferences.timeZoneHelp')}
+          error={errors.displayTimeZone}
+        >
           <Select
             options={zoneSelectOptions}
-            value={storedUnusable ? '' : form.displayTimeZone ?? ''}
+            value={storedUnusable ? '' : (form.displayTimeZone ?? '')}
             disabled={busy}
-            onChange={(v) => setForm({ ...form, displayTimeZone: v === '' ? (storedUnusable ? form.displayTimeZone : null) : v })}
+            onChange={(v) =>
+              setForm({
+                ...form,
+                displayTimeZone: v === '' ? (storedUnusable ? form.displayTimeZone : null) : v,
+              })
+            }
           />
         </FormField>
         <div className="ms-actions">
-          <Button type="button" variant="secondary" disabled={busy} onClick={() => {
-            setForm(saved)
-            setErrors({})
-            setPreview(null)
-          }}>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => {
+              setForm(saved)
+              setErrors({})
+              setPreview(null)
+            }}
+          >
             {t('preferences.revert')}
           </Button>
-          <Button type="submit" variant="primary" loading={busy} aria-disabled={busy} aria-busy={busy}>
+          <Button
+            type="submit"
+            variant="primary"
+            loading={busy}
+            aria-disabled={busy}
+            aria-busy={busy}
+          >
             {busy ? t('preferences.saving') : t('preferences.save')}
           </Button>
         </div>

@@ -22,8 +22,10 @@ export function Time({ value }: { value: string | null | undefined }) {
   const { state } = useDisplayTimeZone()
   const { t } = useI18n()
   if (!value) return <NullValue />
-  if (state.status === 'loading') return <span className="ms-muted">{t('displayTime.loading')}</span>
-  if (state.status === 'failed') return <span className="ms-muted">{t('displayTime.unavailable')}</span>
+  if (state.status === 'loading')
+    return <span className="ms-muted">{t('displayTime.loading')}</span>
+  if (state.status === 'failed')
+    return <span className="ms-muted">{t('displayTime.unavailable')}</span>
   return <time dateTime={value}>{formatMinute(value, state.zone)}</time>
 }
 

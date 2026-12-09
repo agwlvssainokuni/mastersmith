@@ -42,10 +42,22 @@ export function TableDetailPage() {
 
 function Loading() {
   const { t } = useI18n()
-  return <section className="ms-page"><p role="status">{t('tables.loading')}</p></section>
+  return (
+    <section className="ms-page">
+      <p role="status">{t('tables.loading')}</p>
+    </section>
+  )
 }
 
-function DetailView({ def, tableRef, rowKey }: { def: Definition; tableRef: TableRef; rowKey: Key }) {
+function DetailView({
+  def,
+  tableRef,
+  rowKey,
+}: {
+  def: Definition
+  tableRef: TableRef
+  rowKey: Key
+}) {
   const { t, language } = useI18n()
   const navigate = useNavigate()
   const toast = useToast()
@@ -63,8 +75,12 @@ function DetailView({ def, tableRef, rowKey }: { def: Definition; tableRef: Tabl
   useEffect(() => {
     if (wait) return
     let alive = true
-    void call<DetailResult>('POST', '/api/tables/rows/get', { schema: def.schema, table: def.table,
-      definitionId: def.definitionId, key: rowKey }).then((r) => {
+    void call<DetailResult>('POST', '/api/tables/rows/get', {
+      schema: def.schema,
+      table: def.table,
+      definitionId: def.definitionId,
+      key: rowKey,
+    }).then((r) => {
       if (!alive) return
       if (r.ok) {
         setRow(r.data)
@@ -83,12 +99,22 @@ function DetailView({ def, tableRef, rowKey }: { def: Definition; tableRef: Tabl
   }, [row])
 
   if (failure) {
-    return <ErrorView failure={failure} forbiddenKey={forbiddenKey} onRetry={() => setCounter((n) => n + 1)}
-      onBackToList={() => navigate(listPath)} />
+    return (
+      <ErrorView
+        failure={failure}
+        forbiddenKey={forbiddenKey}
+        onRetry={() => setCounter((n) => n + 1)}
+        onBackToList={() => navigate(listPath)}
+      />
+    )
   }
   if (wait || !row) return <Loading />
-  const label = rowLabel(def.detailColumns.length > 0 ? def.detailColumns : def.listColumns, def.rowLabelColumns,
-    { ...row.values, ...row.key }, ctx)
+  const label = rowLabel(
+    def.detailColumns.length > 0 ? def.detailColumns : def.listColumns,
+    def.rowLabelColumns,
+    { ...row.values, ...row.key },
+    ctx,
+  )
 
   const onOutcome = (outcome: DeleteOutcome) => {
     setDeleting(false)
@@ -107,34 +133,59 @@ function DetailView({ def, tableRef, rowKey }: { def: Definition; tableRef: Tabl
 
   return (
     <section className="ms-page">
-      <h1 ref={heading} tabIndex={-1}>{t('tables.detail.title', { table: tableName, label })}</h1>
+      <h1 ref={heading} tabIndex={-1}>
+        {t('tables.detail.title', { table: tableName, label })}
+      </h1>
       {def.detailColumns.some((c) => c.valueType === 'DATETIME_TZ') && <ZoneNotice />}
       <dl className="ms-detail">
         {def.detailColumns.map((c) => (
           <div key={c.column} className="ms-detail-row">
             <dt>{labelText(c.displayName, language, c.column)}</dt>
             <dd>
-              <ValueText column={c} value={c.masked ? null : (row.values[c.column] ?? row.key?.[c.column] ?? null)} ctx={ctx} />
-              {row.truncatedColumns.includes(c.column) && <span className="ms-help"> {t('tables.detail.truncated')}</span>}
+              <ValueText
+                column={c}
+                value={c.masked ? null : (row.values[c.column] ?? row.key?.[c.column] ?? null)}
+                ctx={ctx}
+              />
+              {row.truncatedColumns.includes(c.column) && (
+                <span className="ms-help"> {t('tables.detail.truncated')}</span>
+              )}
             </dd>
           </div>
         ))}
       </dl>
       <div className="ms-actions">
-        <Button variant="secondary" onClick={() => navigate(listPath)}>{t('tables.backToList')}</Button>
+        <Button variant="secondary" onClick={() => navigate(listPath)}>
+          {t('tables.backToList')}
+        </Button>
         {def.operations.includes('UPDATE') && (
-          <Button variant="primary" onClick={() => navigate(tablesPath('edit', def.schema, def.table, tableRef.item),
-            { state: { rowToken: putRowToken(def.schema, def.table, rowKey) } })}>
+          <Button
+            variant="primary"
+            onClick={() =>
+              navigate(tablesPath('edit', def.schema, def.table, tableRef.item), {
+                state: { rowToken: putRowToken(def.schema, def.table, rowKey) },
+              })
+            }
+          >
             {t('tables.action.edit')}
           </Button>
         )}
         {def.operations.includes('DELETE') && (
-          <Button variant="danger" onClick={() => setDeleting(true)}>{t('tables.action.delete')}</Button>
+          <Button variant="danger" onClick={() => setDeleting(true)}>
+            {t('tables.action.delete')}
+          </Button>
         )}
       </div>
       {deleting && (
-        <DeleteDialog open def={def} tableName={tableName} label={label} rowKey={rowKey}
-          onClose={() => setDeleting(false)} onOutcome={onOutcome} />
+        <DeleteDialog
+          open
+          def={def}
+          tableName={tableName}
+          label={label}
+          rowKey={rowKey}
+          onClose={() => setDeleting(false)}
+          onOutcome={onOutcome}
+        />
       )}
     </section>
   )

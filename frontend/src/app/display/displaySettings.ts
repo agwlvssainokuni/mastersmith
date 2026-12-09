@@ -71,7 +71,8 @@ export function saveStored(values: Partial<DisplaySettings>) {
 
 /** ブラウザの希望言語から決める（UI-031）。 */
 export function browserLanguage(): Language {
-  const langs = typeof navigator === 'undefined' ? [] : navigator.languages ?? [navigator.language]
+  const langs =
+    typeof navigator === 'undefined' ? [] : (navigator.languages ?? [navigator.language])
   for (const lang of langs) {
     const head = String(lang).split('-')[0].toLowerCase()
     if (isLanguage(head)) return head

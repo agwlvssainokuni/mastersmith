@@ -75,8 +75,10 @@ export function compareDecimal(a: string, b: string): number {
 }
 
 export function compareValues(type: ValueType, a: string, b: string): number {
-  if (type === 'INTEGER' || type === 'BIG_INTEGER' || type === 'DECIMAL') return compareDecimal(a, b)
-  const pad = (s: string) => s.replace(/(\d{2}:\d{2}:\d{2})(?:\.(\d+))?/, (_, hms, f = '') => `${hms}.${f.padEnd(9, '0')}`)
+  if (type === 'INTEGER' || type === 'BIG_INTEGER' || type === 'DECIMAL')
+    return compareDecimal(a, b)
+  const pad = (s: string) =>
+    s.replace(/(\d{2}:\d{2}:\d{2})(?:\.(\d+))?/, (_, hms, f = '') => `${hms}.${f.padEnd(9, '0')}`)
   const x = pad(a)
   const y = pad(b)
   return x === y ? 0 : x < y ? -1 : 1

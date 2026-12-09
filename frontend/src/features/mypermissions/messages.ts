@@ -65,7 +65,8 @@ export const myPermissionsMessages = {
     'mypermissions.no': 'Not allowed',
     'mypermissions.menuShown': 'Shown',
     'mypermissions.menuHidden': 'Not shown',
-    'mypermissions.noWorkRole': 'You have no work role. You cannot view anything (NONE, not allowed).',
+    'mypermissions.noWorkRole':
+      'You have no work role. You cannot view anything (NONE, not allowed).',
     'mypermissions.empty': 'There are no targets.',
     'mypermissions.choose': 'Choose a target from the tree on the left.',
     'mypermissions.noColumns': 'There are no columns.',

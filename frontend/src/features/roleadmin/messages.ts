@@ -67,8 +67,10 @@ export const roleAdminMessages = {
     'groupadmin.empty': 'グループがありません。',
     'groupadmin.deleteTitle': 'グループを削除する',
     'groupadmin.deleteBody': 'グループ「{{name}}」を削除します。元に戻せません。',
-    'groupadmin.inUse': 'グループ「{{name}}」はメンバー {{members}} 人とロール {{roles}} つが残っているため削除できません。',
-    'groupadmin.inUseUnknown': 'グループ「{{name}}」はメンバーかロールが残っているため削除できません。',
+    'groupadmin.inUse':
+      'グループ「{{name}}」はメンバー {{members}} 人とロール {{roles}} つが残っているため削除できません。',
+    'groupadmin.inUseUnknown':
+      'グループ「{{name}}」はメンバーかロールが残っているため削除できません。',
     'groupadmin.back': '← グループの一覧',
     'groupadmin.detailTitle': 'グループ: {{name}}',
     'groupadmin.loading': 'グループを読み込んでいます…',
@@ -85,7 +87,8 @@ export const roleAdminMessages = {
     'groupadmin.alreadyMember': 'すでにメンバーです。',
     'groupadmin.memberDone': 'メンバー済み',
     'groupadmin.removed': '{{name}}さんは{{group}}から外れました。',
-    'groupadmin.removedWithRoles': '{{name}}さんは{{group}}から外れました。グループ経由のロール: {{roles}} も外れます。',
+    'groupadmin.removedWithRoles':
+      '{{name}}さんは{{group}}から外れました。グループ経由のロール: {{roles}} も外れます。',
     'groupadmin.alreadyRemoved': 'すでに外れています。',
     'groupadmin.userNotFound': 'この利用者はいません。',
     'roleadmin.heading': 'ロール',
@@ -99,8 +102,10 @@ export const roleAdminMessages = {
     'roleadmin.empty': 'ロールがありません。',
     'roleadmin.deleteTitle': 'ロールを削除する',
     'roleadmin.deleteBody': 'ロール「{{name}}」を削除します。権限の設定も消え、元に戻せません。',
-    'roleadmin.inUse': 'ロール「{{name}}」は利用者 {{users}} 人とグループ {{groups}} つに割り当てられているため削除できません。先に割り当てを外してください。',
-    'roleadmin.inUseUnknown': 'ロール「{{name}}」は割り当てられているため削除できません。先に割り当てを外してください。',
+    'roleadmin.inUse':
+      'ロール「{{name}}」は利用者 {{users}} 人とグループ {{groups}} つに割り当てられているため削除できません。先に割り当てを外してください。',
+    'roleadmin.inUseUnknown':
+      'ロール「{{name}}」は割り当てられているため削除できません。先に割り当てを外してください。',
     'roleadmin.openAssignments': '割り当てを開く',
     'roleadmin.back': '← ロールの一覧',
     'roleadmin.toList': 'ロールの一覧へ',
@@ -144,7 +149,8 @@ export const roleAdminMessages = {
     'roleadmin.saved': '保存しました。',
     'roleadmin.noChange': '変わる点がありませんでした。',
     'roleadmin.notInDsl': '保存しようとした対象が今の DSL にありません。',
-    'roleadmin.dslNotApplied': '権限を設定する対象がありません。DSL の管理の画面で DSL を適用してください。',
+    'roleadmin.dslNotApplied':
+      '権限を設定する対象がありません。DSL の管理の画面で DSL を適用してください。',
     'roleadmin.toDsl': 'DSL の管理へ',
     'roleadmin.roleNotFound': 'このロールはありません。',
     'roleadmin.stale': '⚠ 今の DSL に無い',
@@ -171,9 +177,12 @@ export const roleAdminMessages = {
     'roleadmin.unassignedGroup': '{{name}}から{{role}}を外しました。',
     'roleadmin.alreadyUnassigned': 'すでに外れています。',
     'roleadmin.unassignTitle': '割り当てを外す',
-    'roleadmin.unassignNext': '{{name}}さんの作業ロールがこのロールなら、外した後は {{role}} に変わります。',
-    'roleadmin.unassignNone': '{{name}}さんの作業ロールがこのロールなら、外した後は作業ロールが無くなります。',
-    'roleadmin.unassignUnknown': '{{name}}さんの作業ロールがこのロールなら、外した後は別のロールに変わるか、作業ロールが無くなります。',
+    'roleadmin.unassignNext':
+      '{{name}}さんの作業ロールがこのロールなら、外した後は {{role}} に変わります。',
+    'roleadmin.unassignNone':
+      '{{name}}さんの作業ロールがこのロールなら、外した後は作業ロールが無くなります。',
+    'roleadmin.unassignUnknown':
+      '{{name}}さんの作業ロールがこのロールなら、外した後は別のロールに変わるか、作業ロールが無くなります。',
   },
   en: {
     'entity.loadFailed': 'Could not load.',
@@ -226,8 +235,10 @@ export const roleAdminMessages = {
     'groupadmin.empty': 'There are no groups.',
     'groupadmin.deleteTitle': 'Delete the group',
     'groupadmin.deleteBody': 'The group "{{name}}" is deleted. This cannot be undone.',
-    'groupadmin.inUse': 'The group "{{name}}" cannot be deleted because {{members}} members and {{roles}} roles remain.',
-    'groupadmin.inUseUnknown': 'The group "{{name}}" cannot be deleted because members or roles remain.',
+    'groupadmin.inUse':
+      'The group "{{name}}" cannot be deleted because {{members}} members and {{roles}} roles remain.',
+    'groupadmin.inUseUnknown':
+      'The group "{{name}}" cannot be deleted because members or roles remain.',
     'groupadmin.back': '← Group list',
     'groupadmin.detailTitle': 'Group: {{name}}',
     'groupadmin.loading': 'Loading the group…',
@@ -244,7 +255,8 @@ export const roleAdminMessages = {
     'groupadmin.alreadyMember': 'Already a member.',
     'groupadmin.memberDone': 'Member',
     'groupadmin.removed': '{{name}} was removed from {{group}}.',
-    'groupadmin.removedWithRoles': '{{name}} was removed from {{group}}. Roles through the group are also removed: {{roles}}.',
+    'groupadmin.removedWithRoles':
+      '{{name}} was removed from {{group}}. Roles through the group are also removed: {{roles}}.',
     'groupadmin.alreadyRemoved': 'Already removed.',
     'groupadmin.userNotFound': 'This user does not exist.',
     'roleadmin.heading': 'Roles',
@@ -257,9 +269,12 @@ export const roleAdminMessages = {
     'roleadmin.col.groups': 'Groups',
     'roleadmin.empty': 'There are no roles.',
     'roleadmin.deleteTitle': 'Delete the role',
-    'roleadmin.deleteBody': 'Delete the role "{{name}}". Its permission settings are also removed and cannot be restored.',
-    'roleadmin.inUse': 'The role "{{name}}" cannot be deleted because it is assigned to {{users}} users and {{groups}} groups. Remove the assignments first.',
-    'roleadmin.inUseUnknown': 'The role "{{name}}" cannot be deleted because it is assigned. Remove the assignments first.',
+    'roleadmin.deleteBody':
+      'Delete the role "{{name}}". Its permission settings are also removed and cannot be restored.',
+    'roleadmin.inUse':
+      'The role "{{name}}" cannot be deleted because it is assigned to {{users}} users and {{groups}} groups. Remove the assignments first.',
+    'roleadmin.inUseUnknown':
+      'The role "{{name}}" cannot be deleted because it is assigned. Remove the assignments first.',
     'roleadmin.openAssignments': 'Open assignments',
     'roleadmin.back': '← Role list',
     'roleadmin.toList': 'Go to the role list',
@@ -303,7 +318,8 @@ export const roleAdminMessages = {
     'roleadmin.saved': 'Saved.',
     'roleadmin.noChange': 'Nothing changed.',
     'roleadmin.notInDsl': 'A target you tried to save is not in the current DSL.',
-    'roleadmin.dslNotApplied': 'There are no targets to set permissions for. Apply a DSL on the DSL page.',
+    'roleadmin.dslNotApplied':
+      'There are no targets to set permissions for. Apply a DSL on the DSL page.',
     'roleadmin.toDsl': 'Go to DSL',
     'roleadmin.roleNotFound': 'This role does not exist.',
     'roleadmin.stale': '⚠ Not in the current DSL',
@@ -330,8 +346,11 @@ export const roleAdminMessages = {
     'roleadmin.unassignedGroup': 'Removed {{role}} from {{name}}.',
     'roleadmin.alreadyUnassigned': 'Already removed.',
     'roleadmin.unassignTitle': 'Remove the assignment',
-    'roleadmin.unassignNext': 'If the work role of {{name}} is this role, it changes to {{role}} after removal.',
-    'roleadmin.unassignNone': 'If the work role of {{name}} is this role, they will have no work role after removal.',
-    'roleadmin.unassignUnknown': 'If the work role of {{name}} is this role, it changes to another role or none after removal.',
+    'roleadmin.unassignNext':
+      'If the work role of {{name}} is this role, it changes to {{role}} after removal.',
+    'roleadmin.unassignNone':
+      'If the work role of {{name}} is this role, they will have no work role after removal.',
+    'roleadmin.unassignUnknown':
+      'If the work role of {{name}} is this role, it changes to another role or none after removal.',
   },
 }

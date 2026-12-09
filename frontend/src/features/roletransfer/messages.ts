@@ -21,7 +21,8 @@ export const roleTransferMessages = {
     'roletransfer.exportHeading': '書き出す',
     'roletransfer.exportBody': 'すべてのロールの権限の設定を YAML のファイルに書き出します。',
     'roletransfer.export': '書き出す',
-    'roletransfer.exportTooLarge': '書き出したファイルは読み込みの上限（5 MiB）を超えています。このままでは読み込めません。',
+    'roletransfer.exportTooLarge':
+      '書き出したファイルは読み込みの上限（5 MiB）を超えています。このままでは読み込めません。',
     'roletransfer.importHeading': '読み込む',
     'roletransfer.importBody': 'YAML のファイルを選んで確かめ、変わる点を見てから適用します。',
     'roletransfer.chooseFile': 'ファイルを選ぶ',
@@ -30,8 +31,10 @@ export const roleTransferMessages = {
     'roletransfer.tooLarge': 'ファイルが大きすぎます（上限 5 MiB）。',
     'roletransfer.check': '確かめる',
     'roletransfer.checking': '確かめています…',
-    'roletransfer.checkSlow': '時間がかかっています。上限に近い大きさのファイルでは、確かめに最大 15 秒かかります。そのままお待ちください。',
-    'roletransfer.applySlow': '時間がかかっています。上限に近い大きさのファイルでは、適用に最大 30 秒かかります。そのままお待ちください。',
+    'roletransfer.checkSlow':
+      '時間がかかっています。上限に近い大きさのファイルでは、確かめに最大 15 秒かかります。そのままお待ちください。',
+    'roletransfer.applySlow':
+      '時間がかかっています。上限に近い大きさのファイルでは、適用に最大 30 秒かかります。そのままお待ちください。',
     'roletransfer.resultHeading': '確かめた結果',
     'roletransfer.tableName': 'ロールごとの変わる点',
     'roletransfer.col.role': 'ロール',
@@ -58,11 +61,13 @@ export const roleTransferMessages = {
     'roletransfer.stale': '⚠ 今の DSL に無い',
     'roletransfer.noChanges': '変わる点はありません。',
     'roletransfer.range': '{{from}}〜{{to}} 件目 / 全 {{total}} 件',
-    'roletransfer.clearedNote': '置き換えるロールでは、ファイルに無い対象の設定は「設定なし」に戻ります（消える: {{n}}）。',
+    'roletransfer.clearedNote':
+      '置き換えるロールでは、ファイルに無い対象の設定は「設定なし」に戻ります（消える: {{n}}）。',
     'roletransfer.untouched': 'ファイルに無いロール（{{names}}）は残ります。',
     'roletransfer.apply': '適用する',
     'roletransfer.applyTitle': '適用する',
-    'roletransfer.applyBody': '{{n}} つのロールを置き換え・作成します。置き換えるロールでは、ファイルに無い対象の設定（{{cleared}} 件）は設定なしに戻ります。ファイルに無いロールは残ります。',
+    'roletransfer.applyBody':
+      '{{n}} つのロールを置き換え・作成します。置き換えるロールでは、ファイルに無い対象の設定（{{cleared}} 件）は設定なしに戻ります。ファイルに無いロールは残ります。',
     'roletransfer.applied': '適用しました（作成 {{created}}・置き換え {{replaced}}）。',
     'roletransfer.invalid': 'ファイルに誤りがあります（{{n}} 件）。',
     'roletransfer.col.line': '行',
@@ -80,10 +85,12 @@ export const roleTransferMessages = {
     'roletransfer.err.INVALID_TARGET_NAME': '対象の名前が正しくありません',
     'roletransfer.err.COLUMN_AUX_NOT_ALLOWED': 'カラムには補助権限を設定できません',
     'roletransfer.err.unknown': 'ファイルに誤りがあります',
-    'roletransfer.stale409': '確かめた後にロールの設定が変わったため、適用できませんでした。もう一度[確かめる]を押してください。',
+    'roletransfer.stale409':
+      '確かめた後にロールの設定が変わったため、適用できませんでした。もう一度[確かめる]を押してください。',
     'roletransfer.dslNotApplied': 'DSL が適用されていないため読み込めません。',
     'roletransfer.noChange': '変わる点はありませんでした。',
-    'roletransfer.busy': 'ほかの読み込みか操作と重なりました。少し待ってからもう一度お試しください。',
+    'roletransfer.busy':
+      'ほかの読み込みか操作と重なりました。少し待ってからもう一度お試しください。',
     'roletransfer.failed': '操作できませんでした。もう一度お試しください。',
   },
   en: {
@@ -91,17 +98,21 @@ export const roleTransferMessages = {
     'roletransfer.exportHeading': 'Export',
     'roletransfer.exportBody': 'Export the permission settings of all roles to a YAML file.',
     'roletransfer.export': 'Export',
-    'roletransfer.exportTooLarge': 'The exported file exceeds the import limit (5 MiB). It cannot be imported as is.',
+    'roletransfer.exportTooLarge':
+      'The exported file exceeds the import limit (5 MiB). It cannot be imported as is.',
     'roletransfer.importHeading': 'Import',
-    'roletransfer.importBody': 'Choose a YAML file, check it, review the changes, and then apply it.',
+    'roletransfer.importBody':
+      'Choose a YAML file, check it, review the changes, and then apply it.',
     'roletransfer.chooseFile': 'Choose a file',
     'roletransfer.chosen': 'Chosen file: {{name}} ({{size}} bytes)',
     'roletransfer.noFile': 'No file is chosen.',
     'roletransfer.tooLarge': 'The file is too large (up to 5 MiB).',
     'roletransfer.check': 'Check',
     'roletransfer.checking': 'Checking…',
-    'roletransfer.checkSlow': 'This is taking a while. For files near the size limit, checking can take up to 15 seconds. Please wait.',
-    'roletransfer.applySlow': 'This is taking a while. For files near the size limit, applying can take up to 30 seconds. Please wait.',
+    'roletransfer.checkSlow':
+      'This is taking a while. For files near the size limit, checking can take up to 15 seconds. Please wait.',
+    'roletransfer.applySlow':
+      'This is taking a while. For files near the size limit, applying can take up to 30 seconds. Please wait.',
     'roletransfer.resultHeading': 'Check results',
     'roletransfer.tableName': 'Changes by role',
     'roletransfer.col.role': 'Role',
@@ -128,11 +139,13 @@ export const roleTransferMessages = {
     'roletransfer.stale': '⚠ Not in the current DSL',
     'roletransfer.noChanges': 'There are no changes.',
     'roletransfer.range': '{{from}}–{{to}} of {{total}}',
-    'roletransfer.clearedNote': 'In replaced roles, settings of targets not in the file return to "not set" (cleared: {{n}}).',
+    'roletransfer.clearedNote':
+      'In replaced roles, settings of targets not in the file return to "not set" (cleared: {{n}}).',
     'roletransfer.untouched': 'Roles not in the file ({{names}}) remain.',
     'roletransfer.apply': 'Apply',
     'roletransfer.applyTitle': 'Apply',
-    'roletransfer.applyBody': '{{n}} roles are replaced or created. In replaced roles, the settings of targets not in the file ({{cleared}}) return to not set. Roles not in the file remain.',
+    'roletransfer.applyBody':
+      '{{n}} roles are replaced or created. In replaced roles, the settings of targets not in the file ({{cleared}}) return to not set. Roles not in the file remain.',
     'roletransfer.applied': 'Applied (created {{created}}, replaced {{replaced}}).',
     'roletransfer.invalid': 'The file has errors ({{n}}).',
     'roletransfer.col.line': 'Line',
@@ -150,10 +163,12 @@ export const roleTransferMessages = {
     'roletransfer.err.INVALID_TARGET_NAME': 'A target name is not valid',
     'roletransfer.err.COLUMN_AUX_NOT_ALLOWED': 'Columns cannot have auxiliary permissions',
     'roletransfer.err.unknown': 'The file has an error',
-    'roletransfer.stale409': 'The role settings changed after the check, so the file could not be applied. Press [Check] again.',
+    'roletransfer.stale409':
+      'The role settings changed after the check, so the file could not be applied. Press [Check] again.',
     'roletransfer.dslNotApplied': 'The file cannot be imported because no DSL is applied.',
     'roletransfer.noChange': 'Nothing changed.',
-    'roletransfer.busy': 'This overlapped with another import or operation. Wait a moment and try again.',
+    'roletransfer.busy':
+      'This overlapped with another import or operation. Wait a moment and try again.',
     'roletransfer.failed': 'The operation could not be done. Please try again.',
   },
 }

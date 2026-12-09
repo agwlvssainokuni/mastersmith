@@ -45,7 +45,10 @@ export function passwordError(value: string): PasswordError | null {
 
 export type ConfirmationError = 'required' | 'mismatch'
 
-export function confirmationError(password: string, confirmation: string): ConfirmationError | null {
+export function confirmationError(
+  password: string,
+  confirmation: string,
+): ConfirmationError | null {
   if (confirmation === '') return 'required'
   return confirmation === password ? null : 'mismatch'
 }

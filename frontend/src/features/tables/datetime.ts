@@ -16,7 +16,8 @@
 
 import { offsetOf } from '../../app/time/DisplayTimeZone'
 
-const WALL = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:\d{2})?$/
+const WALL =
+  /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:\d{2})?$/
 
 function pad(n: number, w = 2): string {
   return String(n).padStart(w, '0')
@@ -24,12 +25,24 @@ function pad(n: number, w = 2): string {
 
 function zoneParts(date: Date, zone: string) {
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit',
-    minute: '2-digit', second: '2-digit',
+    timeZone: zone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
   }).formatToParts(date)
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value)
-  return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour'), minute: get('minute'),
-    second: get('second') }
+  return {
+    year: get('year'),
+    month: get('month'),
+    day: get('day'),
+    hour: get('hour'),
+    minute: get('minute'),
+    second: get('second'),
+  }
 }
 
 /** サーバーの DATETIME_TZ の値を表示のタイムゾーンの壁時計と時差にする（UI-408・BIZ-078）。読めなければ元の文字。 */
@@ -37,7 +50,9 @@ export function formatInstant(value: string, zone: string): string {
   const m = WALL.exec(value)
   if (!m || !m[8]) return value
   const fraction = m[7] ? '.' + m[7] : ''
-  const base = Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] ?? '00'}${m[8] === 'Z' ? 'Z' : m[8]}`)
+  const base = Date.parse(
+    `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] ?? '00'}${m[8] === 'Z' ? 'Z' : m[8]}`,
+  )
   if (Number.isNaN(base)) return value
   const date = new Date(base)
   const p = zoneParts(date, zone)
@@ -89,7 +104,9 @@ export function wallToInstant(input: string, zone: string): WallResult {
   const wallDate = new Date(Date.UTC(y, mo - 1, d, h, mi, s))
   wallDate.setUTCFullYear(y)
   const wallFixed = wallDate.getTime()
-  const offsets = new Set([-1440, 0, 1440].map((delta) => offsetMinutes(wallFixed + delta * 60000, zone)))
+  const offsets = new Set(
+    [-1440, 0, 1440].map((delta) => offsetMinutes(wallFixed + delta * 60000, zone)),
+  )
   const candidates = [...offsets]
     .map((o) => wallFixed - o * 60000)
     .filter((t) => offsetMinutes(t, zone) * 60000 === wallFixed - t)

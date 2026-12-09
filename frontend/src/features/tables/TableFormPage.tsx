@@ -15,7 +15,17 @@
  */
 
 import {
-  Alert, Button, Checkbox, FormField, Modal, RadioGroup, Select, Switch, Textarea, TextInput, useToast,
+  Alert,
+  Button,
+  Checkbox,
+  FormField,
+  Modal,
+  RadioGroup,
+  Select,
+  Switch,
+  Textarea,
+  TextInput,
+  useToast,
 } from 'make-you-chic-ui'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
@@ -26,9 +36,24 @@ import { instantToWall } from './datetime'
 import { ErrorView, failureMessage, failureOf, type Failure } from './ErrorView'
 import { rowLabel } from './format'
 import { getRowToken, putRowToken } from './memory'
-import { checkDateTime, DateTimeField, requiredLabel, SlowNotice, ValueText, ZoneNotice, type Overlap } from './parts'
+import {
+  checkDateTime,
+  DateTimeField,
+  requiredLabel,
+  SlowNotice,
+  ValueText,
+  ZoneNotice,
+  type Overlap,
+} from './parts'
 import { ReferencePicker } from './ReferencePicker'
-import { call, labelText, type ColumnDef, type Definition, type DetailResult, type Key } from './tablesApi'
+import {
+  call,
+  labelText,
+  type ColumnDef,
+  type Definition,
+  type DetailResult,
+  type Key,
+} from './tablesApi'
 import { useDefinition, useTableName, useTableRef, useZoneFor, type TableRef } from './useTablePage'
 import { fieldReason } from './validateField'
 
@@ -39,11 +64,20 @@ export function TableFormPage({ mode }: { mode: 'create' | 'update' }) {
   const token = (location.state as { rowToken?: unknown } | null)?.rowToken
   const key = ref && mode === 'update' ? getRowToken(token, ref.schema, ref.table) : null
   const { state, reload } = useDefinition(ref, mode === 'create' ? 'CREATE' : 'UPDATE')
-  if (ref && mode === 'update' && !key) return <Navigate to={tablesPath('', ref.schema, ref.table, ref.item)} replace />
+  if (ref && mode === 'update' && !key)
+    return <Navigate to={tablesPath('', ref.schema, ref.table, ref.item)} replace />
   if (state.status === 'failed') return <ErrorView failure={state.failure} onRetry={reload} />
   if (state.status === 'loading' || !ref) return <Loading />
-  return <FormView key={JSON.stringify(state.def.definitionId)} def={state.def} tableRef={ref} rowKey={key} mode={mode}
-    reloadDef={reload} />
+  return (
+    <FormView
+      key={JSON.stringify(state.def.definitionId)}
+      def={state.def}
+      tableRef={ref}
+      rowKey={key}
+      mode={mode}
+      reloadDef={reload}
+    />
+  )
 }
 
 export function TableCreatePage() {
@@ -56,7 +90,11 @@ export function TableEditPage() {
 
 function Loading() {
   const { t } = useI18n()
-  return <section className="ms-page"><p role="status">{t('tables.loading')}</p></section>
+  return (
+    <section className="ms-page">
+      <p role="status">{t('tables.loading')}</p>
+    </section>
+  )
 }
 
 interface Field {
@@ -73,7 +111,13 @@ function referenceLocked(c: ColumnDef) {
   return c.reference !== null && c.reference.status !== 'AVAILABLE'
 }
 
-function FormView({ def, tableRef, rowKey, mode, reloadDef }: {
+function FormView({
+  def,
+  tableRef,
+  rowKey,
+  mode,
+  reloadDef,
+}: {
   def: Definition
   tableRef: TableRef
   rowKey: Key | null
@@ -117,7 +161,9 @@ function FormView({ def, tableRef, rowKey, mode, reloadDef }: {
   }, [])
 
   const editable = (c: ColumnDef, truncated: string[] = []) =>
-    (update ? c.editableOnUpdate : c.editableOnCreate) && !truncated.includes(c.column) && !referenceLocked(c)
+    (update ? c.editableOnUpdate : c.editableOnCreate) &&
+    !truncated.includes(c.column) &&
+    !referenceLocked(c)
 
   // 初めの値
   useEffect(() => {
@@ -133,8 +179,12 @@ function FormView({ def, tableRef, rowKey, mode, reloadDef }: {
       return
     }
     let alive = true
-    void call<DetailResult>('POST', '/api/tables/rows/get', { schema: def.schema, table: def.table,
-      definitionId: def.definitionId, key: rowKey }).then((r) => {
+    void call<DetailResult>('POST', '/api/tables/rows/get', {
+      schema: def.schema,
+      table: def.table,
+      definitionId: def.definitionId,
+      key: rowKey,
+    }).then((r) => {
       if (!alive) return
       if (!r.ok) {
         setFailure(failureOf(r))
@@ -158,11 +208,16 @@ function FormView({ def, tableRef, rowKey, mode, reloadDef }: {
         const v = r.data.values[c.column]
         if (c.reference?.kind === 'LOOKUP' && c.reference.status === 'AVAILABLE' && v) {
           void call<{ rows: { label: string | null }[] }>('POST', '/api/tables/reference/rows', {
-            schema: def.schema, table: def.table, column: c.column, value: v,
+            schema: def.schema,
+            table: def.table,
+            column: c.column,
+            value: v,
           }).then((lr) => {
             if (!alive || !lr.ok) return
             const label = lr.data.rows[0]?.label ?? null
-            setFields((prev) => prev && { ...prev, [c.column]: { ...prev[c.column], refLabel: label } })
+            setFields(
+              (prev) => prev && { ...prev, [c.column]: { ...prev[c.column], refLabel: label } },
+            )
             setInitial((prev) => ({ ...prev, [c.column]: { ...prev[c.column], refLabel: label } }))
           })
         }
@@ -194,15 +249,21 @@ function FormView({ def, tableRef, rowKey, mode, reloadDef }: {
   }, [changed.length])
 
   if (forbidden) {
-    return <ErrorView failure={{ status: 403, code: 'ACCESS_DENIED', networkError: false }}
-      forbiddenKey="tables.error.forbiddenWrite" />
+    return (
+      <ErrorView
+        failure={{ status: 403, code: 'ACCESS_DENIED', networkError: false }}
+        forbiddenKey="tables.error.forbiddenWrite"
+      />
+    )
   }
   if (failure) {
     return <ErrorView failure={failure} onBackToList={() => navigate(listPath)} />
   }
   if (wait || !fields) return <Loading />
 
-  const label = row ? rowLabel(def.detailColumns, def.rowLabelColumns, { ...row.values, ...row.key }, ctx) : ''
+  const label = row
+    ? rowLabel(def.detailColumns, def.rowLabelColumns, { ...row.values, ...row.key }, ctx)
+    : ''
   const setField = (column: string, patch: Partial<Field>) =>
     setFields((prev) => prev && { ...prev, [column]: { ...prev[column], ...patch } })
 
@@ -213,7 +274,8 @@ function FormView({ def, tableRef, rowKey, mode, reloadDef }: {
     const values: Record<string, string | null> = {}
     for (const c of def.detailColumns) {
       if (!(c.column in fields)) {
-        if (!update && c.required && referenceLocked(c)) found[c.column] = t('tables.form.requiredReference')
+        if (!update && c.required && referenceLocked(c))
+          found[c.column] = t('tables.form.requiredReference')
         continue
       }
       const f = fields[c.column]
@@ -259,8 +321,12 @@ function FormView({ def, tableRef, rowKey, mode, reloadDef }: {
     setBusy(true)
     setMessage(null)
     const timer = window.setTimeout(() => setSlow(true), 5000)
-    const body: Record<string, unknown> = { schema: def.schema, table: def.table, definitionId: def.definitionId,
-      values }
+    const body: Record<string, unknown> = {
+      schema: def.schema,
+      table: def.table,
+      definitionId: def.definitionId,
+      values,
+    }
     if (update) body.key = rowKey
     const r = await call<{ key?: Key }>(update ? 'PATCH' : 'POST', '/api/tables/rows', body, true)
     window.clearTimeout(timer)
@@ -273,8 +339,9 @@ function FormView({ def, tableRef, rowKey, mode, reloadDef }: {
       toast.show({ message: t(update ? 'tables.updated' : 'tables.created'), variant: 'success' })
       const key = update ? rowKey : r.data.key
       if (key && def.operations.includes('DETAIL')) {
-        navigate(tablesPath('row', def.schema, def.table, tableRef.item),
-          { state: { rowToken: putRowToken(def.schema, def.table, key) } })
+        navigate(tablesPath('row', def.schema, def.table, tableRef.item), {
+          state: { rowToken: putRowToken(def.schema, def.table, key) },
+        })
       } else {
         navigate(listPath)
       }
@@ -287,12 +354,29 @@ function FormView({ def, tableRef, rowKey, mode, reloadDef }: {
       return
     }
     const code = f.code
-    const notSaved = new Set(['VALIDATION_FAILED', 'ACCESS_DENIED', 'BUSINESS_ROW_NOT_FOUND', 'BUSINESS_TABLE_NOT_FOUND',
-      'BUSINESS_DSL_NOT_APPLIED', 'BUSINESS_ROW_OPERATION_NOT_ALLOWED', 'BUSINESS_ROW_NOT_UNIQUE',
-      'BUSINESS_TARGET_DB_MISMATCH', 'BUSINESS_DEFINITION_CHANGED', 'BUSINESS_WRITE_NOT_CONFIGURED',
-      'BUSINESS_DUPLICATE_VALUE', 'BUSINESS_REFERENCE_NOT_FOUND', 'BUSINESS_SAVE_REJECTED', 'PAYLOAD_TOO_LARGE',
-      'BUSINESS_TARGET_DB_UNAVAILABLE'])
-    if (f.networkError || !code || !notSaved.has(code) || (f.status >= 500 && code !== 'BUSINESS_TARGET_DB_UNAVAILABLE')) {
+    const notSaved = new Set([
+      'VALIDATION_FAILED',
+      'ACCESS_DENIED',
+      'BUSINESS_ROW_NOT_FOUND',
+      'BUSINESS_TABLE_NOT_FOUND',
+      'BUSINESS_DSL_NOT_APPLIED',
+      'BUSINESS_ROW_OPERATION_NOT_ALLOWED',
+      'BUSINESS_ROW_NOT_UNIQUE',
+      'BUSINESS_TARGET_DB_MISMATCH',
+      'BUSINESS_DEFINITION_CHANGED',
+      'BUSINESS_WRITE_NOT_CONFIGURED',
+      'BUSINESS_DUPLICATE_VALUE',
+      'BUSINESS_REFERENCE_NOT_FOUND',
+      'BUSINESS_SAVE_REJECTED',
+      'PAYLOAD_TOO_LARGE',
+      'BUSINESS_TARGET_DB_UNAVAILABLE',
+    ])
+    if (
+      f.networkError ||
+      !code ||
+      !notSaved.has(code) ||
+      (f.status >= 500 && code !== 'BUSINESS_TARGET_DB_UNAVAILABLE')
+    ) {
       setUnknown(true)
       setMessage(t('tables.form.unknown'))
       return
@@ -303,17 +387,24 @@ function FormView({ def, tableRef, rowKey, mode, reloadDef }: {
       setForbidden(true)
       return
     }
-    const fieldErrors = r.ok ? [] : r.problem.fieldErrors ?? []
+    const fieldErrors = r.ok ? [] : (r.problem.fieldErrors ?? [])
     const mapped: Record<string, string> = {}
     for (const fe of fieldErrors) {
       if (!fe.field) continue
-      const msg = fe.reason === 'PATTERN_MISMATCH' && fe.message ? fe.message[language] : t(`tables.error.${fe.reason}`)
+      const msg =
+        fe.reason === 'PATTERN_MISMATCH' && fe.message
+          ? fe.message[language]
+          : t(`tables.error.${fe.reason}`)
       mapped[fe.field] = msg
     }
     setErrors(mapped)
     switch (code) {
       case 'VALIDATION_FAILED':
-        if (fieldErrors.some((fe) => fe.field && !def.detailColumns.some((c) => c.column === fe.field))) {
+        if (
+          fieldErrors.some(
+            (fe) => fe.field && !def.detailColumns.some((c) => c.column === fe.field),
+          )
+        ) {
           reloadDef()
           return
         }
@@ -364,7 +455,9 @@ function FormView({ def, tableRef, rowKey, mode, reloadDef }: {
   return (
     <section className="ms-page">
       <h1 ref={heading} tabIndex={-1}>
-        {update ? t('tables.form.editTitle', { table: tableName, label }) : t('tables.form.createTitle', { table: tableName })}
+        {update
+          ? t('tables.form.editTitle', { table: tableName, label })
+          : t('tables.form.createTitle', { table: tableName })}
       </h1>
       {def.detailColumns.some((c) => c.valueType === 'DATETIME_TZ') && <ZoneNotice />}
       {errorCount > 0 && (
@@ -379,15 +472,20 @@ function FormView({ def, tableRef, rowKey, mode, reloadDef }: {
             {unknown && (
               <>
                 {' '}
-                <Button size="sm" variant="secondary" onClick={() => {
-                  guard.setDirty(false)
-                  if (update && rowKey) {
-                    navigate(tablesPath('row', def.schema, def.table, tableRef.item),
-                      { state: { rowToken: putRowToken(def.schema, def.table, rowKey) } })
-                  } else {
-                    navigate(listPath)
-                  }
-                }}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    guard.setDirty(false)
+                    if (update && rowKey) {
+                      navigate(tablesPath('row', def.schema, def.table, tableRef.item), {
+                        state: { rowToken: putRowToken(def.schema, def.table, rowKey) },
+                      })
+                    } else {
+                      navigate(listPath)
+                    }
+                  }}
+                >
                   {update ? t('tables.form.checkRow') : t('tables.form.checkList')}
                 </Button>
               </>
@@ -403,68 +501,136 @@ function FormView({ def, tableRef, rowKey, mode, reloadDef }: {
             const raw = row?.values[c.column] ?? row?.key?.[c.column] ?? null
             return (
               <div key={c.column} className="ms-readonly-field">
-                <div className="ms-field-label">{name} {!referenceLocked(c) && t('tables.form.readOnly')}</div>
-                {(update || referenceLocked(c)) && <ValueText column={c} value={c.masked ? null : raw} ctx={ctx} />}
-                {c.reference?.status === 'NO_PERMISSION' && <p className="ms-help">{t('tables.reference.noPermission')}</p>}
-                {c.reference?.status === 'TOO_MANY' && <p className="ms-help">{t('tables.reference.tooMany')}</p>}
+                <div className="ms-field-label">
+                  {name} {!referenceLocked(c) && t('tables.form.readOnly')}
+                </div>
+                {(update || referenceLocked(c)) && (
+                  <ValueText column={c} value={c.masked ? null : raw} ctx={ctx} />
+                )}
+                {c.reference?.status === 'NO_PERMISSION' && (
+                  <p className="ms-help">{t('tables.reference.noPermission')}</p>
+                )}
+                {c.reference?.status === 'TOO_MANY' && (
+                  <p className="ms-help">{t('tables.reference.tooMany')}</p>
+                )}
               </div>
             )
           }
           return (
-            <InputFor key={c.column} column={c} name={name} field={fields[c.column]} error={errors[c.column]}
-              update={update} zone={zone} busy={busy} overlap={overlaps[c.column] ?? null}
-              onChange={(patch) => setField(c.column, patch)} onPick={() => setPicker(c)} />
+            <InputFor
+              key={c.column}
+              column={c}
+              name={name}
+              field={fields[c.column]}
+              error={errors[c.column]}
+              update={update}
+              zone={zone}
+              busy={busy}
+              overlap={overlaps[c.column] ?? null}
+              onChange={(patch) => setField(c.column, patch)}
+              onPick={() => setPicker(c)}
+            />
           )
         })}
         <SlowNotice show={slow} />
         <div className="ms-actions">
-          <Button type="submit" variant="primary" loading={busy} aria-disabled={busy} aria-busy={busy}>
+          <Button
+            type="submit"
+            variant="primary"
+            loading={busy}
+            aria-disabled={busy}
+            aria-busy={busy}
+          >
             {busy ? t('tables.form.saving') : t('tables.form.save')}
           </Button>
-          <Button type="button" variant="secondary" disabled={busy} onClick={() => {
-            if (update && rowKey) {
-              navigate(tablesPath('row', def.schema, def.table, tableRef.item),
-                { state: { rowToken: putRowToken(def.schema, def.table, rowKey) } })
-            } else {
-              navigate(listPath)
-            }
-          }}>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => {
+              if (update && rowKey) {
+                navigate(tablesPath('row', def.schema, def.table, tableRef.item), {
+                  state: { rowToken: putRowToken(def.schema, def.table, rowKey) },
+                })
+              } else {
+                navigate(listPath)
+              }
+            }}
+          >
             {t('tables.form.cancel')}
           </Button>
         </div>
       </form>
       {picker && picker.reference?.picker && (
-        <ReferencePicker def={def} column={picker.column} name={labelText(picker.displayName, language, picker.column)}
-          searchFields={picker.reference.picker.searchFields} listColumns={picker.reference.picker.listColumns}
+        <ReferencePicker
+          def={def}
+          column={picker.column}
+          name={labelText(picker.displayName, language, picker.column)}
+          searchFields={picker.reference.picker.searchFields}
+          listColumns={picker.reference.picker.listColumns}
           onClose={() => {
             const column = picker.column
             setPicker(null)
-            window.setTimeout(() => document.querySelector<HTMLElement>(`[data-pick="${CSS.escape(column)}"]`)?.focus(), 0)
+            window.setTimeout(
+              () =>
+                document.querySelector<HTMLElement>(`[data-pick="${CSS.escape(column)}"]`)?.focus(),
+              0,
+            )
           }}
           onSelect={(value, refLabel) => {
             const column = picker.column
             setField(column, { text: value, refLabel })
             setPicker(null)
-            window.setTimeout(() => document.querySelector<HTMLElement>(`[data-pick="${CSS.escape(column)}"]`)?.focus(), 0)
-          }} />
+            window.setTimeout(
+              () =>
+                document.querySelector<HTMLElement>(`[data-pick="${CSS.escape(column)}"]`)?.focus(),
+              0,
+            )
+          }}
+        />
       )}
-      <Modal open={resendOpen} onClose={() => setResendOpen(false)} title={t('tables.form.resendTitle')}
-        role="alertdialog" closeOnBackdropClick={false} initialFocusRef={resendCancel} closeLabel={t('common.close')}>
+      <Modal
+        open={resendOpen}
+        onClose={() => setResendOpen(false)}
+        title={t('tables.form.resendTitle')}
+        role="alertdialog"
+        closeOnBackdropClick={false}
+        initialFocusRef={resendCancel}
+        closeLabel={t('common.close')}
+      >
         <p>{update ? t('tables.form.resendUpdate') : t('tables.form.resendCreate')}</p>
         <div className="ms-actions">
-          <Button variant="primary" onClick={() => {
-            setResendOpen(false)
-            const values = buildValues()
-            if (values) void send(values)
-          }}>{t('tables.form.resend')}</Button>
-          <Button ref={resendCancel} variant="secondary" onClick={() => setResendOpen(false)}>{t('common.cancel')}</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setResendOpen(false)
+              const values = buildValues()
+              if (values) void send(values)
+            }}
+          >
+            {t('tables.form.resend')}
+          </Button>
+          <Button ref={resendCancel} variant="secondary" onClick={() => setResendOpen(false)}>
+            {t('common.cancel')}
+          </Button>
         </div>
       </Modal>
     </section>
   )
 }
 
-function InputFor({ column: c, name, field, error, update, zone, busy, overlap, onChange, onPick }: {
+function InputFor({
+  column: c,
+  name,
+  field,
+  error,
+  update,
+  zone,
+  busy,
+  overlap,
+  onChange,
+  onPick,
+}: {
   column: ColumnDef
   name: string
   field: Field
@@ -485,20 +651,34 @@ function InputFor({ column: c, name, field, error, update, zone, busy, overlap, 
   }
   const ref = c.reference
   if (ref?.kind === 'LOOKUP' && ref.status === 'AVAILABLE') {
-    const display = field.text === '' ? '' : field.refLabel ? `${field.refLabel} (${field.text})` : field.text
+    const display =
+      field.text === '' ? '' : field.refLabel ? `${field.refLabel} (${field.text})` : field.text
     return (
       <div className="ms-lookup">
         <FormField label={label} helperText={t('tables.reference.help')} error={error}>
           <TextInput value={display} readOnly />
         </FormField>
         <div className="ms-actions">
-          <Button type="button" size="sm" variant="secondary" data-pick={c.column} disabled={busy}
-            aria-label={t('tables.reference.chooseFor', { name })} onClick={onPick}>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            data-pick={c.column}
+            disabled={busy}
+            aria-label={t('tables.reference.chooseFor', { name })}
+            onClick={onPick}
+          >
             {t('tables.reference.choose')}
           </Button>
           {c.nullable && !c.required && (
-            <Button type="button" size="sm" variant="ghost" disabled={busy} aria-label={t('tables.reference.clearFor', { name })}
-              onClick={() => onChange({ text: '', refLabel: null })}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              aria-label={t('tables.reference.clearFor', { name })}
+              onClick={() => onChange({ text: '', refLabel: null })}
+            >
               {t('tables.reference.clear')}
             </Button>
           )}
@@ -507,104 +687,208 @@ function InputFor({ column: c, name, field, error, update, zone, busy, overlap, 
     )
   }
   if (ref?.kind === 'REFERENCE' && ref.status === 'AVAILABLE') {
-    const options = (ref.options ?? []).map((o) => ({ value: o.value, label: o.label ? `${o.label} (${o.value})` : o.value }))
-    if (field.text !== '' && !options.some((o) => o.value === field.text)) options.unshift({ value: field.text, label: field.text })
+    const options = (ref.options ?? []).map((o) => ({
+      value: o.value,
+      label: o.label ? `${o.label} (${o.value})` : o.value,
+    }))
+    if (field.text !== '' && !options.some((o) => o.value === field.text))
+      options.unshift({ value: field.text, label: field.text })
     if (options.length === 0) {
       return (
-        <FormField label={label} error={error}
-          helperText={c.required ? t('tables.reference.requiredNoCandidates') : t('tables.reference.noCandidates')}>
+        <FormField
+          label={label}
+          error={error}
+          helperText={
+            c.required
+              ? t('tables.reference.requiredNoCandidates')
+              : t('tables.reference.noCandidates')
+          }
+        >
           <TextInput value="" readOnly />
         </FormField>
       )
     }
-    const withBlank = c.required && field.text !== '' ? options : [{ value: '', label: t('tables.form.notSelected') }, ...options]
+    const withBlank =
+      c.required && field.text !== ''
+        ? options
+        : [{ value: '', label: t('tables.form.notSelected') }, ...options]
     return (
       <FormField label={label} error={error}>
-        <Select options={withBlank} value={field.text} disabled={busy} onChange={(v) => onChange({ text: v })}
-          aria-required={c.required} />
+        <Select
+          options={withBlank}
+          value={field.text}
+          disabled={busy}
+          onChange={(v) => onChange({ text: v })}
+          aria-required={c.required}
+        />
       </FormField>
     )
   }
   if (c.valueType === 'DATETIME_TZ' || c.valueType === 'DATETIME' || c.formPart === 'datetime') {
     return (
-      <DateTimeField name={c.column} label={label} value={field.text} onChange={(v) => onChange({ text: v, choice: undefined })}
-        zone={c.valueType === 'DATETIME_TZ' ? zone : null} error={error} overlap={overlap} choice={field.choice}
-        onChoose={(choice) => onChange({ choice })} readOnly={busy} />
+      <DateTimeField
+        name={c.column}
+        label={label}
+        value={field.text}
+        onChange={(v) => onChange({ text: v, choice: undefined })}
+        zone={c.valueType === 'DATETIME_TZ' ? zone : null}
+        error={error}
+        overlap={overlap}
+        choice={field.choice}
+        onChoose={(choice) => onChange({ choice })}
+        readOnly={busy}
+      />
     )
   }
   switch (c.formPart) {
     case 'checkbox':
       return (
         <div>
-          <Checkbox label={label} checked={field.text === 'true'} disabled={busy}
-            onChange={(v) => onChange({ text: v ? 'true' : 'false' })} />
-          {error && <p className="ms-error" role="alert">{error}</p>}
+          <Checkbox
+            label={label}
+            checked={field.text === 'true'}
+            disabled={busy}
+            onChange={(v) => onChange({ text: v ? 'true' : 'false' })}
+          />
+          {error && (
+            <p className="ms-error" role="alert">
+              {error}
+            </p>
+          )}
         </div>
       )
     case 'switch':
       return (
         <div>
-          <Switch label={label} checked={field.text === 'true'} disabled={busy}
-            onChange={(v) => onChange({ text: v ? 'true' : 'false' })} />
-          {error && <p className="ms-error" role="alert">{error}</p>}
+          <Switch
+            label={label}
+            checked={field.text === 'true'}
+            disabled={busy}
+            onChange={(v) => onChange({ text: v ? 'true' : 'false' })}
+          />
+          {error && (
+            <p className="ms-error" role="alert">
+              {error}
+            </p>
+          )}
         </div>
       )
     case 'radio':
       return (
         <div>
-          <RadioGroup name={`field-${c.column}`} legend={label} value={field.text} disabled={busy}
-            options={c.choices.map((o) => ({ value: o.value, label: labelText(o.label, language, o.value) }))}
-            onChange={(v) => onChange({ text: v })} />
-          {error && <p className="ms-error" role="alert">{error}</p>}
+          <RadioGroup
+            name={`field-${c.column}`}
+            legend={label}
+            value={field.text}
+            disabled={busy}
+            options={c.choices.map((o) => ({
+              value: o.value,
+              label: labelText(o.label, language, o.value),
+            }))}
+            onChange={(v) => onChange({ text: v })}
+          />
+          {error && (
+            <p className="ms-error" role="alert">
+              {error}
+            </p>
+          )}
         </div>
       )
     case 'select': {
-      const options = c.choices.map((o) => ({ value: o.value, label: labelText(o.label, language, o.value) }))
-      const withBlank = c.required && field.text !== '' ? options : [{ value: '', label: t('tables.form.notSelected') }, ...options]
+      const options = c.choices.map((o) => ({
+        value: o.value,
+        label: labelText(o.label, language, o.value),
+      }))
+      const withBlank =
+        c.required && field.text !== ''
+          ? options
+          : [{ value: '', label: t('tables.form.notSelected') }, ...options]
       return (
         <FormField label={label} error={error}>
-          <Select options={withBlank} value={field.text} disabled={busy} onChange={(v) => onChange({ text: v })}
-            aria-required={c.required} />
+          <Select
+            options={withBlank}
+            value={field.text}
+            disabled={busy}
+            onChange={(v) => onChange({ text: v })}
+            aria-required={c.required}
+          />
         </FormField>
       )
     }
     case 'textarea':
       return (
         <FormField label={label} error={error} helperText={helps.join(' ') || undefined}>
-          <Textarea rows={4} value={field.text} readOnly={busy} onChange={(v) => onChange({ text: v })}
-            autoComplete="off" aria-required={c.required} />
+          <Textarea
+            rows={4}
+            value={field.text}
+            readOnly={busy}
+            onChange={(v) => onChange({ text: v })}
+            autoComplete="off"
+            aria-required={c.required}
+          />
         </FormField>
       )
     case 'password':
       return (
-        <FormField label={label} error={error}
-          helperText={update ? t('tables.form.passwordHelp') : helps.join(' ') || undefined}>
-          <TextInput type="password" autoComplete="new-password" value={field.text} readOnly={busy}
-            onChange={(v) => onChange({ text: v })} aria-required={c.required} />
+        <FormField
+          label={label}
+          error={error}
+          helperText={update ? t('tables.form.passwordHelp') : helps.join(' ') || undefined}
+        >
+          <TextInput
+            type="password"
+            autoComplete="new-password"
+            value={field.text}
+            readOnly={busy}
+            onChange={(v) => onChange({ text: v })}
+            aria-required={c.required}
+          />
         </FormField>
       )
     case 'date':
       return (
         <FormField label={label} error={error} helperText={t('tables.form.dateHelp')}>
-          <TextInput type="date" value={field.text} readOnly={busy} onChange={(v) => onChange({ text: v })}
-            autoComplete="off" aria-required={c.required} />
+          <TextInput
+            type="date"
+            value={field.text}
+            readOnly={busy}
+            onChange={(v) => onChange({ text: v })}
+            autoComplete="off"
+            aria-required={c.required}
+          />
         </FormField>
       )
     case 'number': {
       const textual = c.valueType === 'BIG_INTEGER' || c.valueType === 'DECIMAL'
       return (
-        <FormField label={label} error={error} helperText={textual ? t('tables.form.decimalHelp') : undefined}
-         >
-          <TextInput type={textual ? 'text' : 'number'} inputMode={textual ? 'decimal' : undefined} value={field.text}
-            readOnly={busy} onChange={(v) => onChange({ text: v })} autoComplete="off" aria-required={c.required} />
+        <FormField
+          label={label}
+          error={error}
+          helperText={textual ? t('tables.form.decimalHelp') : undefined}
+        >
+          <TextInput
+            type={textual ? 'text' : 'number'}
+            inputMode={textual ? 'decimal' : undefined}
+            value={field.text}
+            readOnly={busy}
+            onChange={(v) => onChange({ text: v })}
+            autoComplete="off"
+            aria-required={c.required}
+          />
         </FormField>
       )
     }
     default:
       return (
         <FormField label={label} error={error} helperText={helps.join(' ') || undefined}>
-          <TextInput type="text" value={field.text} readOnly={busy} onChange={(v) => onChange({ text: v })}
-            autoComplete="off" aria-required={c.required} />
+          <TextInput
+            type="text"
+            value={field.text}
+            readOnly={busy}
+            onChange={(v) => onChange({ text: v })}
+            autoComplete="off"
+            aria-required={c.required}
+          />
         </FormField>
       )
   }

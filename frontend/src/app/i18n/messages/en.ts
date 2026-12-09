@@ -26,7 +26,8 @@ export const en: Messages = {
   'home.title': 'Home',
   'home.retry': 'Try again',
   'notFound.heading': 'Page not found',
-  'notFound.description': 'The page you are looking for does not exist or you are not allowed to view it.',
+  'notFound.description':
+    'The page you are looking for does not exist or you are not allowed to view it.',
   'notFound.home': 'Go to home',
   'adminForbidden.heading': 'Administration',
   'adminForbidden.message': 'You do not have permission to use this page.',
@@ -97,10 +98,12 @@ export const en: Messages = {
   'workRole.noRole': 'No work role to choose',
   'workRole.noRoleDescription': 'No role is assigned to you. Ask an administrator.',
   'workRole.viewPermissions': 'View my permissions',
-  'home.description': 'Welcome to MasterSmith. Choose a feature below or from the menu on the left.',
+  'home.description':
+    'Welcome to MasterSmith. Choose a feature below or from the menu on the left.',
   'home.navFailed': 'Could not load the business menu.',
   'home.notConfigured': 'No business menu has been set up.',
-  'home.nothingVisible': 'There is no business menu to show. Your work role has no tables you may view.',
+  'home.nothingVisible':
+    'There is no business menu to show. Your work role has no tables you may view.',
   'home.noRole': 'No role is assigned to you. Ask an administrator.',
   'workRole.line': 'Work role: {{name}}',
 }

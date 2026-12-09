@@ -61,7 +61,11 @@ export function LoginPage() {
       return
     }
     setPassword('')
-    setFailure(r.status === 401 && r.problem.code === 'AUTHENTICATION_FAILED' ? t('auth.login.failed') : t('auth.login.error'))
+    setFailure(
+      r.status === 401 && r.problem.code === 'AUTHENTICATION_FAILED'
+        ? t('auth.login.failed')
+        : t('auth.login.error'),
+    )
   }
 
   return (
@@ -94,7 +98,13 @@ export function LoginPage() {
         )}
         <form noValidate onSubmit={submit} className="ms-form">
           <FormField label={t('auth.login.email')} error={errors.email}>
-            <TextInput ref={emailRef} type="email" autoComplete="username" value={email} onChange={setEmail} />
+            <TextInput
+              ref={emailRef}
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={setEmail}
+            />
           </FormField>
           <FormField label={t('auth.login.password')} error={errors.password}>
             <TextInput

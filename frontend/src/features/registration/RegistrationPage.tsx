@@ -25,7 +25,11 @@ import { giveLoginHandoff } from '../../app/session/loginHandoff'
 import { api, logout } from '../../shared/api/apiClient'
 import { AppLink } from '../../shared/ui/AppLink'
 import { DisplayRadios } from '../../shared/ui/DisplayRadios'
-import { confirmationError, displayNameError, passwordError } from '../../shared/validation/userInput'
+import {
+  confirmationError,
+  displayNameError,
+  passwordError,
+} from '../../shared/validation/userInput'
 
 type State = 'loggedIn' | 'loggingOut' | 'checking' | 'loadFailed' | 'invalid' | 'form'
 
@@ -51,12 +55,18 @@ export function RegistrationPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const [token] = useState(() => tokenFromHash(location.hash))
-  const [state, setState] = useState<State>(() => (auth.status === 'loggedIn' ? 'loggedIn' : 'checking'))
+  const [state, setState] = useState<State>(() =>
+    auth.status === 'loggedIn' ? 'loggedIn' : 'checking',
+  )
   const [email, setEmail] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
-  const [display, setDisplay] = useState<{ language: Language; theme: ThemeSetting; fontSize: FontSize }>({
+  const [display, setDisplay] = useState<{
+    language: Language
+    theme: ThemeSetting
+    fontSize: FontSize
+  }>({
     language: 'ja',
     theme: 'system',
     fontSize: 'md',
@@ -88,7 +98,9 @@ export function RegistrationPage() {
       return
     }
     let alive = true
-    void api<{ email: string; language: string }>('POST', '/api/registration/verify', { token }).then((r) => {
+    void api<{ email: string; language: string }>('POST', '/api/registration/verify', {
+      token,
+    }).then((r) => {
       if (!alive) return
       if (r.ok) {
         const language = isLanguage(r.data.language) ? r.data.language : 'ja'
@@ -177,7 +189,9 @@ export function RegistrationPage() {
                 void logout()
               }}
             >
-              {state === 'loggingOut' ? t('registration.loggingOut') : t('registration.logoutContinue')}
+              {state === 'loggingOut'
+                ? t('registration.loggingOut')
+                : t('registration.logoutContinue')}
             </Button>
           </div>
         </>
@@ -189,10 +203,16 @@ export function RegistrationPage() {
     case 'loadFailed':
       body = (
         <div role="alert">
-          <Alert variant="danger" action={{ label: t('registration.reload'), onClick: () => {
-            setState('checking')
-            setAttempt((n) => n + 1)
-          } }}>
+          <Alert
+            variant="danger"
+            action={{
+              label: t('registration.reload'),
+              onClick: () => {
+                setState('checking')
+                setAttempt((n) => n + 1)
+              },
+            }}
+          >
             {t('registration.loadFailed')}
           </Alert>
         </div>
@@ -219,30 +239,62 @@ export function RegistrationPage() {
           <FormField label={t('registration.email')}>
             <TextInput value={email} readOnly autoComplete="username" />
           </FormField>
-          <FormField label={t('registration.displayName')} helperText={t('registration.displayNameHelp')}
-            error={errors.displayName}>
-            <TextInput ref={refs.displayName} value={displayName} onChange={setDisplayName} readOnly={busy}
-              autoComplete="name" />
+          <FormField
+            label={t('registration.displayName')}
+            helperText={t('registration.displayNameHelp')}
+            error={errors.displayName}
+          >
+            <TextInput
+              ref={refs.displayName}
+              value={displayName}
+              onChange={setDisplayName}
+              readOnly={busy}
+              autoComplete="name"
+            />
           </FormField>
-          <FormField label={t('registration.password')} helperText={t('registration.passwordHelp')}
-            error={errors.password}>
-            <TextInput ref={refs.password} type="password" autoComplete="new-password" value={password}
-              onChange={setPassword} readOnly={busy} />
+          <FormField
+            label={t('registration.password')}
+            helperText={t('registration.passwordHelp')}
+            error={errors.password}
+          >
+            <TextInput
+              ref={refs.password}
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={setPassword}
+              readOnly={busy}
+            />
           </FormField>
           <FormField label={t('registration.confirmation')} error={errors.confirmation}>
-            <TextInput ref={refs.confirmation} type="password" autoComplete="new-password" value={confirmation}
-              onChange={setConfirmation} readOnly={busy} />
+            <TextInput
+              ref={refs.confirmation}
+              type="password"
+              autoComplete="new-password"
+              value={confirmation}
+              onChange={setConfirmation}
+              readOnly={busy}
+            />
           </FormField>
           <h2>{t('registration.displaySettings')}</h2>
           <DisplayRadios
             idPrefix="registration"
-            labels={{ language: t('registration.language'), theme: t('registration.theme'),
-              fontSize: t('registration.fontSize') }}
+            labels={{
+              language: t('registration.language'),
+              theme: t('registration.theme'),
+              fontSize: t('registration.fontSize'),
+            }}
             value={display}
             onChange={changeDisplay}
             disabled={busy}
           />
-          <Button type="submit" variant="primary" loading={busy} aria-disabled={busy} aria-busy={busy}>
+          <Button
+            type="submit"
+            variant="primary"
+            loading={busy}
+            aria-disabled={busy}
+            aria-busy={busy}
+          >
             {busy ? t('registration.submitting') : t('registration.submit')}
           </Button>
         </form>

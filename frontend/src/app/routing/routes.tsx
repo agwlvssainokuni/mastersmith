@@ -25,18 +25,44 @@ import { RegistrationPage } from '../../features/registration/RegistrationPage'
 import type { RouteSpec } from './decideRoute'
 
 // 業務データと管理の画面は、開いたときに読む（初回の読み込みを軽くする）
-const TableListPage = lazy(() => import('../../features/tables/TableListPage').then((m) => ({ default: m.TableListPage })))
-const TableDetailPage = lazy(() => import('../../features/tables/TableDetailPage').then((m) => ({ default: m.TableDetailPage })))
-const TableCreatePage = lazy(() => import('../../features/tables/TableFormPage').then((m) => ({ default: m.TableCreatePage })))
-const TableEditPage = lazy(() => import('../../features/tables/TableFormPage').then((m) => ({ default: m.TableEditPage })))
-const UserAdminPage = lazy(() => import('../../features/useradmin/UserAdminPage').then((m) => ({ default: m.UserAdminPage })))
-const InvitationPage = lazy(() => import('../../features/invitation/InvitationPage').then((m) => ({ default: m.InvitationPage })))
-const GroupListPage = lazy(() => import('../../features/roleadmin/GroupPages').then((m) => ({ default: m.GroupListPage })))
-const GroupDetailPage = lazy(() => import('../../features/roleadmin/GroupPages').then((m) => ({ default: m.GroupDetailPage })))
-const RoleListPage = lazy(() => import('../../features/roleadmin/GroupPages').then((m) => ({ default: m.RoleListPage })))
-const RoleDetailPage = lazy(() => import('../../features/roleadmin/RoleDetailPage').then((m) => ({ default: m.RoleDetailPage })))
-const RoleTransferPage = lazy(() => import('../../features/roletransfer/RoleTransferPage').then((m) => ({ default: m.RoleTransferPage })))
-const DslPage = lazy(() => import('../../features/dsl/DslPage').then((m) => ({ default: m.DslPage })))
+const TableListPage = lazy(() =>
+  import('../../features/tables/TableListPage').then((m) => ({ default: m.TableListPage })),
+)
+const TableDetailPage = lazy(() =>
+  import('../../features/tables/TableDetailPage').then((m) => ({ default: m.TableDetailPage })),
+)
+const TableCreatePage = lazy(() =>
+  import('../../features/tables/TableFormPage').then((m) => ({ default: m.TableCreatePage })),
+)
+const TableEditPage = lazy(() =>
+  import('../../features/tables/TableFormPage').then((m) => ({ default: m.TableEditPage })),
+)
+const UserAdminPage = lazy(() =>
+  import('../../features/useradmin/UserAdminPage').then((m) => ({ default: m.UserAdminPage })),
+)
+const InvitationPage = lazy(() =>
+  import('../../features/invitation/InvitationPage').then((m) => ({ default: m.InvitationPage })),
+)
+const GroupListPage = lazy(() =>
+  import('../../features/roleadmin/GroupPages').then((m) => ({ default: m.GroupListPage })),
+)
+const GroupDetailPage = lazy(() =>
+  import('../../features/roleadmin/GroupPages').then((m) => ({ default: m.GroupDetailPage })),
+)
+const RoleListPage = lazy(() =>
+  import('../../features/roleadmin/GroupPages').then((m) => ({ default: m.RoleListPage })),
+)
+const RoleDetailPage = lazy(() =>
+  import('../../features/roleadmin/RoleDetailPage').then((m) => ({ default: m.RoleDetailPage })),
+)
+const RoleTransferPage = lazy(() =>
+  import('../../features/roletransfer/RoleTransferPage').then((m) => ({
+    default: m.RoleTransferPage,
+  })),
+)
+const DslPage = lazy(() =>
+  import('../../features/dsl/DslPage').then((m) => ({ default: m.DslPage })),
+)
 
 export interface AppRoute extends RouteSpec {
   component: ComponentType<{ params: Record<string, string | undefined> }>
@@ -58,11 +84,31 @@ export const routes: AppRoute[] = [
   { pattern: '/admin/users', access: 'admin', placement: 'shell', component: UserAdminPage },
   { pattern: '/admin/invitations', access: 'admin', placement: 'shell', component: InvitationPage },
   { pattern: '/admin/groups', access: 'admin', placement: 'shell', component: GroupListPage },
-  { pattern: '/admin/groups/:groupId', access: 'admin', placement: 'shell', component: GroupDetailPage },
+  {
+    pattern: '/admin/groups/:groupId',
+    access: 'admin',
+    placement: 'shell',
+    component: GroupDetailPage,
+  },
   { pattern: '/admin/roles', access: 'admin', placement: 'shell', component: RoleListPage },
-  { pattern: '/admin/roles/:roleId', access: 'admin', placement: 'shell', component: RoleDetailPage },
-  { pattern: '/admin/roles/:roleId/assignments', access: 'admin', placement: 'shell', component: RoleDetailPage },
-  { pattern: '/admin/role-transfer', access: 'admin', placement: 'shell', component: RoleTransferPage },
+  {
+    pattern: '/admin/roles/:roleId',
+    access: 'admin',
+    placement: 'shell',
+    component: RoleDetailPage,
+  },
+  {
+    pattern: '/admin/roles/:roleId/assignments',
+    access: 'admin',
+    placement: 'shell',
+    component: RoleDetailPage,
+  },
+  {
+    pattern: '/admin/role-transfer',
+    access: 'admin',
+    placement: 'shell',
+    component: RoleTransferPage,
+  },
   { pattern: '/admin/dsl', access: 'admin', placement: 'shell', component: DslPage },
 ]
 

@@ -15,7 +15,16 @@
  */
 
 import { Button, Modal } from 'make-you-chic-ui'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useBlocker } from 'react-router'
 import { useI18n } from '../i18n/I18nContext'
 
@@ -91,7 +100,7 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
     () => ({
       setDirty: (next: boolean, custom?: UnsavedTexts) => {
         setDirtyState(next)
-        setTexts(next ? custom ?? null : null)
+        setTexts(next ? (custom ?? null) : null)
       },
       skipNext: () => (skip.current = true),
       confirmLeave,

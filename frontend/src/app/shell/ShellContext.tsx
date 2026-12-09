@@ -14,13 +14,23 @@
  * limitations under the License.
  */
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useLocation } from 'react-router'
 import { api } from '../../shared/api/apiClient'
 import { useAppState } from '../session/AppStateContext'
 import type { Navigation } from './navigation'
 
-export type Loadable<T> = { status: 'loading'; data?: T } | { status: 'ready'; data: T } | { status: 'failed'; data?: T }
+export type Loadable<T> =
+  { status: 'loading'; data?: T } | { status: 'ready'; data: T } | { status: 'failed'; data?: T }
 
 export interface WorkRoleData {
   roles: { roleId: number; name: string }[]
@@ -61,13 +71,18 @@ export function ShellDataProvider({ children }: { children: ReactNode }) {
         setNavigation({ status: 'ready', data: r.data })
       } else {
         const drop = dropOnFailure.current
-        setNavigation((prev) => (drop || !prev.data ? { status: 'failed' } : { status: 'ready', data: prev.data }))
+        setNavigation((prev) =>
+          drop || !prev.data ? { status: 'failed' } : { status: 'ready', data: prev.data },
+        )
       }
     })
     void api<WorkRoleData>('GET', '/api/me/work-role').then((r) => {
       if (roleId !== roleSeq.current) return
       if (r.ok) setWorkRole({ status: 'ready', data: r.data })
-      else setWorkRole((prev) => (prev.data ? { status: 'ready', data: prev.data } : { status: 'failed' }))
+      else
+        setWorkRole((prev) =>
+          prev.data ? { status: 'ready', data: prev.data } : { status: 'failed' },
+        )
     })
   }, [auth, location.pathname, location.search, trigger, onLogout])
 

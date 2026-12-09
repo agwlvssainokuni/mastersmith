@@ -30,7 +30,15 @@ interface Props {
 }
 
 /** 言語・テーマ・文字の大きさの選択（登録・プリファレンス）。 */
-export function DisplayRadios({ idPrefix, labels, value, onChange, disabled, languageHelp, themeHelp }: Props) {
+export function DisplayRadios({
+  idPrefix,
+  labels,
+  value,
+  onChange,
+  disabled,
+  languageHelp,
+  themeHelp,
+}: Props) {
   const { t } = useI18n()
   return (
     <>
@@ -49,7 +57,10 @@ export function DisplayRadios({ idPrefix, labels, value, onChange, disabled, lan
         legend={labels.theme}
         disabled={disabled}
         value={value.theme}
-        options={(['system', 'light', 'dark'] as const).map((v) => ({ value: v, label: t(`display.theme.${v}`) }))}
+        options={(['system', 'light', 'dark'] as const).map((v) => ({
+          value: v,
+          label: t(`display.theme.${v}`),
+        }))}
         onChange={(v) => onChange({ ...value, theme: v as ThemeSetting })}
       />
       <RadioGroup
@@ -57,7 +68,10 @@ export function DisplayRadios({ idPrefix, labels, value, onChange, disabled, lan
         legend={labels.fontSize}
         disabled={disabled}
         value={value.fontSize}
-        options={(['sm', 'md', 'lg'] as const).map((v) => ({ value: v, label: t(`display.fontSize.${v}`) }))}
+        options={(['sm', 'md', 'lg'] as const).map((v) => ({
+          value: v,
+          label: t(`display.fontSize.${v}`),
+        }))}
         onChange={(v) => onChange({ ...value, fontSize: v as FontSize })}
       />
     </>

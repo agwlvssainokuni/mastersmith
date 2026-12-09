@@ -88,17 +88,19 @@ export function MyPermissionsPage() {
     setSelected({ schema, table: table ?? null })
     if (table !== undefined) {
       setColumns({ status: 'loading' })
-      void api<PermNodes>('GET', `/api/me/permissions/columns?${query({ schema, table })}`).then((r) =>
-        setColumns(r.ok ? { status: 'ready', data: r.data } : { status: 'failed' }),
+      void api<PermNodes>('GET', `/api/me/permissions/columns?${query({ schema, table })}`).then(
+        (r) => setColumns(r.ok ? { status: 'ready', data: r.data } : { status: 'failed' }),
       )
     } else {
       setColumns(null)
     }
-    if (window.matchMedia?.('(max-width: 767.98px)').matches) window.setTimeout(() => heading.current?.focus(), 0)
+    if (window.matchMedia?.('(max-width: 767.98px)').matches)
+      window.setTimeout(() => heading.current?.focus(), 0)
   }
 
   const mainText = (main: string) => t(`mypermissions.main.${main}`)
-  const yesNo = (v: boolean | null) => (v === null ? '' : v ? t('mypermissions.yes') : t('mypermissions.no'))
+  const yesNo = (v: boolean | null) =>
+    v === null ? '' : v ? t('mypermissions.yes') : t('mypermissions.no')
 
   if (schemas.status === 'loading') {
     return (
@@ -113,7 +115,10 @@ export function MyPermissionsPage() {
       <section className="ms-page">
         <h1>{t('mypermissions.heading')}</h1>
         <div role="alert">
-          <Alert variant="danger" action={{ label: t('mypermissions.retry'), onClick: () => setAttempt((n) => n + 1) }}>
+          <Alert
+            variant="danger"
+            action={{ label: t('mypermissions.retry'), onClick: () => setAttempt((n) => n + 1) }}
+          >
             {t('mypermissions.failed')}
           </Alert>
         </div>
@@ -126,9 +131,14 @@ export function MyPermissionsPage() {
     label: s.displayName,
     expandable: true,
     expanded: expanded.has(s.schemaName),
-    children: tables[s.schemaName] === undefined ? undefined
-      : tables[s.schemaName]?.map((tb) => ({ id: `${s.schemaName}\u0000${tb.tableName}`, label: tb.displayName,
-          expandable: false })) ?? null,
+    children:
+      tables[s.schemaName] === undefined
+        ? undefined
+        : (tables[s.schemaName]?.map((tb) => ({
+            id: `${s.schemaName}\u0000${tb.tableName}`,
+            label: tb.displayName,
+            expandable: false,
+          })) ?? null),
   }))
   const selectedNode = selected
     ? selected.table === null
@@ -147,17 +157,30 @@ export function MyPermissionsPage() {
           <TargetTree
             label={t('mypermissions.tree')}
             items={items}
-            selectedId={selected ? (selected.table === null ? selected.schema : `${selected.schema}\u0000${selected.table}`) : null}
+            selectedId={
+              selected
+                ? selected.table === null
+                  ? selected.schema
+                  : `${selected.schema}\u0000${selected.table}`
+                : null
+            }
             onSelect={select}
             onToggle={toggle}
             loadingText={t('mypermissions.loading')}
           />
           <div className="ms-split-main">
-            <h2 ref={heading} tabIndex={-1}>{t('mypermissions.selected')}</h2>
+            <h2 ref={heading} tabIndex={-1}>
+              {t('mypermissions.selected')}
+            </h2>
             {!selectedNode ? (
               <p>{t('mypermissions.choose')}</p>
             ) : (
-              <div className="ms-scroll" role="region" tabIndex={0} aria-label={t('mypermissions.selected')}>
+              <div
+                className="ms-scroll"
+                role="region"
+                tabIndex={0}
+                aria-label={t('mypermissions.selected')}
+              >
                 <table className="ms-simple-table">
                   <thead>
                     <tr>
@@ -174,7 +197,13 @@ export function MyPermissionsPage() {
                       <td>{mainText(selectedNode.effective.main)}</td>
                       <td>{yesNo(selectedNode.effective.create)}</td>
                       <td>{yesNo(selectedNode.effective.delete)}</td>
-                      <td>{selected?.table ? (selectedNode.inMenu ? t('mypermissions.menuShown') : t('mypermissions.menuHidden')) : ''}</td>
+                      <td>
+                        {selected?.table
+                          ? selectedNode.inMenu
+                            ? t('mypermissions.menuShown')
+                            : t('mypermissions.menuHidden')
+                          : ''}
+                      </td>
                     </tr>
                   </tbody>
                 </table>
@@ -188,34 +217,44 @@ export function MyPermissionsPage() {
                   <div role="alert">
                     <Alert variant="danger">
                       {t('mypermissions.failed')}{' '}
-                      <Button size="sm" variant="secondary" onClick={() => select(`${selected.schema}\u0000${selected.table}`)}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => select(`${selected.schema}\u0000${selected.table}`)}
+                      >
                         {t('mypermissions.retry')}
                       </Button>
                     </Alert>
                   </div>
                 )}
-                {columns.status === 'ready' && (columns.data.items.length === 0 ? (
-                  <p>{t('mypermissions.noColumns')}</p>
-                ) : (
-                  <div className="ms-scroll" role="region" tabIndex={0} aria-label={t('mypermissions.columns')}>
-                    <table className="ms-simple-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{t('mypermissions.col.column')}</th>
-                          <th scope="col">{t('mypermissions.col.main')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {columns.data.items.map((c) => (
-                          <tr key={c.columnName}>
-                            <td>{c.displayName}</td>
-                            <td>{mainText(c.effective.main)}</td>
+                {columns.status === 'ready' &&
+                  (columns.data.items.length === 0 ? (
+                    <p>{t('mypermissions.noColumns')}</p>
+                  ) : (
+                    <div
+                      className="ms-scroll"
+                      role="region"
+                      tabIndex={0}
+                      aria-label={t('mypermissions.columns')}
+                    >
+                      <table className="ms-simple-table">
+                        <thead>
+                          <tr>
+                            <th scope="col">{t('mypermissions.col.column')}</th>
+                            <th scope="col">{t('mypermissions.col.main')}</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ))}
+                        </thead>
+                        <tbody>
+                          {columns.data.items.map((c) => (
+                            <tr key={c.columnName}>
+                              <td>{c.displayName}</td>
+                              <td>{mainText(c.effective.main)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ))}
               </>
             )}
           </div>

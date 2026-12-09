@@ -87,17 +87,24 @@ export function ErrorView({ failure, onRetry, onBackToList, forbiddenKey }: Prop
     const roles = workRole.data?.roles.length ?? 0
     extra = (
       <>
-        <p>{t('tables.error.currentWorkRole', { name: workRole.data?.current?.name ?? t('workRole.noneName') })}</p>
+        <p>
+          {t('tables.error.currentWorkRole', {
+            name: workRole.data?.current?.name ?? t('workRole.noneName'),
+          })}
+        </p>
         <p>{t('tables.error.chooseAgain')}</p>
       </>
     )
     actions = (
       <>
         {roles >= 2 && (
-          <Button variant="primary" onClick={() => {
-            const trigger = document.querySelector<HTMLButtonElement>('.ms-workrole button')
-            trigger?.focus()
-          }}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              const trigger = document.querySelector<HTMLButtonElement>('.ms-workrole button')
+              trigger?.focus()
+            }}
+          >
             {t('tables.switchWorkRole')}
           </Button>
         )}
@@ -112,14 +119,34 @@ export function ErrorView({ failure, onRetry, onBackToList, forbiddenKey }: Prop
   } else if (key === 'tables.error.unavailable') {
     actions = (
       <>
-        {onRetry && <Button variant="primary" onClick={onRetry}>{t('tables.retry')}</Button>}
+        {onRetry && (
+          <Button variant="primary" onClick={onRetry}>
+            {t('tables.retry')}
+          </Button>
+        )}
         {home}
       </>
     )
-  } else if (key === 'tables.error.rowNotFound' || key === 'tables.error.mismatch' || key === 'tables.error.notUnique') {
-    actions = onBackToList ? <Button variant="primary" onClick={onBackToList}>{t('tables.backToList')}</Button> : home
+  } else if (
+    key === 'tables.error.rowNotFound' ||
+    key === 'tables.error.mismatch' ||
+    key === 'tables.error.notUnique'
+  ) {
+    actions = onBackToList ? (
+      <Button variant="primary" onClick={onBackToList}>
+        {t('tables.backToList')}
+      </Button>
+    ) : (
+      home
+    )
   } else {
-    actions = onRetry ? <Button variant="primary" onClick={onRetry}>{t('tables.retry')}</Button> : home
+    actions = onRetry ? (
+      <Button variant="primary" onClick={onRetry}>
+        {t('tables.retry')}
+      </Button>
+    ) : (
+      home
+    )
   }
   return (
     <section className="ms-page" aria-live="polite">

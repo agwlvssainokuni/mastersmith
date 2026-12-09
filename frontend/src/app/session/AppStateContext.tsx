@@ -14,7 +14,15 @@
  * limitations under the License.
  */
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useTheme } from 'make-you-chic-ui'
 import {
   anonymousSettings,
@@ -28,7 +36,12 @@ import {
 } from '../display/displaySettings'
 import { I18nProvider } from '../i18n/I18nContext'
 import { isLanguage, type Language } from '../i18n/types'
-import { setLanguageProvider, subscribe, type Session, type SessionUser } from '../../shared/api/apiClient'
+import {
+  setLanguageProvider,
+  subscribe,
+  type Session,
+  type SessionUser,
+} from '../../shared/api/apiClient'
 
 export type AuthState = { status: 'loggedIn'; user: SessionUser } | { status: 'loggedOut' }
 
@@ -68,7 +81,13 @@ function saveUserSettings(user: SessionUser) {
   saveStored(s)
 }
 
-export function AppStateProvider({ initialSession, children }: { initialSession: Session | null; children: ReactNode }) {
+export function AppStateProvider({
+  initialSession,
+  children,
+}: {
+  initialSession: Session | null
+  children: ReactNode
+}) {
   const [auth, setAuth] = useState<AuthState>(
     initialSession ? { status: 'loggedIn', user: initialSession.user } : { status: 'loggedOut' },
   )
@@ -150,11 +169,29 @@ export function AppStateProvider({ initialSession, children }: { initialSession:
   const bumpWorkRole = useCallback(() => setWorkRoleEpoch((n) => n + 1), [])
 
   const value = useMemo<AppStateValue>(
-    () => ({ auth, authEpoch, workRoleEpoch, bumpWorkRole, settings, setAnonymousLanguage, updateUser, setPreview }),
+    () => ({
+      auth,
+      authEpoch,
+      workRoleEpoch,
+      bumpWorkRole,
+      settings,
+      setAnonymousLanguage,
+      updateUser,
+      setPreview,
+    }),
     // settings は毎回作り直すため、中身で比べる
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [auth, authEpoch, workRoleEpoch, bumpWorkRole, settings.language, settings.theme, settings.fontSize,
-      setAnonymousLanguage, updateUser],
+    [
+      auth,
+      authEpoch,
+      workRoleEpoch,
+      bumpWorkRole,
+      settings.language,
+      settings.theme,
+      settings.fontSize,
+      setAnonymousLanguage,
+      updateUser,
+    ],
   )
   return (
     <AppStateContext.Provider value={value}>

@@ -33,7 +33,8 @@ export function WorkRoleSwitcher() {
   const wrapper = useRef<HTMLDivElement>(null)
 
   if (workRole.status === 'loading' && !workRole.data) return <span>{t('workRole.loading')}</span>
-  if (workRole.status === 'failed' && !workRole.data) return <span>{t('workRole.loadFailedShort')}</span>
+  if (workRole.status === 'failed' && !workRole.data)
+    return <span>{t('workRole.loadFailedShort')}</span>
   const data = workRole.data!
   const currentName = data.current?.name ?? t('workRole.noneName')
   const focusTrigger = () => wrapper.current?.querySelector('button')?.focus()
@@ -59,7 +60,10 @@ export function WorkRoleSwitcher() {
   if (data.roles.length >= 2) {
     for (const role of data.roles) {
       items.push({
-        label: role.roleId === data.current?.roleId ? t('workRole.inUse', { name: role.name }) : role.name,
+        label:
+          role.roleId === data.current?.roleId
+            ? t('workRole.inUse', { name: role.name })
+            : role.name,
         onClick: () => void choose(role.roleId, role.name),
       })
     }
@@ -70,13 +74,18 @@ export function WorkRoleSwitcher() {
       disabled: true,
     })
   } else {
-    items.push({ label: t('workRole.noRole'), description: t('workRole.noRoleDescription'), disabled: true })
+    items.push({
+      label: t('workRole.noRole'),
+      description: t('workRole.noRoleDescription'),
+      disabled: true,
+    })
   }
   items.push({
     label: t('workRole.viewPermissions'),
     href: '/me/permissions',
     onClick: (e) => {
-      if ('button' in e && (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return
+      if ('button' in e && (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey))
+        return
       e.preventDefault()
       navigate('/me/permissions')
     },

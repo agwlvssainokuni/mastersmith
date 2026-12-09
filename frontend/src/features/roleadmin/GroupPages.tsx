@@ -28,13 +28,23 @@ const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isI
 export function GroupListPage() {
   const { t } = useI18n()
   return (
-    <EntityListPage kind="group" prefix="groupadmin" basePath="/admin/groups" apiPath="/api/admin/groups"
+    <EntityListPage
+      kind="group"
+      prefix="groupadmin"
+      basePath="/admin/groups"
+      apiPath="/api/admin/groups"
       columns={['name', 'members', 'roles']}
-      toRow={(i) => ({ id: Number(i.groupId), name: String(i.name),
-        cells: [t('groupadmin.people', { n: Number(i.memberCount) }), String(i.assignedRoleCount)] })}
-      inUseText={(name, p) => isCount(p.members) && isCount(p.assignedRoles)
-        ? t('groupadmin.inUse', { name, members: p.members, roles: p.assignedRoles })
-        : t('groupadmin.inUseUnknown', { name })} />
+      toRow={(i) => ({
+        id: Number(i.groupId),
+        name: String(i.name),
+        cells: [t('groupadmin.people', { n: Number(i.memberCount) }), String(i.assignedRoleCount)],
+      })}
+      inUseText={(name, p) =>
+        isCount(p.members) && isCount(p.assignedRoles)
+          ? t('groupadmin.inUse', { name, members: p.members, roles: p.assignedRoles })
+          : t('groupadmin.inUseUnknown', { name })
+      }
+    />
   )
 }
 
@@ -42,14 +52,24 @@ export function GroupListPage() {
 export function RoleListPage() {
   const { t } = useI18n()
   return (
-    <EntityListPage kind="role" prefix="roleadmin" basePath="/admin/roles" apiPath="/api/admin/roles"
+    <EntityListPage
+      kind="role"
+      prefix="roleadmin"
+      basePath="/admin/roles"
+      apiPath="/api/admin/roles"
       columns={['name', 'users', 'groups']}
-      toRow={(i) => ({ id: Number(i.roleId), name: String(i.name),
-        cells: [t('groupadmin.people', { n: Number(i.userCount) }), String(i.groupCount)] })}
-      inUseText={(name, p) => isCount(p.assignedUsers) && isCount(p.assignedGroups)
-        ? t('roleadmin.inUse', { name, users: p.assignedUsers, groups: p.assignedGroups })
-        : t('roleadmin.inUseUnknown', { name })}
-      inUseLink={(id) => `/admin/roles/${encodeURIComponent(id)}/assignments`} />
+      toRow={(i) => ({
+        id: Number(i.roleId),
+        name: String(i.name),
+        cells: [t('groupadmin.people', { n: Number(i.userCount) }), String(i.groupCount)],
+      })}
+      inUseText={(name, p) =>
+        isCount(p.assignedUsers) && isCount(p.assignedGroups)
+          ? t('roleadmin.inUse', { name, users: p.assignedUsers, groups: p.assignedGroups })
+          : t('roleadmin.inUseUnknown', { name })
+      }
+      inUseLink={(id) => `/admin/roles/${encodeURIComponent(id)}/assignments`}
+    />
   )
 }
 
@@ -67,7 +87,12 @@ export function positiveId(raw: string | undefined): number | null {
 export function GroupDetailPage({ params }: { params: Record<string, string | undefined> }) {
   const { t } = useI18n()
   const id = positiveId(params.groupId)
-  const [group, setGroup] = useState<{ status: 'loading' } | { status: 'notFound' } | { status: 'failed' } | { status: 'ready'; data: GroupDetail }>({ status: 'loading' })
+  const [group, setGroup] = useState<
+    | { status: 'loading' }
+    | { status: 'notFound' }
+    | { status: 'failed' }
+    | { status: 'ready'; data: GroupDetail }
+  >({ status: 'loading' })
   const [roles, setRoles] = useState<{ roleId: number; name: string }[] | null | 'failed'>(null)
   const [notice, setNotice] = useState<Notice>(null)
   const [counter, setCounter] = useState(0)
@@ -79,26 +104,39 @@ export function GroupDetailPage({ params }: { params: Record<string, string | un
     if (id === null) return
     void api<GroupDetail>('GET', `/api/admin/groups/${id}`).then((r) => {
       if (r.ok) setGroup({ status: 'ready', data: r.data })
-      else if (r.problem.code === 'GROUP_NOT_FOUND' || r.status === 404) setGroup({ status: 'notFound' })
+      else if (r.problem.code === 'GROUP_NOT_FOUND' || r.status === 404)
+        setGroup({ status: 'notFound' })
       else if (r.status !== 403) setGroup({ status: 'failed' })
     })
     void api<{ roleId: number; name: string }[]>('GET', `/api/admin/groups/${id}/roles`).then((r) =>
-      setRoles(r.ok ? r.data : 'failed'))
+      setRoles(r.ok ? r.data : 'failed'),
+    )
   }, [id, counter])
 
   if (id === null || group.status === 'notFound') {
     return (
       <section className="ms-page">
         <h1>{t('entity.notFound', { kind: t('kind.group') })}</h1>
-        <p><AppLink href="/admin/groups">{t('groupadmin.back')}</AppLink></p>
+        <p>
+          <AppLink href="/admin/groups">{t('groupadmin.back')}</AppLink>
+        </p>
       </section>
     )
   }
-  if (group.status === 'loading') return <section className="ms-page"><p role="status">{t('groupadmin.loading')}</p></section>
+  if (group.status === 'loading')
+    return (
+      <section className="ms-page">
+        <p role="status">{t('groupadmin.loading')}</p>
+      </section>
+    )
   if (group.status === 'failed') {
     return (
       <section className="ms-page">
-        <div role="alert"><Alert variant="danger" action={{ label: t('entity.retry'), onClick: reload }}>{t('groupadmin.failed')}</Alert></div>
+        <div role="alert">
+          <Alert variant="danger" action={{ label: t('entity.retry'), onClick: reload }}>
+            {t('groupadmin.failed')}
+          </Alert>
+        </div>
       </section>
     )
   }
@@ -107,12 +145,25 @@ export function GroupDetailPage({ params }: { params: Record<string, string | un
     const r = await api('DELETE', `/api/admin/groups/${id}/members/${encodeURIComponent(m.userId)}`)
     if (r.ok) {
       const groupRoles = Array.isArray(roles) ? roles : []
-      const after = await api<{ roleId: number }[]>('GET', `/api/admin/users/${encodeURIComponent(m.userId)}/roles`)
+      const after = await api<{ roleId: number }[]>(
+        'GET',
+        `/api/admin/users/${encodeURIComponent(m.userId)}/roles`,
+      )
       const remaining = after.ok ? new Set(after.data.map((x) => x.roleId)) : null
-      const lost = remaining ? groupRoles.filter((x) => !remaining.has(x.roleId)).map((x) => x.name) : []
-      setNotice({ variant: 'success', text: lost.length > 0
-        ? t('groupadmin.removedWithRoles', { name: m.displayName, group: g.name, roles: lost.join('、') })
-        : t('groupadmin.removed', { name: m.displayName, group: g.name }) })
+      const lost = remaining
+        ? groupRoles.filter((x) => !remaining.has(x.roleId)).map((x) => x.name)
+        : []
+      setNotice({
+        variant: 'success',
+        text:
+          lost.length > 0
+            ? t('groupadmin.removedWithRoles', {
+                name: m.displayName,
+                group: g.name,
+                roles: lost.join('、'),
+              })
+            : t('groupadmin.removed', { name: m.displayName, group: g.name }),
+      })
     } else if (r.problem.code === 'GROUP_NO_CHANGE') {
       setNotice({ variant: 'info', text: t('groupadmin.alreadyRemoved') })
     } else if (r.problem.code === 'USER_NOT_FOUND') {
@@ -125,17 +176,25 @@ export function GroupDetailPage({ params }: { params: Record<string, string | un
   const memberIds = new Set(g.members.map((m) => m.userId))
   return (
     <section className="ms-page">
-      <p><AppLink href="/admin/groups">{t('groupadmin.back')}</AppLink></p>
+      <p>
+        <AppLink href="/admin/groups">{t('groupadmin.back')}</AppLink>
+      </p>
       <div className="ms-page-head">
         <h1>{t('groupadmin.detailTitle', { name: g.name })}</h1>
-        <Button variant="secondary" onClick={() => setRenaming(true)}>{t('entity.rename')}</Button>
+        <Button variant="secondary" onClick={() => setRenaming(true)}>
+          {t('entity.rename')}
+        </Button>
       </div>
       <NoticeBar notice={notice} onClose={() => setNotice(null)} />
       <div className="ms-page-head">
         <h2>{t('groupadmin.members')}</h2>
-        <Button variant="secondary" onClick={() => setAdding(true)}>{t('groupadmin.addMember')}</Button>
+        <Button variant="secondary" onClick={() => setAdding(true)}>
+          {t('groupadmin.addMember')}
+        </Button>
       </div>
-      {g.members.length === 0 ? <p>{t('groupadmin.noMembers')}</p> : (
+      {g.members.length === 0 ? (
+        <p>{t('groupadmin.noMembers')}</p>
+      ) : (
         <div className="ms-scroll" role="region" tabIndex={0} aria-label={t('groupadmin.members')}>
           <table className="ms-simple-table">
             <thead>
@@ -148,11 +207,20 @@ export function GroupDetailPage({ params }: { params: Record<string, string | un
             <tbody>
               {g.members.map((m) => (
                 <tr key={m.userId}>
-                  <td className="ms-wrap">{m.displayName}{m.suspended && ` ${t('entity.suspended')}`}</td>
+                  <td className="ms-wrap">
+                    {m.displayName}
+                    {m.suspended && ` ${t('entity.suspended')}`}
+                  </td>
                   <td className="ms-wrap">{m.email}</td>
                   <td>
-                    <Button size="sm" variant="ghost" aria-label={t('entity.removeFor', { name: m.displayName })}
-                      onClick={() => void removeMember(m)}>{t('entity.remove')}</Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={t('entity.removeFor', { name: m.displayName })}
+                      onClick={() => void removeMember(m)}
+                    >
+                      {t('entity.remove')}
+                    </Button>
                   </td>
                 </tr>
               ))}
@@ -161,29 +229,45 @@ export function GroupDetailPage({ params }: { params: Record<string, string | un
         </div>
       )}
       <h2>{t('groupadmin.assignedRoles')}</h2>
-      {roles === 'failed' ? <p>{t('groupadmin.rolesFailed')}</p> : roles === null ? null : roles.length === 0
-        ? <p>{t('groupadmin.noRoles')}</p>
-        : (
-          <p>
-            {roles.map((role, i) => (
-              <span key={role.roleId}>
-                {i > 0 && '、'}
-                <AppLink href={`/admin/roles/${encodeURIComponent(role.roleId)}/assignments`}>{role.name}</AppLink>
-              </span>
-            ))}
-          </p>
-        )}
+      {roles === 'failed' ? (
+        <p>{t('groupadmin.rolesFailed')}</p>
+      ) : roles === null ? null : roles.length === 0 ? (
+        <p>{t('groupadmin.noRoles')}</p>
+      ) : (
+        <p>
+          {roles.map((role, i) => (
+            <span key={role.roleId}>
+              {i > 0 && '、'}
+              <AppLink href={`/admin/roles/${encodeURIComponent(role.roleId)}/assignments`}>
+                {role.name}
+              </AppLink>
+            </span>
+          ))}
+        </p>
+      )}
       {renaming && (
-        <NameDialog kind="group" title={t('groupadmin.renameTitle')} initial={g.name} submitLabel={t('entity.save')}
-          send={(name) => api('PUT', `/api/admin/groups/${id}`, { name })} onClose={() => setRenaming(false)}
+        <NameDialog
+          kind="group"
+          title={t('groupadmin.renameTitle')}
+          initial={g.name}
+          submitLabel={t('entity.save')}
+          send={(name) => api('PUT', `/api/admin/groups/${id}`, { name })}
+          onClose={() => setRenaming(false)}
           onDone={(name) => {
             setRenaming(false)
-            setNotice({ variant: 'success', text: t('entity.renamed', { kind: t('kind.group'), name }) })
+            setNotice({
+              variant: 'success',
+              text: t('entity.renamed', { kind: t('kind.group'), name }),
+            })
             window.setTimeout(reload, 0)
-          }} />
+          }}
+        />
       )}
       {adding && (
-        <CandidateDialog title={t('groupadmin.addMember')} mode="users" doneLabel={t('groupadmin.memberDone')}
+        <CandidateDialog
+          title={t('groupadmin.addMember')}
+          mode="users"
+          doneLabel={t('groupadmin.memberDone')}
           isDone={(uid) => memberIds.has(uid)}
           add={async (c) => {
             const r = await api('POST', `/api/admin/groups/${id}/members`, { userId: c.id })
@@ -195,7 +279,8 @@ export function GroupDetailPage({ params }: { params: Record<string, string | un
           onClose={() => {
             setAdding(false)
             window.setTimeout(reload, 0)
-          }} />
+          }}
+        />
       )}
     </section>
   )

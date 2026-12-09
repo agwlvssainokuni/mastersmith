@@ -35,13 +35,15 @@ export function fieldReason(c: ColumnDef, text: string, update: boolean): string
     if (c.minLength !== null && length < c.minLength) return 'TOO_SHORT'
   }
   if (c.choices.length > 0 && !c.choices.some((o) => o.value === text)) return 'NOT_A_CHOICE'
-  if (c.valueType !== 'DATETIME_TZ' && c.valueType !== 'DATETIME' && !readable(c.valueType, text)) return 'INVALID_VALUE'
+  if (c.valueType !== 'DATETIME_TZ' && c.valueType !== 'DATETIME' && !readable(c.valueType, text))
+    return 'INVALID_VALUE'
   if (c.valueType === 'DECIMAL' && c.precision !== null) {
     const body = text.replace(/^[+-]/, '')
     const [int, frac = ''] = body.split('.')
-    const intDigits = (int.replace(/^0+/, '')).length
+    const intDigits = int.replace(/^0+/, '').length
     const fracDigits = frac.replace(/0+$/, '').length
-    if (fracDigits > (c.scale ?? 0) || intDigits > c.precision - (c.scale ?? 0)) return 'TOO_MANY_DIGITS'
+    if (fracDigits > (c.scale ?? 0) || intDigits > c.precision - (c.scale ?? 0))
+      return 'TOO_MANY_DIGITS'
   }
   if (c.valueType === 'INTEGER' || c.valueType === 'BIG_INTEGER' || c.valueType === 'DECIMAL') {
     if (c.min !== null && compareDecimal(text, c.min) < 0) return 'OUT_OF_RANGE'

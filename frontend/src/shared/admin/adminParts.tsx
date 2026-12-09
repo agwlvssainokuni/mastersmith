@@ -66,19 +66,35 @@ export function ConfirmDialog(p: ConfirmProps) {
   const cancelRef = useRef<HTMLButtonElement>(null)
   const slow = useSlow(p.busy)
   return (
-    <Modal open={p.open} onClose={() => !p.busy && p.onCancel()} title={p.title} role="alertdialog"
-      closeOnBackdropClick={false} initialFocusRef={cancelRef} closeLabel={t('common.close')}>
+    <Modal
+      open={p.open}
+      onClose={() => !p.busy && p.onCancel()}
+      title={p.title}
+      role="alertdialog"
+      closeOnBackdropClick={false}
+      initialFocusRef={cancelRef}
+      closeLabel={t('common.close')}
+    >
       <div className="ms-dialog-body">{p.children}</div>
       {p.error && (
         <div role="alert">
           <Alert variant="danger">{p.error}</Alert>
         </div>
       )}
-      {slow && <p role="status" className="ms-help">{t('admin.slow')}</p>}
+      {slow && (
+        <p role="status" className="ms-help">
+          {t('admin.slow')}
+        </p>
+      )}
       <div className="ms-actions">
-        <Button variant={p.danger ? 'danger' : 'primary'} loading={p.busy} aria-disabled={p.busy} aria-busy={p.busy}
-          onClick={() => !p.busy && p.onConfirm()}>
-          {p.busy ? p.busyLabel ?? t('admin.processing') : p.confirmLabel}
+        <Button
+          variant={p.danger ? 'danger' : 'primary'}
+          loading={p.busy}
+          aria-disabled={p.busy}
+          aria-busy={p.busy}
+          onClick={() => !p.busy && p.onConfirm()}
+        >
+          {p.busy ? (p.busyLabel ?? t('admin.processing')) : p.confirmLabel}
         </Button>
         <Button ref={cancelRef} variant="secondary" onClick={() => !p.busy && p.onCancel()}>
           {t('common.cancel')}
@@ -89,8 +105,13 @@ export function ConfirmDialog(p: ConfirmProps) {
 }
 
 /** 「<from>〜<to> 件目 / 全 <total> 件」。 */
-export function rangeText(t: (k: string, p?: Record<string, string | number>) => string, page: number, size: number,
-  count: number, total: number): string {
+export function rangeText(
+  t: (k: string, p?: Record<string, string | number>) => string,
+  page: number,
+  size: number,
+  count: number,
+  total: number,
+): string {
   if (count === 0) return t('admin.rangeEmpty', { total })
   const from = (page - 1) * size + 1
   return t('admin.range', { from, to: from + count - 1, total })
@@ -101,19 +122,38 @@ export function pages(total: number, size: number): number {
 }
 
 /** ページ送り（「前へ」「次へ」と状態）。 */
-export function Pager({ page, total, size, busy, onPage }: { page: number; total: number; size: number; busy?: boolean;
-  onPage: (page: number) => void }) {
+export function Pager({
+  page,
+  total,
+  size,
+  busy,
+  onPage,
+}: {
+  page: number
+  total: number
+  size: number
+  busy?: boolean
+  onPage: (page: number) => void
+}) {
   const { t } = useI18n()
   const last = pages(total, size)
   return (
     <div className="ms-pager">
-      <Button size="sm" variant="secondary" aria-disabled={page <= 1 || busy}
-        onClick={() => page > 1 && !busy && onPage(page - 1)}>
+      <Button
+        size="sm"
+        variant="secondary"
+        aria-disabled={page <= 1 || busy}
+        onClick={() => page > 1 && !busy && onPage(page - 1)}
+      >
         {t('table.previousPage')}
       </Button>
       <span>{t('admin.pageStatus', { page, pages: last, total })}</span>
-      <Button size="sm" variant="secondary" aria-disabled={page >= last || busy}
-        onClick={() => page < last && !busy && onPage(page + 1)}>
+      <Button
+        size="sm"
+        variant="secondary"
+        aria-disabled={page >= last || busy}
+        onClick={() => page < last && !busy && onPage(page + 1)}
+      >
         {t('table.nextPage')}
       </Button>
     </div>

@@ -14,7 +14,15 @@
  * limitations under the License.
  */
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { api } from '../../shared/api/apiClient'
 
 export type TimeZoneState =
@@ -54,7 +62,10 @@ export function browserZone(): string {
 }
 
 /** 保存の値から表示のタイムゾーンを決める（UI-081）。 */
-export function resolveZone(stored: string | null | undefined): { zone: string; storedUnusable: boolean } {
+export function resolveZone(stored: string | null | undefined): {
+  zone: string
+  storedUnusable: boolean
+} {
   if (stored && isValidZone(stored)) return { zone: stored, storedUnusable: false }
   return { zone: browserZone(), storedUnusable: Boolean(stored) }
 }
@@ -78,7 +89,10 @@ export function DisplayTimeZoneProvider({ children }: { children: ReactNode }) {
     }
   }, [counter])
   const reload = useCallback(() => setCounter((n) => n + 1), [])
-  const apply = useCallback((stored: string | null) => setState({ status: 'ready', ...resolveZone(stored) }), [])
+  const apply = useCallback(
+    (stored: string | null) => setState({ status: 'ready', ...resolveZone(stored) }),
+    [],
+  )
   const value = useMemo(() => ({ state, reload, apply }), [state, reload, apply])
   return <TimeZoneContext.Provider value={value}>{children}</TimeZoneContext.Provider>
 }
@@ -104,7 +118,14 @@ export function offsetOf(date: Date, zone: string): string {
     second: '2-digit',
   }).formatToParts(date)
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value)
-  const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'))
+  const asUtc = Date.UTC(
+    get('year'),
+    get('month') - 1,
+    get('day'),
+    get('hour'),
+    get('minute'),
+    get('second'),
+  )
   const diff = Math.round((asUtc - Math.floor(date.getTime() / 1000) * 1000) / 60000)
   const sign = diff < 0 ? '-' : '+'
   const abs = Math.abs(diff)

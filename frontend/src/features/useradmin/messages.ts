@@ -29,7 +29,8 @@ export const userAdminMessages = {
     'useradmin.heading': '利用者の管理',
     'useradmin.listHeading': '利用者の一覧',
     'useradmin.loading': '利用者を読み込んでいます…',
-    'useradmin.loadFailed': '利用者の一覧を読み込めませんでした。時間をおいて、もう一度読み込んでください。',
+    'useradmin.loadFailed':
+      '利用者の一覧を読み込めませんでした。時間をおいて、もう一度読み込んでください。',
     'useradmin.emptyPage': 'このページに利用者はいません。',
     'useradmin.searchLabel': '検索',
     'useradmin.searchHelp': 'メールアドレスまたは氏名の一部。前後の空白を除いて 254 文字まで',
@@ -37,7 +38,8 @@ export const userAdminMessages = {
     'useradmin.searchClear': '検索を消す',
     'useradmin.searchTooLong': '検索の文字は 254 文字までにしてください。',
     'useradmin.searchInvalid': '検索の文字が正しくありません。',
-    'useradmin.searchNoHit': '「{{q}}」に当たる利用者はいません。検索の文字を変えるか、「検索を消す」で全体に戻してください。',
+    'useradmin.searchNoHit':
+      '「{{q}}」に当たる利用者はいません。検索の文字を変えるか、「検索を消す」で全体に戻してください。',
     'useradmin.col.email': 'メールアドレス',
     'useradmin.col.name': '氏名',
     'useradmin.col.admin': '管理者',
@@ -66,27 +68,36 @@ export const userAdminMessages = {
     'useradmin.grant.submit': '印を付ける',
     'useradmin.grant.done': '{{name}}さんに管理者の印を付けました',
     'useradmin.revoke.title': '管理者の印を外しますか？',
-    'useradmin.revoke.body': '{{name}}さんは、次の操作から管理の画面を使えなくなります。ログインは続きます。',
+    'useradmin.revoke.body':
+      '{{name}}さんは、次の操作から管理の画面を使えなくなります。ログインは続きます。',
     'useradmin.revoke.submit': '印を外す',
     'useradmin.revoke.done': '{{name}}さんの管理者の印を外しました',
     'useradmin.suspend.title': '利用を止めますか？',
-    'useradmin.suspend.body': '{{name}}さんはすぐにこのアプリを使えなくなります。停止を解いた後も、ログインし直す必要があります。',
+    'useradmin.suspend.body':
+      '{{name}}さんはすぐにこのアプリを使えなくなります。停止を解いた後も、ログインし直す必要があります。',
     'useradmin.suspend.submit': '止める',
     'useradmin.suspend.done': '{{name}}さんの利用を止めました',
     'useradmin.resume.title': '停止を解きますか？',
-    'useradmin.resume.body': '{{name}}さんは、新しくログインすればこのアプリを使えるようになります。',
+    'useradmin.resume.body':
+      '{{name}}さんは、新しくログインすればこのアプリを使えるようになります。',
     'useradmin.resume.submit': '停止を解く',
     'useradmin.resume.done': '{{name}}さんの停止を解きました',
     'useradmin.reset.title': 'ロックを解除しますか？',
-    'useradmin.reset.body': '{{name}}さんのログインの失敗回数を 0 に戻します。すぐに正しいパスワードでログインできます。',
+    'useradmin.reset.body':
+      '{{name}}さんのログインの失敗回数を 0 に戻します。すぐに正しいパスワードでログインできます。',
     'useradmin.reset.submit': 'ロックを解除',
     'useradmin.reset.done': '{{name}}さんのロックを解除しました',
     'useradmin.error.USER_NOT_FOUND': '対象の利用者が見つかりません。一覧を読み直しました。',
-    'useradmin.error.USER_ADMIN_SELF_OPERATION': '自分自身にはこの操作をできません。ほかの管理者に頼んでください。',
-    'useradmin.error.USER_ADMIN_TARGET_SUSPENDED': '{{name}}さんは利用停止中です。先に停止を解いてください。',
-    'useradmin.error.USER_ADMIN_NO_CHANGE': '{{name}}さんはすでにこの状態です。ほかの管理者がすでに変えた可能性があります。一覧を読み直しました。',
-    'useradmin.error.USER_ADMIN_LAST_ADMIN': 'この操作をすると、管理者が1人もいなくなるため受け付けられません。先にほかの利用者に管理者の印を付けてください。',
-    'useradmin.error.USER_ADMIN_BUSY': 'ほかの処理と重なったため、操作できませんでした。少し待ってから、もう一度操作してください。',
+    'useradmin.error.USER_ADMIN_SELF_OPERATION':
+      '自分自身にはこの操作をできません。ほかの管理者に頼んでください。',
+    'useradmin.error.USER_ADMIN_TARGET_SUSPENDED':
+      '{{name}}さんは利用停止中です。先に停止を解いてください。',
+    'useradmin.error.USER_ADMIN_NO_CHANGE':
+      '{{name}}さんはすでにこの状態です。ほかの管理者がすでに変えた可能性があります。一覧を読み直しました。',
+    'useradmin.error.USER_ADMIN_LAST_ADMIN':
+      'この操作をすると、管理者が1人もいなくなるため受け付けられません。先にほかの利用者に管理者の印を付けてください。',
+    'useradmin.error.USER_ADMIN_BUSY':
+      'ほかの処理と重なったため、操作できませんでした。少し待ってから、もう一度操作してください。',
     'useradmin.error.other': '操作を完了できませんでした。一覧を読み直して状態を確かめてください。',
     'useradmin.profile.title': '氏名と言語を直す',
     'useradmin.profile.name': '氏名（必須）',
@@ -124,12 +135,14 @@ export const userAdminMessages = {
     'useradmin.loadFailed': 'Could not load the user list. Please wait and load it again.',
     'useradmin.emptyPage': 'There are no users on this page.',
     'useradmin.searchLabel': 'Search',
-    'useradmin.searchHelp': 'Part of an email address or a name. Up to 254 characters, excluding leading and trailing spaces',
+    'useradmin.searchHelp':
+      'Part of an email address or a name. Up to 254 characters, excluding leading and trailing spaces',
     'useradmin.search': 'Search',
     'useradmin.searchClear': 'Clear search',
     'useradmin.searchTooLong': 'Enter up to 254 characters to search.',
     'useradmin.searchInvalid': 'The search text is not valid.',
-    'useradmin.searchNoHit': 'No users match "{{q}}". Change the search text, or press "Clear search" to show everyone.',
+    'useradmin.searchNoHit':
+      'No users match "{{q}}". Change the search text, or press "Clear search" to show everyone.',
     'useradmin.col.email': 'Email address',
     'useradmin.col.name': 'Name',
     'useradmin.col.admin': 'Administrator',
@@ -154,32 +167,42 @@ export const userAdminMessages = {
     'useradmin.action.roles': 'View roles',
     'useradmin.target': 'Target: {{name}} ({{email}})',
     'useradmin.grant.title': 'Grant administrator?',
-    'useradmin.grant.body': '{{name}} will be able to use the administration pages from the next operation.',
+    'useradmin.grant.body':
+      '{{name}} will be able to use the administration pages from the next operation.',
     'useradmin.grant.submit': 'Grant',
     'useradmin.grant.done': 'Granted administrator to {{name}}',
     'useradmin.revoke.title': 'Revoke administrator?',
-    'useradmin.revoke.body': '{{name}} will not be able to use the administration pages from the next operation. They stay logged in.',
+    'useradmin.revoke.body':
+      '{{name}} will not be able to use the administration pages from the next operation. They stay logged in.',
     'useradmin.revoke.submit': 'Revoke',
     'useradmin.revoke.done': 'Revoked administrator from {{name}}',
     'useradmin.suspend.title': 'Suspend this user?',
-    'useradmin.suspend.body': '{{name}} will not be able to use this application immediately. After resuming, they need to log in again.',
+    'useradmin.suspend.body':
+      '{{name}} will not be able to use this application immediately. After resuming, they need to log in again.',
     'useradmin.suspend.submit': 'Suspend',
     'useradmin.suspend.done': 'Suspended {{name}}',
     'useradmin.resume.title': 'Resume this user?',
-    'useradmin.resume.body': '{{name}} will be able to use this application after logging in again.',
+    'useradmin.resume.body':
+      '{{name}} will be able to use this application after logging in again.',
     'useradmin.resume.submit': 'Resume',
     'useradmin.resume.done': 'Resumed {{name}}',
     'useradmin.reset.title': 'Unlock this user?',
-    'useradmin.reset.body': 'The login failure count of {{name}} is reset to 0. They can log in with the correct password right away.',
+    'useradmin.reset.body':
+      'The login failure count of {{name}} is reset to 0. They can log in with the correct password right away.',
     'useradmin.reset.submit': 'Unlock',
     'useradmin.reset.done': 'Unlocked {{name}}',
     'useradmin.error.USER_NOT_FOUND': 'The user was not found. The list was reloaded.',
-    'useradmin.error.USER_ADMIN_SELF_OPERATION': 'You cannot do this to yourself. Ask another administrator.',
+    'useradmin.error.USER_ADMIN_SELF_OPERATION':
+      'You cannot do this to yourself. Ask another administrator.',
     'useradmin.error.USER_ADMIN_TARGET_SUSPENDED': '{{name}} is suspended. Resume them first.',
-    'useradmin.error.USER_ADMIN_NO_CHANGE': '{{name}} is already in this state. Another administrator may have changed it. The list was reloaded.',
-    'useradmin.error.USER_ADMIN_LAST_ADMIN': 'This is not accepted because no administrator would remain. Grant administrator to another user first.',
-    'useradmin.error.USER_ADMIN_BUSY': 'The operation overlapped with another one. Wait a moment and try again.',
-    'useradmin.error.other': 'The operation could not be completed. Reload the list and check the state.',
+    'useradmin.error.USER_ADMIN_NO_CHANGE':
+      '{{name}} is already in this state. Another administrator may have changed it. The list was reloaded.',
+    'useradmin.error.USER_ADMIN_LAST_ADMIN':
+      'This is not accepted because no administrator would remain. Grant administrator to another user first.',
+    'useradmin.error.USER_ADMIN_BUSY':
+      'The operation overlapped with another one. Wait a moment and try again.',
+    'useradmin.error.other':
+      'The operation could not be completed. Reload the list and check the state.',
     'useradmin.profile.title': 'Edit name and language',
     'useradmin.profile.name': 'Name (required)',
     'useradmin.profile.language': 'Language',

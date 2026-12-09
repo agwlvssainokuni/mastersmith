@@ -18,7 +18,11 @@ import type { AnchorHTMLAttributes, MouseEvent } from 'react'
 import { useNavigate } from 'react-router'
 
 /** 読み込み直しなしで移るリンク（修飾キーつき・主ボタン以外はブラウザに任せる）。 */
-export function AppLink({ href, onClick, ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
+export function AppLink({
+  href,
+  onClick,
+  ...rest
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
   const navigate = useNavigate()
   return (
     <a

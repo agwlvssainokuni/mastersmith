@@ -26,3 +26,4 @@
 | 2026-12-09 | 画面は React 19.3・react-router 8.5・Vite 8.4・TypeScript 7.0・Vitest 5.1（最新）で作る。道の振り分けは1つの関数（decideRoute）で行い、未保存の確かめに react-router の useBlocker を使う | 依存は極力最新の方針。UI-023 の振り分けを1か所にまとめる |
 | 2026-12-09 | favicon.ico は rsvg-convert で作った 16・32・48px の PNG を詰める（`frontend/scripts/make-favicon.py`） | 手元で作り直せるようにする |
 | 2026-12-10 | 業務データと管理の画面は React.lazy で開いたときに読む。初回の JavaScript は 512KB（上限 500KB は警告だけ）で、残りは React・ルーター・部品・文言 | 初回の読み込みを軽くする。これ以上は文言の分割などが要り、効き目に見合わない |
+| 2026-12-10 | 検査の入口（verify・verifyQuick）は、準備・フォーマット（Spotless・Prettier）・リンタ（oxlint）・ライセンスヘッダー・ビルド・単体・結合・成果物の段で作る。カバレッジの下限（JaCoCo）と安全の検査（SpotBugs・OSV-Scanner・Gitleaks）、ESLint・Stylelint は後で足す | まず統合の前の関門を通せる形にする。足していない段は残りの作業に記録する |

@@ -27,7 +27,10 @@ export function saveBlob(blob: Blob, name: string) {
 }
 
 /** Content-Disposition から保存の名前を取り出す（filename* → filename）。 */
-export function dispositionName(header: string | null): { star: string | null; plain: string | null } {
+export function dispositionName(header: string | null): {
+  star: string | null
+  plain: string | null
+} {
   if (!header) return { star: null, plain: null }
   const star = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header)
   const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(header)

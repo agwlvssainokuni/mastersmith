@@ -25,16 +25,31 @@ const t = (key: string, params?: Record<string, string | number>) => translate('
 
 describe('datetime', () => {
   it('表示のタイムゾーンで表示する（BIZ-078）', () => {
-    expect(formatInstant('2026-03-31T15:00:00+00:00', 'Asia/Tokyo')).toBe('2026-04-01 00:00:00 +09:00')
-    expect(formatInstant('2026-12-31T15:00:00.123000+00:00', 'Asia/Tokyo')).toBe('2027-01-01 00:00:00.123000 +09:00')
-    expect(formatInstant('2028-02-28T18:15:00+00:00', 'Asia/Kathmandu')).toBe('2028-02-29 00:00:00 +05:45')
-    expect(formatInstant('2026-03-08T10:00:00+00:00', 'America/New_York')).toBe('2026-03-08 06:00:00 -04:00')
-    expect(formatInstant('2026-01-01T00:00:00+00:00', 'America/St_Johns')).toBe('2025-12-31 20:30:00 -03:30')
+    expect(formatInstant('2026-03-31T15:00:00+00:00', 'Asia/Tokyo')).toBe(
+      '2026-04-01 00:00:00 +09:00',
+    )
+    expect(formatInstant('2026-12-31T15:00:00.123000+00:00', 'Asia/Tokyo')).toBe(
+      '2027-01-01 00:00:00.123000 +09:00',
+    )
+    expect(formatInstant('2028-02-28T18:15:00+00:00', 'Asia/Kathmandu')).toBe(
+      '2028-02-29 00:00:00 +05:45',
+    )
+    expect(formatInstant('2026-03-08T10:00:00+00:00', 'America/New_York')).toBe(
+      '2026-03-08 06:00:00 -04:00',
+    )
+    expect(formatInstant('2026-01-01T00:00:00+00:00', 'America/St_Johns')).toBe(
+      '2025-12-31 20:30:00 -03:30',
+    )
     expect(formatInstant('0000-00-00 00:00:00', 'Asia/Tokyo')).toBe('0000-00-00 00:00:00')
-    expect(instantToWall('2026-12-31T15:00:00.120000+00:00', 'Asia/Tokyo')).toBe('2027-01-01 00:00:00.120000')
+    expect(instantToWall('2026-12-31T15:00:00.120000+00:00', 'Asia/Tokyo')).toBe(
+      '2027-01-01 00:00:00.120000',
+    )
   })
   it('入力を UTC の時点にする（BIZ-079）', () => {
-    expect(wallToInstant('2026-04-01 00:00:00', 'Asia/Tokyo')).toEqual({ kind: 'ok', value: '2026-03-31T15:00:00+00:00' })
+    expect(wallToInstant('2026-04-01 00:00:00', 'Asia/Tokyo')).toEqual({
+      kind: 'ok',
+      value: '2026-03-31T15:00:00+00:00',
+    })
     expect(wallToInstant('2026-03-08 02:30:00', 'America/New_York').kind).toBe('gap')
     expect(wallToInstant('2026-11-01 01:30:00', 'America/New_York')).toEqual({
       kind: 'overlap',
@@ -45,8 +60,10 @@ describe('datetime', () => {
     })
     expect(wallToInstant('2026-02-30 00:00:00', 'Asia/Tokyo').kind).toBe('format')
     expect(wallToInstant('2026-04-01T00:00:00', 'Asia/Tokyo').kind).toBe('format')
-    expect(wallToInstant('2026-01-01 09:00:00.120000', 'Asia/Tokyo')).toEqual({ kind: 'ok',
-      value: '2026-01-01T00:00:00.120000+00:00' })
+    expect(wallToInstant('2026-01-01 09:00:00.120000', 'Asia/Tokyo')).toEqual({
+      kind: 'ok',
+      value: '2026-01-01T00:00:00.120000+00:00',
+    })
   })
 })
 
@@ -57,14 +74,26 @@ describe('format', () => {
     const ctx = { t, zone: 'Asia/Tokyo' }
     expect(formatValue(col({ masked: true }), null, ctx)).toBe('••••••')
     expect(formatValue(col({ valueType: 'BOOLEAN' }), 'true', ctx)).toBe('はい')
-    expect(formatValue(col({ valueType: 'BOOLEAN', listFormat: 'BOOLEAN_ON_OFF' }), 'false', ctx)).toBe('オフ')
-    expect(formatValue(col({ valueType: 'DECIMAL', listFormat: 'NUMBER_GROUPED' }), '-1234567.50', ctx)).toBe('-1,234,567.50')
-    expect(formatValue(col({ valueType: 'DATETIME' }), '2026-03-31T15:00:00', ctx)).toBe('2026-03-31 15:00:00')
+    expect(
+      formatValue(col({ valueType: 'BOOLEAN', listFormat: 'BOOLEAN_ON_OFF' }), 'false', ctx),
+    ).toBe('オフ')
+    expect(
+      formatValue(col({ valueType: 'DECIMAL', listFormat: 'NUMBER_GROUPED' }), '-1234567.50', ctx),
+    ).toBe('-1,234,567.50')
+    expect(formatValue(col({ valueType: 'DATETIME' }), '2026-03-31T15:00:00', ctx)).toBe(
+      '2026-03-31 15:00:00',
+    )
     expect(formatValue(col({ valueType: 'TIME_TZ' }), '10:00:00Z', ctx)).toBe('10:00:00+00:00')
     expect(formatValue(col({}), '', ctx)).toBe('')
     expect(formatValue(col({}), null, ctx)).toBeNull()
-    expect(rowLabel([col({ column: 'a' }), col({ column: 'b' })], ['a', 'b'], { a: '  x  y ', b: ' ' }, ctx))
-      .toBe('x y （空）')
+    expect(
+      rowLabel(
+        [col({ column: 'a' }), col({ column: 'b' })],
+        ['a', 'b'],
+        { a: '  x  y ', b: ' ' },
+        ctx,
+      ),
+    ).toBe('x y （空）')
   })
 })
 

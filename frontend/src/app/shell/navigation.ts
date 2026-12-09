@@ -33,8 +33,29 @@ export interface Navigation {
 }
 
 export const ALLOWED_ICONS: readonly IconName[] = [
-  'menu', 'chevron-down', 'chevron-up', 'close', 'check', 'bell', 'user', 'search', 'edit', 'trash', 'download',
-  'settings', 'home', 'list', 'info', 'success', 'warning', 'danger', 'mail', 'users', 'shield', 'table', 'view',
+  'menu',
+  'chevron-down',
+  'chevron-up',
+  'close',
+  'check',
+  'bell',
+  'user',
+  'search',
+  'edit',
+  'trash',
+  'download',
+  'settings',
+  'home',
+  'list',
+  'info',
+  'success',
+  'warning',
+  'danger',
+  'mail',
+  'users',
+  'shield',
+  'table',
+  'view',
   'folder',
 ] as IconName[]
 
@@ -58,7 +79,12 @@ export function nodeIcon(node: NavNode): IconName {
 }
 
 /** 業務データの道を作る1か所の関数（UI-021）。 */
-export function tablesPath(kind: '' | 'row' | 'new' | 'edit', schema: string, table: string, item?: string | null) {
+export function tablesPath(
+  kind: '' | 'row' | 'new' | 'edit',
+  schema: string,
+  table: string,
+  item?: string | null,
+) {
   const params = new URLSearchParams()
   params.set('schema', schema)
   params.set('table', table)
@@ -67,7 +93,9 @@ export function tablesPath(kind: '' | 'row' | 'new' | 'edit', schema: string, ta
 }
 
 export function nodePath(node: NavNode): string | null {
-  return node.navigable && node.table ? tablesPath('', node.table.schemaName, node.table.tableName, node.id) : null
+  return node.navigable && node.table
+    ? tablesPath('', node.table.schemaName, node.table.tableName, node.id)
+    : null
 }
 
 /** 移れないまとまりは子を深さ優先でたどった最初の移れる項目の道（UI-182）。 */
@@ -92,8 +120,12 @@ export function prune(nodes: NavNode[]): NavNode[] {
 }
 
 /** 業務データの道に合う今の項目の id（UI-105）。 */
-export function currentBusinessId(nodes: NavNode[], schema: string | null, table: string | null,
-  item: string | null): string | null {
+export function currentBusinessId(
+  nodes: NavNode[],
+  schema: string | null,
+  table: string | null,
+  item: string | null,
+): string | null {
   if (!schema || !table) return null
   let first: string | null = null
   let exact: string | null = null
@@ -134,7 +166,9 @@ export function loadExpanded(): Set<string> {
   try {
     const raw = window.sessionStorage.getItem(EXPANDED_KEY)
     const parsed: unknown = raw ? JSON.parse(raw) : []
-    return new Set(Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [])
+    return new Set(
+      Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [],
+    )
   } catch {
     return new Set()
   }
@@ -160,11 +194,21 @@ export function clearExpanded() {
 /** 管理の区画の項目（UI-104）。 */
 export const ADMIN_ITEMS: { id: string; labelKey: string; icon: IconName; path: string }[] = [
   { id: 'dsl', labelKey: 'nav.admin.dsl', icon: 'edit', path: '/admin/dsl' },
-  { id: 'invitations', labelKey: 'nav.admin.invitations', icon: 'mail', path: '/admin/invitations' },
+  {
+    id: 'invitations',
+    labelKey: 'nav.admin.invitations',
+    icon: 'mail',
+    path: '/admin/invitations',
+  },
   { id: 'users', labelKey: 'nav.admin.users', icon: 'user', path: '/admin/users' },
   { id: 'roles', labelKey: 'nav.admin.roles', icon: 'shield', path: '/admin/roles' },
   { id: 'groups', labelKey: 'nav.admin.groups', icon: 'users', path: '/admin/groups' },
-  { id: 'roleTransfer', labelKey: 'nav.admin.roleTransfer', icon: 'download', path: '/admin/role-transfer' },
+  {
+    id: 'roleTransfer',
+    labelKey: 'nav.admin.roleTransfer',
+    icon: 'download',
+    path: '/admin/role-transfer',
+  },
 ]
 
 /** 道の区切りでの前方一致で最も長い管理の項目。 */

@@ -74,7 +74,8 @@ export function PasswordPage() {
       show({ currentPassword: t('preferences.password.currentMismatch') })
     } else if (r.status === 400 && r.problem.code === 'VALIDATION_FAILED') {
       const fieldErrors: Record<string, string> = {}
-      for (const fe of r.problem.fieldErrors ?? []) fieldErrors[fe.field] = t('preferences.error.field')
+      for (const fe of r.problem.fieldErrors ?? [])
+        fieldErrors[fe.field] = t('preferences.error.field')
       show(fieldErrors)
     } else {
       setFailure(t('preferences.password.failed'))
@@ -91,19 +92,47 @@ export function PasswordPage() {
           </div>
         )}
         <FormField label={t('preferences.password.current')} error={errors.currentPassword}>
-          <TextInput ref={refs.currentPassword} type="password" autoComplete="current-password" value={current}
-            onChange={setCurrent} />
+          <TextInput
+            ref={refs.currentPassword}
+            type="password"
+            autoComplete="current-password"
+            value={current}
+            onChange={setCurrent}
+          />
         </FormField>
-        <FormField label={t('preferences.password.new')} helperText={t('preferences.password.newHelp')}
-          error={errors.newPassword}>
-          <TextInput ref={refs.newPassword} type="password" autoComplete="new-password" value={next} onChange={setNext} />
+        <FormField
+          label={t('preferences.password.new')}
+          helperText={t('preferences.password.newHelp')}
+          error={errors.newPassword}
+        >
+          <TextInput
+            ref={refs.newPassword}
+            type="password"
+            autoComplete="new-password"
+            value={next}
+            onChange={setNext}
+          />
         </FormField>
-        <FormField label={t('preferences.password.confirmation')} error={errors.newPasswordConfirmation}>
-          <TextInput ref={refs.newPasswordConfirmation} type="password" autoComplete="new-password"
-            value={confirmation} onChange={setConfirmation} />
+        <FormField
+          label={t('preferences.password.confirmation')}
+          error={errors.newPasswordConfirmation}
+        >
+          <TextInput
+            ref={refs.newPasswordConfirmation}
+            type="password"
+            autoComplete="new-password"
+            value={confirmation}
+            onChange={setConfirmation}
+          />
         </FormField>
         <div>
-          <Button type="submit" variant="primary" loading={busy} aria-disabled={busy} aria-busy={busy}>
+          <Button
+            type="submit"
+            variant="primary"
+            loading={busy}
+            aria-disabled={busy}
+            aria-busy={busy}
+          >
             {busy ? t('preferences.password.submitting') : t('preferences.password.submit')}
           </Button>
         </div>

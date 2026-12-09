@@ -21,13 +21,18 @@ import type { ColumnDef } from './tablesApi'
 export type FormatCtx = { t: Translate; zone: string | null }
 
 /** 値の書式（UI-408）。null は NULL（呼び出し側で「（値なし）」を描く）。 */
-export function formatValue(column: Pick<ColumnDef, 'valueType' | 'listFormat' | 'masked'>, value: string | null,
-  ctx: FormatCtx): string | null {
+export function formatValue(
+  column: Pick<ColumnDef, 'valueType' | 'listFormat' | 'masked'>,
+  value: string | null,
+  ctx: FormatCtx,
+): string | null {
   if (column.masked) return '••••••'
   if (column.valueType === 'BINARY') return ctx.t('tables.value.binary')
   if (value === null) return null
-  const bool = column.valueType === 'BOOLEAN' || column.listFormat === 'BOOLEAN_YES_NO'
-    || column.listFormat === 'BOOLEAN_ON_OFF'
+  const bool =
+    column.valueType === 'BOOLEAN' ||
+    column.listFormat === 'BOOLEAN_YES_NO' ||
+    column.listFormat === 'BOOLEAN_ON_OFF'
   if (bool && (value === 'true' || value === 'false')) {
     const onOff = column.listFormat === 'BOOLEAN_ON_OFF'
     if (value === 'true') return ctx.t(onOff ? 'tables.value.on' : 'tables.value.yes')
@@ -49,14 +54,20 @@ export function formatValue(column: Pick<ColumnDef, 'valueType' | 'listFormat' |
     const [int, frac] = value.split('.')
     const sign = int.startsWith('-') ? '-' : ''
     const digits = sign ? int.substring(1) : int
-    return sign + digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (frac !== undefined ? '.' + frac : '')
+    return (
+      sign + digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (frac !== undefined ? '.' + frac : '')
+    )
   }
   return value
 }
 
 /** 行のラベル（UI-409）。 */
-export function rowLabel(columns: ColumnDef[], names: string[], values: Record<string, string | null>,
-  ctx: FormatCtx): string {
+export function rowLabel(
+  columns: ColumnDef[],
+  names: string[],
+  values: Record<string, string | null>,
+  ctx: FormatCtx,
+): string {
   const parts: string[] = []
   for (const name of names) {
     const column = columns.find((c) => c.column === name)

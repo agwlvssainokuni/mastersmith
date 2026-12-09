@@ -32,8 +32,12 @@ export type Decision<T extends RouteSpec> =
   | { kind: 'forbidden'; route: T }
 
 /** 開いた道とログイン状態から表示を決める（UI-023）。パスの全体で一致を見る。 */
-export function decideRoute<T extends RouteSpec>(routes: readonly T[], pathname: string, loggedIn: boolean,
-  admin: boolean): Decision<T> {
+export function decideRoute<T extends RouteSpec>(
+  routes: readonly T[],
+  pathname: string,
+  loggedIn: boolean,
+  admin: boolean,
+): Decision<T> {
   for (const route of routes) {
     const match = matchPath({ path: route.pattern, end: true, caseSensitive: false }, pathname)
     if (!match) continue
