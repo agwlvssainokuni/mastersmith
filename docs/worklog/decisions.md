@@ -11,3 +11,4 @@
 | 2026-12-09 | H2 は最新の 2.5.252 を使う | 09 の IDB-032 は「2.4 系を推奨」だが、2.4.240 で作ったファイルを 2.5.252 で読み書きでき、その後 2.4.240 で開き直せることを確かめた。引き継ぎの確かめ（AC-IDB-003-1）は段 9 で元のアプリが作った内部DB で行う |
 | 2026-12-09 | Hikari（`com.zaxxer.hikari.pool.HikariPool`）・Flyway（`org.flywaydb.core.FlywayExecutor`）・Hibernate（`org.hibernate.orm.connections.pooling`）のロガーを WARN に上げる | これらは INFO で接続先の URL・利用者名を出すため（SEC-016）。PLT-061 の OFF の一覧には無いが、出さない決まりを守るために足す |
 | 2026-12-09 | 転送元のヘッダーは、要求に `Forwarded` があればそれを、無ければ `X-Forwarded-*` を使う。`X-Forwarded-Prefix` は使わない | Spring Framework 7.1 で両方を見る既定の作り方が削除予定になったため。仕様（PLT-025）は両方のヘッダーを挙げている |
+| 2026-12-09 | 監査の記録の失敗の ERROR（SEC-019）には、元のアプリと同じく、記録しようとした項目（入力されたメールアドレス・接続元 IP・User-Agent）をそのまま載せる。外部への送り出しでは伏せ字にする（SEC-018） | 人間の判断（仕様書が依頼者の判断としていた点） |

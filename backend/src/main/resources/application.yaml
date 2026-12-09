@@ -133,6 +133,8 @@ logging:
     org.hibernate.orm.jdbc.error: "OFF"
     "[org.apache.catalina.core.ContainerBase.[Tomcat].[localhost].[/].[dispatcherServlet]]": "OFF"
     org.springframework.jdbc.core.StatementCreatorUtils: "OFF"
+    # 見つからない道のログは、エラー応答に変えた所で1件だけ出す（ERR-015）
+    org.springframework.web.servlet.PageNotFound: ERROR
     # 接続先の URL・利用者名を INFO で出すため、WARN に上げる（SEC-016）
     com.zaxxer.hikari.pool.HikariPool: WARN
     org.flywaydb.core.FlywayExecutor: WARN
