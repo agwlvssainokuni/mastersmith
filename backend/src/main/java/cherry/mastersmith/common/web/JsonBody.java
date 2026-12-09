@@ -80,6 +80,38 @@ public final class JsonBody {
         return new Field(Kind.OTHER, null);
     }
 
+    /** 整数の項目。無い・null なら null。整数でない値は 400 MALFORMED_REQUEST（本文の読み取りの誤り）。 */
+    public Long longField(String name) {
+        JsonNode value = node.get(name);
+        if (value == null || value.isNull() || value.isMissingNode()) {
+            return null;
+        }
+        if (value.isIntegralNumber() && value.canConvertToLong()) {
+            return value.asLong();
+        }
+        if (value.isString() && value.asString().matches("-?[0-9]{1,18}")) {
+            return Long.parseLong(value.asString());
+        }
+        throw new ApiException(ProblemCodes.MALFORMED_REQUEST);
+    }
+
+    /** 文字列の項目（数・真偽は文字にする。対応表・並びは 400 MALFORMED_REQUEST）。無い・null なら null。 */
+    public String textField(String name) {
+        JsonNode value = node.get(name);
+        if (value == null || value.isNull() || value.isMissingNode()) {
+            return null;
+        }
+        if (value.isContainer()) {
+            throw new ApiException(ProblemCodes.MALFORMED_REQUEST);
+        }
+        return value.asString();
+    }
+
+    /** 元の木。 */
+    public JsonNode node() {
+        return node;
+    }
+
     @Override
     public String toString() {
         return "JsonBody[***]";
