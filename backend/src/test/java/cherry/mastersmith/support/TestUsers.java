@@ -45,7 +45,7 @@ public class TestUsers {
 
     /** 重ならないメールアドレス。 */
     public static String uniqueEmail(String prefix) {
-        return prefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+        return (prefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com").toLowerCase(java.util.Locale.ROOT);
     }
 
     @Transactional
