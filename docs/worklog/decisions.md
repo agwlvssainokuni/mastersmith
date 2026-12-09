@@ -27,3 +27,5 @@
 | 2026-12-09 | favicon.ico は rsvg-convert で作った 16・32・48px の PNG を詰める（`frontend/scripts/make-favicon.py`） | 手元で作り直せるようにする |
 | 2026-12-10 | 業務データと管理の画面は React.lazy で開いたときに読む。初回の JavaScript は 512KB（上限 500KB は警告だけ）で、残りは React・ルーター・部品・文言 | 初回の読み込みを軽くする。これ以上は文言の分割などが要り、効き目に見合わない |
 | 2026-12-10 | 検査の入口（verify・verifyQuick）は、準備・フォーマット（Spotless・Prettier）・リンタ（oxlint）・ライセンスヘッダー・ビルド・単体・結合・成果物の段で作る。カバレッジの下限（JaCoCo）と安全の検査（SpotBugs・OSV-Scanner・Gitleaks）、ESLint・Stylelint は後で足す | まず統合の前の関門を通せる形にする。足していない段は残りの作業に記録する |
+| 2026-12-10 | メソッドの追跡（TRACE）の引数と戻り値は、数・真偽・列挙・集まりの数と、このアプリの record でない型で toString を自分で書いたものだけを値で出し、ほか（文字列・JSON の木・record）は「型の名前[***]」にする | 文字列の引数（パスワード・メールアドレス）や要求の本文を TRACE に出さないため。型ごとの伏せ字に頼るより漏れが少ない |
+| 2026-12-10 | ログの外部エクスポートは OpenTelemetry の Logback の橋渡し（opentelemetry-logback-appender 2.34.0-alpha）を、エクスポートが有効なときだけ root に足す。4つのキーの伏せ字は、送る前の最初の LogRecordProcessor で行う | Spring Boot は送り手は作るが、Logback の出力をつながないため |

@@ -90,6 +90,11 @@ management:
   metrics:
     tags:
       application: mastersmith
+    # 応答時間の指標は決めた境界だけのバケットを持つ（PLT-065）
+    distribution:
+      slo:
+        http.server.requests: 100ms,250ms,500ms,1000ms,2000ms,5000ms
+        mastersmith.mail.send: 100ms,250ms,500ms,1000ms,2000ms,5000ms,10000ms
   # 外部エクスポート（トレース・ログ・指標の OTLP の送信）は既定で無効。1つの設定でまとめて切り替える（PLT-063）
   tracing:
     sampling:
@@ -142,6 +147,13 @@ logging:
     org.flywaydb.core.FlywayExecutor: WARN
 
 mastersmith:
+  trace:
+    use-dynamic-logger: ${MASTERSMITH_TRACE_USE_DYNAMIC_LOGGER:true}
+    hide-proxy-class-names: ${MASTERSMITH_TRACE_HIDE_PROXY_CLASS_NAMES:true}
+    log-exception-stack-trace: ${MASTERSMITH_TRACE_LOG_EXCEPTION_STACK_TRACE:true}
+    enter-message: ${MASTERSMITH_TRACE_ENTER_MESSAGE:ENTER $[targetClassShortName]#$[methodName]($[arguments])}
+    exit-message: "${MASTERSMITH_TRACE_EXIT_MESSAGE:EXIT  $[targetClassShortName]#$[methodName](): $[returnValue]}"
+    exception-message: "${MASTERSMITH_TRACE_EXCEPTION_MESSAGE:EXCEPTION $[targetClassShortName]#$[methodName](): $[exception]}"
   web:
     base-url: ${MASTERSMITH_WEB_BASE_URL:}
     trust-forwarded-headers: ${MASTERSMITH_WEB_TRUST_FORWARDED_HEADERS:false}

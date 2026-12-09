@@ -46,6 +46,7 @@ dependencies {
     implementation("org.yaml:snakeyaml")
 
     runtimeOnly("com.h2database:h2")
+    implementation(libs.otel.logback.appender)
     runtimeOnly(libs.postgresql)
     runtimeOnly(libs.mariadb)
     runtimeOnly("com.mysql:mysql-connector-j")
@@ -57,6 +58,7 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
     testImplementation("org.springframework.boot:spring-boot-starter-jdbc-test")
     testImplementation(libs.greenmail.junit5)
+    testImplementation("io.opentelemetry:opentelemetry-sdk-testing")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("org.testcontainers:testcontainers-mysql")

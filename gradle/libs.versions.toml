@@ -7,6 +7,7 @@ palantir-java-format = "2.103.0"
 greenmail = "2.1.17"
 postgresql = "42.7.15"
 mariadb = "4.0.0"
+otel-logback = "2.34.0-alpha"
 
 [libraries]
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -14,6 +15,7 @@ cherry-mustache = { module = "cherry.mustache:cherry-mustache-core", version.ref
 nimbus-jose-jwt = { module = "com.nimbusds:nimbus-jose-jwt", version.ref = "nimbus-jose-jwt" }
 greenmail-junit5 = { module = "com.icegreen:greenmail-junit5", version.ref = "greenmail" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+otel-logback-appender = { module = "io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0", version.ref = "otel-logback" }
 mariadb = { module = "org.mariadb.jdbc:mariadb-java-client", version.ref = "mariadb" }
 
 [plugins]
