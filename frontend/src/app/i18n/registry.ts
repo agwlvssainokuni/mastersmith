@@ -16,6 +16,7 @@
 
 import { authMessages } from '../../features/auth/messages'
 import { invitationMessages } from '../../features/invitation/messages'
+import { dslMessages } from '../../features/dsl/messages'
 import { myPermissionsMessages } from '../../features/mypermissions/messages'
 import { preferencesMessages } from '../../features/preferences/messages'
 import { registrationMessages } from '../../features/registration/messages'
@@ -39,6 +40,7 @@ const sources: { ja: Messages; en: Messages }[] = [
   invitationMessages,
   roleAdminMessages,
   roleTransferMessages,
+  dslMessages,
 ]
 
 export function registerMessages(source: { ja: Messages; en: Messages }) {

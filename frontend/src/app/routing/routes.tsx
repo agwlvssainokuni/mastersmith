@@ -17,6 +17,7 @@
 import type { ComponentType } from 'react'
 import { LoginPage } from '../../features/auth/LoginPage'
 import { LogoutPage } from '../../features/auth/LogoutPage'
+import { DslPage } from '../../features/dsl/DslPage'
 import { HomePage } from '../../features/home/HomePage'
 import { InvitationPage } from '../../features/invitation/InvitationPage'
 import { MyPermissionsPage } from '../../features/mypermissions/MyPermissionsPage'
@@ -57,6 +58,7 @@ export const routes: AppRoute[] = [
   { pattern: '/admin/roles/:roleId', access: 'admin', placement: 'shell', component: RoleDetailPage },
   { pattern: '/admin/roles/:roleId/assignments', access: 'admin', placement: 'shell', component: RoleDetailPage },
   { pattern: '/admin/role-transfer', access: 'admin', placement: 'shell', component: RoleTransferPage },
+  { pattern: '/admin/dsl', access: 'admin', placement: 'shell', component: DslPage },
 ]
 
 export function addRoutes(more: AppRoute[]) {
