@@ -18,11 +18,17 @@ import { request, type APIRequestContext } from '@playwright/test'
 import { adminEmail, adminPassword, baseURL } from './env'
 
 /** API を管理者として呼ぶ（準備と後始末に使う）。 */
-export async function adminApi(): Promise<{ ctx: APIRequestContext; call: Call }> {
+export async function adminApi(): Promise<{ ctx: APIRequestContext; call: Call; token: string }> {
+  return userApi(adminEmail, adminPassword)
+}
+
+/** API を利用者として呼ぶ。 */
+export async function userApi(
+  email: string,
+  password: string,
+): Promise<{ ctx: APIRequestContext; call: Call; token: string }> {
   const ctx = await request.newContext({ baseURL })
-  const login = await ctx.post('/api/auth/login', {
-    data: { email: adminEmail, password: adminPassword },
-  })
+  const login = await ctx.post('/api/auth/login', { data: { email, password } })
   if (!login.ok()) throw new Error(`ログインできません: ${login.status()}`)
   const token = (await login.json()).accessToken as string
   const call: Call = async (method, path, body) => {
@@ -37,7 +43,7 @@ export async function adminApi(): Promise<{ ctx: APIRequestContext; call: Call }
     const text = await r.text()
     return { status: r.status(), body: text ? JSON.parse(text) : null }
   }
-  return { ctx, call }
+  return { ctx, call, token }
 }
 
 export type Call = (

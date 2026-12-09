@@ -250,6 +250,7 @@ tasks.register("e2eTest") {
         work.mkdirs()
         val suffix = System.currentTimeMillis().toString(36)
         val container = "mastersmith-e2e-targetdb-$suffix"
+        val mailContainer = "mastersmith-e2e-mail-$suffix"
         val dbPassword = java.util.UUID.randomUUID().toString()
         val readerPassword = java.util.UUID.randomUUID().toString()
         val adminPassword = "E2e-" + java.util.UUID.randomUUID().toString()
@@ -264,6 +265,11 @@ tasks.register("e2eTest") {
                 "-v", "${file("deploy/targetdb/postgres").absolutePath}:/docker-entrypoint-initdb.d:ro",
                 "postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42")
             val dbPort = run("docker", "port", container, "5432/tcp").trim().lines().first().substringAfterLast(':')
+            // 招待のメールの受け手（compose の mail と同じ版）
+            run("docker", "run", "-d", "--name", mailContainer, "-p", "127.0.0.1::1025", "-p", "127.0.0.1::8025",
+                "axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce")
+            val smtpPort = run("docker", "port", mailContainer, "1025/tcp").trim().lines().first().substringAfterLast(':')
+            val mailWebPort = run("docker", "port", mailContainer, "8025/tcp").trim().lines().first().substringAfterLast(':')
             val deadline = System.currentTimeMillis() + 120_000
             while (true) {
                 val probe = ProcessBuilder("docker", "exec", "-e", "PGPASSWORD=$readerPassword", container, "psql", "-h",
@@ -297,6 +303,9 @@ tasks.register("e2eTest") {
                 "MASTERSMITH_TARGET_DB_PASSWORD" to readerPassword,
                 "MASTERSMITH_TARGET_DB_WRITE_USERNAME" to "postgres",
                 "MASTERSMITH_TARGET_DB_WRITE_PASSWORD" to dbPassword,
+                "SPRING_MAIL_HOST" to "127.0.0.1",
+                "SPRING_MAIL_PORT" to smtpPort,
+                "MASTERSMITH_MAIL_FROM" to "noreply@example.com",
                 "TZ" to "Asia/Tokyo",
             ))
             app = builder.start()
@@ -326,6 +335,7 @@ tasks.register("e2eTest") {
                 "E2E_BASE_URL" to "http://localhost:$port",
                 "E2E_ADMIN_EMAIL" to "e2e-admin@example.com",
                 "E2E_ADMIN_PASSWORD" to adminPassword,
+                "E2E_MAILPIT_URL" to "http://127.0.0.1:$mailWebPort",
             ))
             val started = pw.start()
             started.inputStream.bufferedReader().forEachLine { println(it) }
@@ -336,7 +346,7 @@ tasks.register("e2eTest") {
                 it.destroy()
                 if (!it.waitFor(45, java.util.concurrent.TimeUnit.SECONDS)) it.destroyForcibly()
             }
-            ProcessBuilder("docker", "rm", "-f", "-v", container).redirectErrorStream(true).start().apply {
+            ProcessBuilder("docker", "rm", "-f", "-v", container, mailContainer).redirectErrorStream(true).start().apply {
                 inputStream.readAllBytes()
                 waitFor()
             }

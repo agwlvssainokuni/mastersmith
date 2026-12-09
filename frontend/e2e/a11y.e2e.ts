@@ -15,7 +15,8 @@
  */
 
 import { expect, test, type Page } from '@playwright/test'
-import { adminApi } from './support/api'
+import { adminApi, userApi } from './support/api'
+import { adminEmail, adminPassword, userEmail, userPassword } from './support/env'
 import { displayCombos, narrowWorst, type DisplayCombo } from './support/displayCombos'
 import { expectNoAxeViolations, expectNoHorizontalOverflow, login, useCombo } from './support/page'
 
@@ -30,8 +31,8 @@ test.beforeAll(async () => {
 })
 
 /** 利用者の表示の設定（サーバー側）も組に合わせる。 */
-async function savePreferences(combo: DisplayCombo) {
-  const { ctx, call } = await adminApi()
+async function savePreferences(combo: DisplayCombo, email = adminEmail, password = adminPassword) {
+  const { ctx, call } = await userApi(email, password)
   const now = (await call('GET', '/api/me/preferences')).body
   await call('PUT', '/api/me/preferences', {
     ...now,
@@ -66,6 +67,58 @@ const screens = [
   '/no-such-page',
 ]
 
+/** 開いたメニュー・ダイアログ・ピッカー・グループの詳細（AC-UI-16）。 */
+async function openStates(page: Page, combo: DisplayCombo) {
+  // 行の「操作」のメニュー
+  await page.goto('/tables?schema=sample&table=emp')
+  await page
+    .getByRole('button', { name: /^操作:/ })
+    .first()
+    .click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await expectNoAxeViolations(page, `${combo.name} 行の操作のメニュー`)
+  await expectNoHorizontalOverflow(page, `${combo.name} 行の操作のメニュー`)
+  await page.keyboard.press('Escape')
+  // 作業ロールの切り替え
+  await page
+    .getByRole('button', { name: /^作業ロール:/ })
+    .first()
+    .click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await expectNoAxeViolations(page, `${combo.name} 作業ロールのメニュー`)
+  await expectNoHorizontalOverflow(page, `${combo.name} 作業ロールのメニュー`)
+  await page.keyboard.press('Escape')
+  // 削除の確かめ
+  await page
+    .getByRole('link', { name: /^詳細: / })
+    .first()
+    .click()
+  await page.getByRole('button', { name: '削除' }).click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toBeVisible()
+  await expectNoAxeViolations(page, `${combo.name} 削除の確かめ`)
+  await dialog.getByRole('button', { name: 'やめる' }).click()
+  // 参照ピッカー
+  await page.goto('/tables/new?schema=sample&table=emp')
+  await page
+    .getByRole('button', { name: /^選ぶ…/ })
+    .first()
+    .click()
+  const picker = page.getByRole('dialog')
+  await expect(picker).toBeVisible()
+  await picker.getByRole('button', { name: '検索' }).click()
+  await expect(picker.getByText('条件を入れてください')).toBeVisible()
+  await expectNoAxeViolations(page, `${combo.name} 参照ピッカー`)
+  await expectNoHorizontalOverflow(page, `${combo.name} 参照ピッカー`)
+  await page.keyboard.press('Escape')
+  // グループの詳細
+  await page.goto('/admin/groups')
+  await page.getByRole('link', { name: 'E2E グループ' }).first().click()
+  await expect(page.getByRole('heading', { level: 1, name: /E2E グループ/ })).toBeVisible()
+  await expectNoAxeViolations(page, `${combo.name} グループの詳細`)
+  await expectNoHorizontalOverflow(page, `${combo.name} グループの詳細`)
+}
+
 for (const combo of displayCombos) {
   test(`見た目の組 ${combo.name} で、すべての画面に axe の違反と横のはみ出しが無い`, async ({
     page,
@@ -76,6 +129,7 @@ for (const combo of displayCombos) {
     await check(page, '/login', `${combo.name} /login`)
     await page.getByRole('button', { name: 'ログイン' }).click()
     await expectNoAxeViolations(page, `${combo.name} /login（誤り）`)
+    await check(page, '/register', `${combo.name} /register`)
     await login(page)
     for (const path of [
       ...screens,
@@ -106,6 +160,14 @@ for (const combo of displayCombos) {
     await expect(page.getByRole('heading', { level: 1, name: /^社員を更新: / })).toBeVisible()
     await expectNoAxeViolations(page, `${combo.name} 更新`)
     await expectNoHorizontalOverflow(page, `${combo.name} 更新`)
+    await openStates(page, combo)
+    // 管理者でない人（権限が無いときの表示）
+    await savePreferences(combo, userEmail, userPassword())
+    await page.context().clearCookies()
+    await login(page, userEmail, userPassword())
+    await check(page, '/admin/users', `${combo.name} 管理者でない /admin/users`)
+    await expect(page.getByText('この画面を使う権限がありません')).toBeVisible()
+    await check(page, '/', `${combo.name} 管理者でない /`)
   })
 }
 

@@ -18,3 +18,7 @@
 export const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:18080'
 export const adminEmail = process.env.E2E_ADMIN_EMAIL ?? 'e2e-admin@example.com'
 export const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? ''
+
+/** 管理者でない利用者（準備で招待と登録をして作る）。 */
+export const userEmail = 'e2e-user@example.com'
+export const userPassword = () => process.env.E2E_USER_PASSWORD ?? ''
