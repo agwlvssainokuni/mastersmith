@@ -117,6 +117,48 @@ class SchemaSnapshotReaderIT {
         assertThat(model.table("sales", "v_orders").orElseThrow().view()).isTrue();
     }
 
+    /** 読み取りだけの利用者（SELECT だけ）でも主キー・外部キーを読める（見本の対象DB の作り方と同じ）。 */
+    @Test
+    void readsKeysAsSelectOnlyUser() throws Exception {
+        var pg = TargetDbContainers.postgres();
+        TargetDbContainers.execute(
+                pg,
+                "CREATE SCHEMA IF NOT EXISTS ro",
+                "CREATE TABLE IF NOT EXISTS ro.dept (code varchar(10) PRIMARY KEY)",
+                "CREATE TABLE IF NOT EXISTS ro.emp (id serial, sub int, dept varchar(10) REFERENCES ro.dept(code),"
+                        + " PRIMARY KEY (sub, id))",
+                "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'ro_reader') THEN"
+                        + " CREATE ROLE ro_reader LOGIN PASSWORD 'ro-pass'; END IF; END $$",
+                "GRANT USAGE ON SCHEMA ro TO ro_reader",
+                "GRANT SELECT ON ALL TABLES IN SCHEMA ro TO ro_reader");
+        TargetDbProperties owner = TargetDbContainers.properties("postgresql", pg, "ro");
+        TargetDbProperties reader = new TargetDbProperties(
+                owner.type(),
+                owner.host(),
+                owner.port(),
+                owner.database(),
+                owner.schema(),
+                "ro_reader",
+                "ro-pass",
+                null,
+                null,
+                null,
+                null,
+                owner.write());
+        TargetConnections connections = new TargetConnections(TargetDbSettings.evaluate(reader));
+        try {
+            SchemaSnapshot snapshot = new SchemaSnapshotReader(connections).read(TargetSchemaSource.Purpose.GENERATE);
+            var emp = snapshot.tables().stream()
+                    .filter(t -> t.name().equals("emp"))
+                    .findFirst()
+                    .orElseThrow();
+            assertThat(emp.primaryKey()).containsExactly("sub", "id");
+            assertThat(emp.foreignKeys()).hasSize(1);
+        } finally {
+            connections.destroy();
+        }
+    }
+
     @Test
     void unreachableIsConnectionFailed() {
         TargetDbProperties p = new TargetDbProperties(

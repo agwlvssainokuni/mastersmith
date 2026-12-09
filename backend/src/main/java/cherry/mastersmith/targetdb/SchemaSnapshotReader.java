@@ -272,11 +272,13 @@ public class SchemaSnapshotReader implements TargetSchemaSource {
                 schema);
         query(
                 c,
-                "SELECT tc.table_name, kcu.column_name FROM information_schema.table_constraints tc"
-                        + " JOIN information_schema.key_column_usage kcu ON kcu.constraint_schema = tc.constraint_schema"
-                        + " AND kcu.constraint_name = tc.constraint_name AND kcu.table_name = tc.table_name"
-                        + " WHERE tc.table_schema = ? AND tc.constraint_type = 'PRIMARY KEY'"
-                        + " ORDER BY tc.table_name, kcu.ordinal_position",
+                // information_schema.table_constraints は SELECT だけの利用者に制約を見せないため、カタログから読む
+                "SELECT cl.relname AS table_name, a.attname AS column_name FROM pg_constraint con"
+                        + " JOIN pg_class cl ON cl.oid = con.conrelid JOIN pg_namespace n ON n.oid = cl.relnamespace"
+                        + " CROSS JOIN LATERAL unnest(con.conkey) WITH ORDINALITY AS k(att, ord)"
+                        + " JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.att"
+                        + " WHERE con.contype = 'p' AND n.nspname = ?"
+                        + " ORDER BY cl.relname, k.ord",
                 timeout,
                 rs -> {
                     TableInfo t = tables.get(rs.getString("table_name"));
