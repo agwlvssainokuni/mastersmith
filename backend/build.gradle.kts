@@ -187,10 +187,26 @@ val integrationTest by tasks.registering(Test::class) {
         throw GradleException("itForks は 1〜8 の整数にしてください")
     }
     maxParallelForks = forks
+    useJUnitPlatform {
+        excludeTags("internal-db-postgres")
+    }
     filter {
         includeTestsMatching("*IT")
     }
     shouldRunAfter(tasks.test)
+}
+
+// 内部DB を PostgreSQL にした結合テスト（必要なときに明示して流す。verify・CI の通常の実行には入れない。PLT-091）
+val internalDbPostgresTest by tasks.registering(Test::class) {
+    description = "内部DB を PostgreSQL にした結合テスト（タグ internal-db-postgres）"
+    group = "verification"
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform {
+        includeTags("internal-db-postgres")
+    }
+    jvmArgs(commonTestJvmArgs)
+    useContainerRuntime()
 }
 
 // ---- フォーマット（palantir-java-format・インデント 4・1行 120 文字）とライセンスヘッダー（PLT-090 の 1 の段） ----
