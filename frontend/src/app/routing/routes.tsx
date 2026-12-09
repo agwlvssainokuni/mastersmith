@@ -18,13 +18,27 @@ import { lazy, type ComponentType } from 'react'
 import { LoginPage } from '../../features/auth/LoginPage'
 import { LogoutPage } from '../../features/auth/LogoutPage'
 import { HomePage } from '../../features/home/HomePage'
-import { MyPermissionsPage } from '../../features/mypermissions/MyPermissionsPage'
-import { PasswordPage } from '../../features/preferences/PasswordPage'
-import { PreferencesPage } from '../../features/preferences/PreferencesPage'
-import { RegistrationPage } from '../../features/registration/RegistrationPage'
 import type { RouteSpec } from './decideRoute'
 
 // 業務データと管理の画面は、開いたときに読む（初回の読み込みを軽くする）
+const MyPermissionsPage = lazy(() =>
+  import('../../features/mypermissions/MyPermissionsPage').then((m) => ({
+    default: m.MyPermissionsPage,
+  })),
+)
+const PasswordPage = lazy(() =>
+  import('../../features/preferences/PasswordPage').then((m) => ({ default: m.PasswordPage })),
+)
+const PreferencesPage = lazy(() =>
+  import('../../features/preferences/PreferencesPage').then((m) => ({
+    default: m.PreferencesPage,
+  })),
+)
+const RegistrationPage = lazy(() =>
+  import('../../features/registration/RegistrationPage').then((m) => ({
+    default: m.RegistrationPage,
+  })),
+)
 const TableListPage = lazy(() =>
   import('../../features/tables/TableListPage').then((m) => ({ default: m.TableListPage })),
 )
