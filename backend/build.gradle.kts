@@ -46,7 +46,9 @@ dependencies {
     implementation("org.yaml:snakeyaml")
 
     runtimeOnly("com.h2database:h2")
-    runtimeOnly("org.postgresql:postgresql")
+    runtimeOnly(libs.postgresql)
+    runtimeOnly(libs.mariadb)
+    runtimeOnly("com.mysql:mysql-connector-j")
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
 
     providedRuntime("org.springframework.boot:spring-boot-starter-tomcat")
@@ -55,6 +57,10 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")
     testImplementation("org.springframework.boot:spring-boot-starter-jdbc-test")
     testImplementation(libs.greenmail.junit5)
+    testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+    testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.testcontainers:testcontainers-mysql")
+    testImplementation("org.testcontainers:testcontainers-mariadb")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -82,6 +88,16 @@ tasks.war {
 // テストの JVM にそろえる値を渡す（PLT-083・PLT-095）
 val commonTestJvmArgs = listOf("-Duser.timezone=Asia/Tokyo", "-Dh2.compactThreads=1")
 
+// 対象DB の結合テストのコンテナ（Testcontainers）が colima の Docker を見つけられるようにする
+val colimaSocket = file("${System.getProperty("user.home")}/.colima/default/docker.sock")
+
+fun Test.useContainerRuntime() {
+    if (System.getenv("DOCKER_HOST").isNullOrEmpty() && colimaSocket.exists()) {
+        environment("DOCKER_HOST", "unix://${colimaSocket.absolutePath}")
+        environment("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE", "/var/run/docker.sock")
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
     jvmArgs(commonTestJvmArgs)
@@ -97,6 +113,7 @@ val integrationTest by tasks.registering(Test::class) {
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform()
     jvmArgs(commonTestJvmArgs)
+    useContainerRuntime()
     filter {
         includeTestsMatching("*IT")
     }

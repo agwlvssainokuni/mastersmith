@@ -18,9 +18,6 @@ package cherry.mastersmith.dslmanage;
 
 import cherry.mastersmith.dsl.DslLoader;
 import cherry.mastersmith.dsl.DslSchemaValidator;
-import cherry.mastersmith.targetdb.TargetDbException;
-import cherry.mastersmith.targetdb.TargetSchemaSource;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,14 +30,5 @@ public class DslConfig {
     @Bean
     public DslLoader dslLoader() {
         return new DslLoader(DslSchemaValidator.bundled());
-    }
-
-    /** 対象DB の読み取りが無いときの代わり（常に「設定が無い」）。 */
-    @Bean
-    @ConditionalOnMissingBean(TargetSchemaSource.class)
-    public TargetSchemaSource unconfiguredTargetSchemaSource() {
-        return purpose -> {
-            throw new TargetDbException(TargetDbException.Reason.UNCONFIGURED);
-        };
     }
 }
