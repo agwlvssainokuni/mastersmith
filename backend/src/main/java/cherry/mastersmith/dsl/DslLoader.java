@@ -68,11 +68,11 @@ public class DslLoader {
         if (versionError != null) {
             return new DslLoadResult(hash, null, List.of(versionError), 0);
         }
-        List<DslError> syntax = positioned(schemaValidator.validate(document.root()), document);
+        List<DslError> syntax = positioned(schemaValidator.validate(document.root()), document, true);
         if (!syntax.isEmpty()) {
             return new DslLoadResult(hash, null, syntax, 0);
         }
-        List<DslError> semantic = positioned(DslSemanticValidator.validate(document.root(), !startup), document);
+        List<DslError> semantic = positioned(DslSemanticValidator.validate(document.root(), !startup), document, false);
         if (!semantic.isEmpty()) {
             return new DslLoadResult(hash, null, semantic, 0);
         }
@@ -119,10 +119,12 @@ public class DslLoader {
                 List.of(DslSchemaValidator.written(version), supported));
     }
 
-    private static List<DslError> positioned(List<DslError> errors, YamlDocument document) {
+    /** 位置を付ける。書式の確かめの誤りで場所が根（pointer が無い）のときは、根の位置にする（元のアプリと同じ）。 */
+    private static List<DslError> positioned(List<DslError> errors, YamlDocument document, boolean rootWhenAbsent) {
         List<DslError> result = new ArrayList<>(errors.size());
         for (DslError e : errors) {
-            int[] pos = document.position(e.pointer());
+            String pointer = e.pointer() == null && rootWhenAbsent ? "" : e.pointer();
+            int[] pos = document.position(pointer);
             result.add(pos == null ? e.at(null, null) : e.at(pos[0], pos[1]));
         }
         return result;

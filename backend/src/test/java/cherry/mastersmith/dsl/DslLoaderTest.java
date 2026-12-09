@@ -53,6 +53,17 @@ class DslLoaderTest {
         assertThat(result.hash()).hasSize(64).matches("[0-9a-f]+");
     }
 
+    /** 根の対応表に無い必須の項目の誤りは、根の位置（1 行 1 列）を指す（元のアプリと同じ）。 */
+    @Test
+    void rootSchemaErrorsPointToRoot() {
+        var errors = load("version: 1\n").errors();
+        assertThat(errors).isNotEmpty();
+        assertThat(errors).allSatisfy(e -> {
+            assertThat(e.line()).isEqualTo(1);
+            assertThat(e.column()).isEqualTo(1);
+        });
+    }
+
     @Test
     void sizeLimit() {
         byte[] big = new byte[DslLimits.MAX_BYTES + 1];

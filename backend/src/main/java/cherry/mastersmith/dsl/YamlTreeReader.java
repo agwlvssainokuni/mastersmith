@@ -377,6 +377,9 @@ public final class YamlTreeReader {
                 return new YamlDocument(null, Map.of());
             }
             check(rootIndex, "", null);
+            // 根の位置（根の対応表の無い項目・根の型の誤りの位置。ROLE-092・DSL-031）
+            Mark rootMark = events.get(rootIndex).getStartMark();
+            positions.put("", new int[] {rootMark.getLine() + 1, rootMark.getColumn() + 1});
             JsonNode root = materialize(rootIndex, "", null);
             return new YamlDocument(root, positions);
         }

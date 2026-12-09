@@ -135,6 +135,10 @@ public class BusinessReadService {
         if (node == null || node.isMissingNode() || node.isNull()) {
             return fallback;
         }
+        // 数字だけの文字も数として受ける（仕様は決めておらず、元のアプリに合わせる。07 の確かめきれなかった点）
+        if (node.isString() && node.asString().matches("-?[0-9]{1,18}")) {
+            return Long.parseLong(node.asString());
+        }
         if (!node.isNumber()) {
             return null;
         }

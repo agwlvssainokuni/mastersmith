@@ -368,8 +368,9 @@ class BusinessWritePostgresIT extends ApiTestBase {
                         .statusCode())
                 .isEqualTo(200);
 
+        // DSL に unique の無い DB の一意の制約: 候補が無いため field は ""（BIZ-049）
         HttpResponse<String> dbUnique = create("unq", values("id", "2", "code", "X"));
-        assertThat(fieldErrors(dbUnique)).isEqualTo("[{\"field\":\"code\",\"reason\":\"DUPLICATE\"}]");
+        assertThat(fieldErrors(dbUnique)).isEqualTo("[{\"field\":\"\",\"reason\":\"DUPLICATE\"}]");
 
         HttpResponse<String> fk = create("emp", values("name", "所属", "dept_code", "NONE"));
         assertThat(code(fk)).isEqualTo("BUSINESS_REFERENCE_NOT_FOUND");

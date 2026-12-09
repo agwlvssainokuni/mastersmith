@@ -269,6 +269,11 @@ class BusinessReadPostgresIT extends ApiTestBase {
                         .get("size")
                         .asInt())
                 .isEqualTo(50);
+        // 数字だけの文字も数として受ける（元のアプリに合わせる）
+        assertThat(ok("/api/tables/rows/search", req("items", "page", "2", "size", "50"))
+                        .get("page")
+                        .asInt())
+                .isEqualTo(2);
 
         JsonNode first = ok(
                 "/api/tables/rows/search", req("items", "conditions", List.of(Map.of("column", "id", "value", "1"))));

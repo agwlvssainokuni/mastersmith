@@ -119,7 +119,7 @@ public final class TransferParser {
     private TransferFile validate() {
         JsonNode root = document.root();
         if (root == null || !root.isObject()) {
-            error("INVALID_VALUE", null);
+            error("INVALID_VALUE", "");
             return null;
         }
         JsonNode version = root.get("version");

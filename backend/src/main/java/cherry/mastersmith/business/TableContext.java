@@ -299,9 +299,10 @@ public final class TableContext {
         return fields;
     }
 
+    // ラベルは値のまま（画面は真偽値の書式で出す。UI-409）。元のアプリの応答に合わせる
     static final List<OptionItem> BOOLEAN_CHOICES = List.of(
-            new OptionItem("true", new DslModel.Label("はい", "Yes")),
-            new OptionItem("false", new DslModel.Label("いいえ", "No")));
+            new OptionItem("true", new DslModel.Label("true", "true")),
+            new OptionItem("false", new DslModel.Label("false", "false")));
 
     private static SearchField searchField(Column c) {
         var search = c.def().search();

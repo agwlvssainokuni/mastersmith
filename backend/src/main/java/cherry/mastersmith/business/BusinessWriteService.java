@@ -568,9 +568,10 @@ public class BusinessWriteService {
                 case UNIQUE -> {
                     c.rollback(savepoint);
                     stage = "INSPECT";
+                    // 書く前と同じ1文の確かめ（DSL の unique のカラムで、送った値が NULL でないもの。BIZ-049）
                     List<Column> candidates = new ArrayList<>();
                     for (Map.Entry<Column, Object> v : values.entrySet()) {
-                        if (v.getValue() != null) {
+                        if (v.getKey().rules().unique() && v.getValue() != null) {
                             candidates.add(v.getKey());
                         }
                     }

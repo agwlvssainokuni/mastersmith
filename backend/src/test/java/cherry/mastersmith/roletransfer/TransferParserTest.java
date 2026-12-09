@@ -76,6 +76,17 @@ class TransferParserTest {
         }
     }
 
+    /** 根の対応表の無い項目・根の型の誤りは、根の位置（1 行 1 列）を指す（ROLE-092）。 */
+    @Test
+    void rootErrorsPointToRoot() {
+        for (String yaml : new String[] {"version: 1\n", "xxx\n"}) {
+            var r = (TransferParser.Invalid) parse(yaml);
+            var e = r.errors().get(0);
+            assertThat(e.line()).isEqualTo(1);
+            assertThat(e.column()).isEqualTo(1);
+        }
+    }
+
     @Test
     void rejectsTooLarge() {
         assertThat(TransferParser.parse("version: 1\nroles: {}\n".getBytes(StandardCharsets.UTF_8), 5))
