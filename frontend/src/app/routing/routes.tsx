@@ -18,6 +18,7 @@ import type { ComponentType } from 'react'
 import { LoginPage } from '../../features/auth/LoginPage'
 import { LogoutPage } from '../../features/auth/LogoutPage'
 import { HomePage } from '../../features/home/HomePage'
+import { InvitationPage } from '../../features/invitation/InvitationPage'
 import { MyPermissionsPage } from '../../features/mypermissions/MyPermissionsPage'
 import { PasswordPage } from '../../features/preferences/PasswordPage'
 import { PreferencesPage } from '../../features/preferences/PreferencesPage'
@@ -25,6 +26,7 @@ import { RegistrationPage } from '../../features/registration/RegistrationPage'
 import { TableDetailPage } from '../../features/tables/TableDetailPage'
 import { TableCreatePage, TableEditPage } from '../../features/tables/TableFormPage'
 import { TableListPage } from '../../features/tables/TableListPage'
+import { UserAdminPage } from '../../features/useradmin/UserAdminPage'
 import type { RouteSpec } from './decideRoute'
 
 export interface AppRoute extends RouteSpec {
@@ -44,6 +46,8 @@ export const routes: AppRoute[] = [
   { pattern: '/tables/row', access: 'auth', placement: 'shell', component: TableDetailPage },
   { pattern: '/tables/new', access: 'auth', placement: 'shell', component: TableCreatePage },
   { pattern: '/tables/edit', access: 'auth', placement: 'shell', component: TableEditPage },
+  { pattern: '/admin/users', access: 'admin', placement: 'shell', component: UserAdminPage },
+  { pattern: '/admin/invitations', access: 'admin', placement: 'shell', component: InvitationPage },
 ]
 
 export function addRoutes(more: AppRoute[]) {

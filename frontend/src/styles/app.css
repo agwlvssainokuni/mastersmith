@@ -306,3 +306,35 @@ body {
 .ms-field-label {
   font-weight: 600;
 }
+
+.ms-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 1rem;
+}
+
+.ms-inline-form .ms-actions {
+  margin-top: 0;
+}
+
+.ms-wrap {
+  overflow-wrap: anywhere;
+}
+
+.ms-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ms-dialog-body p {
+  margin: 0 0 0.5rem;
+}
+
+.ms-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
