@@ -130,6 +130,13 @@ public class ApiExceptionHandler {
     @ExceptionHandler(Exception.class)
     public void handleOther(Exception e, HttpServletRequest request, HttpServletResponse response)
             throws IOException {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof RequestBodyTooLargeException tooLarge) {
+                // ログは上限の確かめの所で出している
+                responder.write(request, response, tooLarge.code(), null, Map.of());
+                return;
+            }
+        }
         ErrorLogging.unexpected(ProblemCodes.INTERNAL_ERROR, 500, e);
         responder.write(request, response, ProblemCodes.INTERNAL_ERROR, null, Map.of());
     }

@@ -63,6 +63,13 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.add("-parameters")
 }
 
+// DSL の JSON Schema の正本を静的なファイルの置き場にも写して配る（DSL-001・PLT-080）
+tasks.processResources {
+    from("src/main/resources/dsl/dsl-schema-v2.json") {
+        into("static/dsl")
+    }
+}
+
 tasks.bootWar {
     archiveFileName.set("mastersmith.war")
 }
