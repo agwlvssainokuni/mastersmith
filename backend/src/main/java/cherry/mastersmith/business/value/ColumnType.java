@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
  * DSL の型の名前から決めた、カラムの型の情報（BIZ-057・BIZ-060・BIZ-063）。
  *
  * @param valueType 受け渡しの型
- * @param baseName 前処理の後の型の名前（小文字。括弧を除き、unsigned と時差の語は残す）
+ * @param baseName 前処理の後の型の名前（小文字。「(」から後ろを除き、整数の unsigned と時差の語は残す）
  * @param fractionDigits 秒の端数の桁（日時・時刻。無ければ null）
  * @param equalityUsable 完全一致（=）に使えるか
  */
@@ -66,10 +66,33 @@ public record ColumnType(ValueType valueType, String baseName, Integer fractionD
     private static final Set<String> PG_NO_EQUALITY =
             Set.of("json", "xml", "point", "line", "lseg", "box", "path", "polygon", "circle");
 
-    /** 前処理（小文字・括弧を除く・空白をまとめる）。 */
+    private static final Set<String> INTEGER_NAMES =
+            Set.of("tinyint", "smallint", "mediumint", "int", "integer", "bigint");
+    private static final Set<String> TIME_NAMES = Set.of("timestamp", "time");
+    private static final Pattern TIME_ZONE = Pattern.compile("(^|\\s)(with|without) time zone(\\s|$)");
+
+    /**
+     * 前処理（BIZ-057）。小文字にし、最初の「(」から後ろを除き、空白をまとめる。ただし整数の型の {@code unsigned} と、
+     * {@code timestamp(n)}・{@code time(n)} の後ろの {@code with time zone}・{@code without time zone} は残す。
+     */
     static String base(String name) {
-        String lower = name.toLowerCase(Locale.ROOT).strip();
-        return PAREN.matcher(lower).replaceAll("").replaceAll("\\s+", " ").strip();
+        String lower = name.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").strip();
+        int paren = lower.indexOf('(');
+        if (paren < 0) {
+            return lower;
+        }
+        String head = lower.substring(0, paren).strip();
+        String tail = " " + lower.substring(paren) + " ";
+        if (INTEGER_NAMES.contains(head) && tail.matches(".*[\\s)]unsigned\\s.*")) {
+            return head + " unsigned";
+        }
+        if (TIME_NAMES.contains(head)) {
+            Matcher m = TIME_ZONE.matcher(tail.replace(")", ") "));
+            if (m.find()) {
+                return head + " " + m.group(2) + " time zone";
+            }
+        }
+        return head;
     }
 
     /** 名前の括弧の中の最初の数。 */

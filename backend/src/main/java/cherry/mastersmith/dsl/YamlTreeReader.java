@@ -105,9 +105,8 @@ public final class YamlTreeReader {
         }
         String text = decode(bytes);
         checkLineLength(text, limits.maxLineCodePoints());
-        List<Event> events = parse(text, limits);
-        Structure structure = analyze(events, limits);
-        return new Builder(events, structure, limits.maxExpandedNodes()).build();
+        Parsed parsed = parse(text, limits);
+        return new Builder(parsed.events(), parsed.structure(), limits.maxExpandedNodes()).build();
     }
 
     private static ReadFailure fail(DslErrorKind kind, Mark mark, String pointer, String key, String... args) {
@@ -160,7 +159,12 @@ public final class YamlTreeReader {
         }
     }
 
-    private static List<Event> parse(String text, Limits limits) throws ReadFailure {
+    /**
+     * 事象を1つずつ作りながら、その場で形・深さ・別名の数・タグ・キーの形・複数の文書を確かめる（DSL-020・DSL-025〜028）。
+     *
+     * <p>文書の順で最初に見つかった誤りで止める（後ろの構文の誤りより、前の深さ・タグの誤りが先）。
+     */
+    private static Parsed parse(String text, Limits limits) throws ReadFailure {
         LoaderOptions options = new LoaderOptions();
         options.setCodePointLimit(limits.maxBytes() + 1);
         options.setMaxAliasesForCollections(Math.max(limits.maxCollectionAliases(), 1));
@@ -170,9 +174,11 @@ public final class YamlTreeReader {
         options.setProcessComments(false);
         Yaml yaml = new Yaml(options);
         List<Event> events = new ArrayList<>();
+        Analyzer analyzer = new Analyzer(limits);
         try {
             for (Event event : yaml.parse(new StringReader(text))) {
                 events.add(event);
+                analyzer.accept(event, events.size() - 1);
             }
         } catch (MarkedYAMLException e) {
             Mark mark = e.getProblemMark() != null ? e.getProblemMark() : e.getContextMark();
@@ -180,10 +186,13 @@ public final class YamlTreeReader {
         } catch (YAMLException | IllegalArgumentException e) {
             throw fail(DslErrorKind.SYNTAX, null, null, "dsl.yaml.malformed");
         }
-        return events;
+        return new Parsed(events, analyzer.s);
     }
 
-    /** 1回目のたどり: 形・深さ・別名の数・タグ・キーの形・複数の文書を確かめ、範囲と別名の先を記録する。 */
+    /** 読んだ事象と、1回目のたどりの記録。 */
+    private record Parsed(List<Event> events, Structure structure) {}
+
+    /** 1回目のたどりの記録: 範囲と別名の先。 */
     private static final class Structure {
         final Map<Integer, Integer> endOf = new HashMap<>();
         final Map<Integer, Integer> aliasTarget = new HashMap<>();
@@ -210,34 +219,38 @@ public final class YamlTreeReader {
         }
     }
 
-    private static Structure analyze(List<Event> events, Limits limits) throws ReadFailure {
-        Structure s = new Structure();
-        Map<String, Integer> anchors = new HashMap<>();
-        Map<Integer, Boolean> isCollection = new HashMap<>();
-        Set<Integer> open = new HashSet<>();
-        Deque<Frame> stack = new ArrayDeque<>();
-        int documents = 0;
-        int collectionAliases = 0;
-        for (int i = 0; i < events.size(); i++) {
-            Event event = events.get(i);
+    /** 1回目のたどり（事象ごと）: 形・深さ・別名の数・タグ・キーの形・複数の文書を確かめ、範囲と別名の先を記録する。 */
+    private static final class Analyzer {
+        final Structure s = new Structure();
+        private final Limits limits;
+        private final Map<String, Integer> anchors = new HashMap<>();
+        private final Map<Integer, Boolean> isCollection = new HashMap<>();
+        private final Set<Integer> open = new HashSet<>();
+        private final Deque<Frame> stack = new ArrayDeque<>();
+        private int documents;
+        private int collectionAliases;
+
+        Analyzer(Limits limits) {
+            this.limits = limits;
+        }
+
+        void accept(Event event, int i) throws ReadFailure {
             if (event instanceof DocumentStartEvent) {
                 documents++;
                 if (documents > 1) {
                     throw fail(DslErrorKind.SYNTAX, event.getStartMark(), null, "dsl.yaml.malformed");
                 }
-                continue;
-            }
-            if (!(event instanceof NodeEvent)
-                    && !(event instanceof MappingEndEvent)
-                    && !(event instanceof SequenceEndEvent)) {
-                continue;
+                return;
             }
             if (event instanceof MappingEndEvent || event instanceof SequenceEndEvent) {
                 Frame frame = stack.pop();
                 s.endOf.put(frame.start, i);
                 open.remove(frame.start);
                 advance(stack);
-                continue;
+                return;
+            }
+            if (!(event instanceof NodeEvent)) {
+                return;
             }
             Frame parent = stack.peek();
             boolean isKey = parent != null && parent.mapping && parent.expectKey;
@@ -284,7 +297,7 @@ public final class YamlTreeReader {
                     parent.key = s.scalarAnchorText.get(target);
                 }
                 advance(stack);
-                continue;
+                return;
             }
             String anchor = ((NodeEvent) event).getAnchor();
             if (event instanceof ScalarEvent scalar) {
@@ -298,7 +311,7 @@ public final class YamlTreeReader {
                     parent.key = scalar.getValue();
                 }
                 advance(stack);
-                continue;
+                return;
             }
             // 対応表・並びの開始
             if (isKey) {
@@ -324,7 +337,6 @@ public final class YamlTreeReader {
             String pointer = parent == null ? "" : parent.childPointer();
             stack.push(new Frame(event instanceof MappingStartEvent, i, pointer));
         }
-        return s;
     }
 
     private static String pointerOrNull(String pointer) {

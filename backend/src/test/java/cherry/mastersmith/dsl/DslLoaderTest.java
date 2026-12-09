@@ -103,6 +103,30 @@ class DslLoaderTest {
     }
 
     @Test
+    void depthLimitWinsOverLaterSyntaxError() {
+        // 閉じていない入れ子: 後ろの構文の誤りより、先に見つかる深さの誤りを返す（DSL-020・DSL-025）
+        DslError e = only(load("a: " + "[".repeat(60)));
+        assertThat(e.kind()).isEqualTo(DslErrorKind.DEPTH_LIMIT);
+        assertThat(e.key()).isEqualTo("dsl.limit.depth");
+        assertThat(e.line()).isEqualTo(1);
+        // 51 段目の開始の位置（根の対応表が 1 段目、"a: " の後の 50 個目の "["）
+        assertThat(e.column()).isEqualTo(3 + 50);
+    }
+
+    @Test
+    void tagWinsOverLaterSyntaxError() {
+        DslError e = only(load("version: !!int 2\nfoo: 'unterminated\n  : ]\n"));
+        assertThat(e.kind()).isEqualTo(DslErrorKind.FORBIDDEN_TAG);
+        assertThat(e.args()).containsExactly("tag:yaml.org,2002:int");
+        assertThat(e.line()).isEqualTo(1);
+    }
+
+    @Test
+    void syntaxErrorBeforeTagWins() {
+        assertThat(only(load("a: 'unterminated\nb: !!int 2\n")).key()).isEqualTo("dsl.yaml.malformed");
+    }
+
+    @Test
     void aliasLimits() {
         StringBuilder ok = new StringBuilder("a: &x [1]\nb:\n");
         for (int i = 0; i < 100; i++) {

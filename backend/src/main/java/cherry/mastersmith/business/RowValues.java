@@ -61,16 +61,29 @@ public final class RowValues {
                 return rs.getString(index);
             }
             case INTEGER, BIG_INTEGER -> {
-                BigDecimal d = rs.getBigDecimal(index);
-                return d == null ? null : d.toBigInteger().toString();
+                BigDecimal d = number(rs, index);
+                if (d == null) {
+                    return null;
+                }
+                try {
+                    // 端数のある値は整数として読めない（切り捨てない。BIZ-065）
+                    return d.toBigIntegerExact().toString();
+                } catch (ArithmeticException e) {
+                    throw new UnreadableValueException();
+                }
             }
             case DECIMAL -> {
-                BigDecimal d = rs.getBigDecimal(index);
+                BigDecimal d = number(rs, index);
                 return d == null ? null : d.toPlainString();
             }
             case BOOLEAN -> {
                 if (product == DbProduct.POSTGRESQL) {
-                    boolean b = rs.getBoolean(index);
+                    boolean b;
+                    try {
+                        b = rs.getBoolean(index);
+                    } catch (SQLException e) {
+                        throw unreadable(e);
+                    }
                     return rs.wasNull() ? null : Boolean.toString(b);
                 }
                 String raw = rs.getString(index);
@@ -96,6 +109,25 @@ public final class RowValues {
             }
             default -> throw new IllegalStateException("BINARY は読まない");
         }
+    }
+
+    /** 数として読む。読めなければ（DB の値が DSL の型に合わない）要求全体を 409 にする（BIZ-065・BIZ-017）。 */
+    private static BigDecimal number(ResultSet rs, int index) throws SQLException {
+        try {
+            return rs.getBigDecimal(index);
+        } catch (SQLException e) {
+            throw unreadable(e);
+        } catch (RuntimeException e) {
+            throw new UnreadableValueException();
+        }
+    }
+
+    /** 値の変換の失敗は読めない値にする。通信の断絶（SQLState 08）はそのまま投げる。 */
+    private static SQLException unreadable(SQLException e) {
+        if (e.getSQLState() != null && e.getSQLState().startsWith("08")) {
+            return e;
+        }
+        throw new UnreadableValueException();
     }
 
     private static Integer scale(ResultSet rs, int index) {

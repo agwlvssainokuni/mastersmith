@@ -35,6 +35,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -66,7 +67,10 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
         TOO_MANY
     }
 
-    /** 参照先の材料（BIZ-068 の 2 まで）。status が NO_PERMISSION なら table などは null のことがある。 */
+    /**
+     * 参照先の材料（BIZ-068 の 2 まで）。status が NO_PERMISSION なら table などは null のことがある。label は DSL に
+     * ラベルのカラムが無ければ（LOOKUP で任意）null。
+     */
     record RefTarget(
             String kind,
             Status status,
@@ -118,9 +122,17 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
         TableContext ref =
                 new TableContext(ctx.snapshot(), ctx.schemaName(), def, eff, ctx.product(), ctx.writeConfigured());
         Column value = ref.readable().get(o.valueColumn());
-        Column label = ref.readable().get(o.labelColumn());
-        if (value == null || !value.valueReadable() || label == null) {
+        if (value == null || !value.valueReadable()) {
             return denied(kind);
+        }
+        // LOOKUP の labelColumn は任意（DSL-014・DSL-052）。書かれていなければラベルは無し（null）とし、
+        // 権限は値のカラムなどで決める。書かれていて読めなければ NO_PERMISSION（BIZ-068 の 2）
+        Column label = null;
+        if (o.labelColumn() != null) {
+            label = ref.readable().get(o.labelColumn());
+            if (label == null) {
+                return denied(kind);
+            }
         }
         List<SearchField> search = new ArrayList<>();
         List<Column> list = new ArrayList<>();
@@ -351,10 +363,10 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
                     continue;
                 }
                 if ("REFERENCE".equals(kind)) {
-                    List<String> cacheKey = List.of(
+                    List<String> cacheKey = Arrays.asList(
                             t.table().table().name(),
                             t.value().name(),
-                            t.label().name());
+                            t.label() == null ? null : t.label().name());
                     List<RefRow> rows;
                     if (cache.containsKey(cacheKey)) {
                         rows = cache.get(cacheKey);
@@ -400,7 +412,10 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
                     picker.put("listColumns", list);
                     ref.put("picker", picker);
                 }
-                ref.put("labelValueType", t.label().type().valueType().name());
+                if (t.label() != null) {
+                    // ラベルのカラムが無ければ項目を出さない（ラベルは常に null）
+                    ref.put("labelValueType", t.label().type().valueType().name());
+                }
                 result.put(c.name(), ref);
             }
         }

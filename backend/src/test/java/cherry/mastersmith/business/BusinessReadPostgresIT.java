@@ -485,6 +485,30 @@ class BusinessReadPostgresIT extends ApiTestBase {
     }
 
     @Test
+    void unreadableStoredValueIsMismatch() throws Exception {
+        // DSL は int4 だが、カラムは numeric で 1.5 を持つ → 切り捨てず、要求全体を 409（BIZ-065・BIZ-017）
+        String intPrice = yaml().replace(
+                        "dbType: { name: numeric, precision: 10, scale: 2, nullable: true }",
+                        "dbType: { name: int4, nullable: true }");
+        assertThat(intPrice).isNotEqualTo(yaml());
+        dsl.apply(intPrice);
+        HttpResponse<String> r = post(
+                "/api/tables/rows/search", req("items", "conditions", List.of(Map.of("column", "id", "value", "1"))));
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(409);
+        assertThat(code(r)).isEqualTo("BUSINESS_TARGET_DB_MISMATCH");
+        HttpResponse<String> detail = post("/api/tables/rows/get", req("items", "key", Map.of("id", "1")));
+        assertThat(detail.statusCode()).as(detail.body()).isEqualTo(409);
+        assertThat(code(detail)).isEqualTo("BUSINESS_TARGET_DB_MISMATCH");
+        // 整数の値（10.00）は整数として読める
+        JsonNode ten = ok(
+                        "/api/tables/rows/search",
+                        req("items", "conditions", List.of(Map.of("column", "id", "value", "10"))))
+                .get("items")
+                .get(0);
+        assertThat(ten.get("values").get("price").asString()).isEqualTo("10");
+    }
+
+    @Test
     void definitionWithoutDsl() {
         dsl.clear();
         try {

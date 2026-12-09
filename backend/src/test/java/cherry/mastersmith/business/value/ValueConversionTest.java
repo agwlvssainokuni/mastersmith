@@ -52,6 +52,32 @@ class ValueConversionTest {
                 .isEqualTo(3);
     }
 
+    @Test
+    void preprocessesTypeNames() {
+        // 「(」から後ろを除く。整数の unsigned と、timestamp(n)・time(n) の後ろの時差の語だけ残す（BIZ-057）
+        assertThat(ColumnType.base("decimal(10,2) unsigned")).isEqualTo("decimal");
+        assertThat(type(DbProduct.MYSQL, "decimal(10,2) unsigned", null)).isEqualTo(ValueType.DECIMAL);
+        assertThat(ColumnType.base("int(10) unsigned zerofill")).isEqualTo("int unsigned");
+        assertThat(type(DbProduct.MYSQL, "int(10) unsigned zerofill", null)).isEqualTo(ValueType.INTEGER);
+        assertThat(parse(DbProduct.MYSQL, "int(10) unsigned zerofill", "-1").error())
+                .isEqualTo("OUT_OF_RANGE");
+        assertThat(ColumnType.base("BIGINT(20)  UNSIGNED")).isEqualTo("bigint unsigned");
+        assertThat(type(DbProduct.MARIADB, "bigint(20) unsigned", null)).isEqualTo(ValueType.BIG_INTEGER);
+        assertThat(type(DbProduct.MYSQL, "tinyint(1) unsigned", "text")).isEqualTo(ValueType.BOOLEAN);
+        assertThat(ColumnType.base("varchar(10) character set utf8mb4")).isEqualTo("varchar");
+        assertThat(type(DbProduct.MYSQL, "varchar(10) character set utf8mb4", null))
+                .isEqualTo(ValueType.STRING);
+        assertThat(ColumnType.base("double(8,2) zerofill")).isEqualTo("double");
+        assertThat(ColumnType.base("timestamp(3) with time zone")).isEqualTo("timestamp with time zone");
+        assertThat(ColumnType.base("time(6) without time zone")).isEqualTo("time without time zone");
+        assertThat(type(DbProduct.POSTGRESQL, "time(6) with time zone", null)).isEqualTo(ValueType.TIME_TZ);
+        assertThat(type(DbProduct.POSTGRESQL, "time(6) without time zone", null))
+                .isEqualTo(ValueType.TIME);
+        assertThat(ColumnType.base("numeric(10,2) with time zone")).isEqualTo("numeric");
+        assertThat(ColumnType.base("timestamp with time zone")).isEqualTo("timestamp with time zone");
+        assertThat(ColumnType.base("int unsigned")).isEqualTo("int unsigned");
+    }
+
     private static ValueCodec.Parsed parse(DbProduct product, String name, String text) {
         return ValueCodec.parse(ColumnType.of(name, "text", null, null, product), text);
     }

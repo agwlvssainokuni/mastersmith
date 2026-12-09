@@ -276,6 +276,54 @@ class BusinessReferencePostgresIT extends ApiTestBase {
     }
 
     @Test
+    void lookupWithoutLabelColumn() throws Exception {
+        // LOOKUP の labelColumn は任意（DSL-014・DSL-052）。無ければラベルは null で、権限は値のカラムなどで決める
+        String yaml;
+        try (InputStream in = getClass().getResourceAsStream("biz-ref-postgresql.yaml")) {
+            yaml = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        String noLabel = yaml.replace(
+                "options: { source: LOOKUP, table: customer, valueColumn: id, labelColumn: name, ",
+                "options: { source: LOOKUP, table: customer, valueColumn: id, ");
+        assertThat(noLabel).isNotEqualTo(yaml);
+        dsl.apply(noLabel);
+        JsonNode def = json(call(
+                "POST",
+                "/api/tables/definition",
+                token,
+                Map.of("schema", "rf", "table", "orders", "purpose", "CREATE")));
+        JsonNode reference = column(def, "customer_id").get("reference");
+        assertThat(reference.get("status").asString()).isEqualTo("AVAILABLE");
+        assertThat(reference.has("picker")).isTrue();
+        assertThat(reference.has("labelValueType")).isFalse();
+        definitionId.put("dslHash", def.get("definitionId").get("dslHash").asString());
+
+        JsonNode found = json(refRows(Map.of(
+                "column", "customer_id", "page", 1, "conditions", List.of(Map.of("column", "id", "value", "7")))));
+        assertThat(found.get("rows").toString())
+                .isEqualTo("[{\"value\":\"7\",\"label\":null,\"cells\":[\"7\",\"100%\"]}]");
+        assertThat(json(refRows(Map.of("column", "customer_id", "value", "7"))).toString())
+                .isEqualTo("{\"rows\":[{\"value\":\"7\",\"label\":null,\"cells\":[]}],"
+                        + "\"page\":null,\"hasNext\":false}");
+
+        HttpResponse<String> ok = create("orders", Map.of("category", "A", "customer_id", "7"));
+        assertThat(ok.statusCode()).as(ok.body()).isEqualTo(201);
+        HttpResponse<String> missing = create("orders", Map.of("category", "A", "customer_id", "999"));
+        assertThat(json(missing).get("code").asString()).isEqualTo("BUSINESS_REFERENCE_NOT_FOUND");
+        assertThat(fieldErrors(missing)).isEqualTo("[{\"field\":\"customer_id\",\"reason\":\"REFERENCE_NOT_FOUND\"}]");
+
+        // 値のカラムが読めなければ従来どおり NO_PERMISSION
+        roles.set(roleId, "rf", "customer", "id", "NONE", null, null);
+        JsonNode denied = json(call(
+                "POST",
+                "/api/tables/definition",
+                token,
+                Map.of("schema", "rf", "table", "orders", "purpose", "CREATE")));
+        assertThat(column(denied, "customer_id").get("reference").toString())
+                .isEqualTo("{\"kind\":\"LOOKUP\",\"status\":\"NO_PERMISSION\"}");
+    }
+
+    @Test
     void checksReferencesBeforeSaving() {
         HttpResponse<String> ok = create("orders", Map.of("category", "A", "customer_id", "7", "tag", "x"));
         assertThat(ok.statusCode()).as(ok.body()).isEqualTo(201);
