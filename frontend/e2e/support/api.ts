@@ -29,7 +29,7 @@ export async function userApi(
 ): Promise<{ ctx: APIRequestContext; call: Call; token: string }> {
   const ctx = await request.newContext({ baseURL })
   const login = await ctx.post('/api/auth/login', { data: { email, password } })
-  if (!login.ok()) throw new Error(`ログインできません: ${login.status()}`)
+  if (!login.ok()) throw new Error(`ログインできません: ${login.status()} ${await login.text()}`)
   const token = (await login.json()).accessToken as string
   const call: Call = async (method, path, body) => {
     const r = await ctx.fetch(path, {

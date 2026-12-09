@@ -257,6 +257,14 @@ tasks.register("e2eTest") {
         val signingKey = java.util.Base64.getEncoder().encodeToString(java.security.SecureRandom().generateSeed(48))
         val port = (project.findProperty("e2ePort") as String?) ?: "18080"
         var app: Process? = null
+        // 前の実行のアプリが残っていると、起動の確かめもテストもそちらに当たってしまうため、先に止める
+        try {
+            java.net.Socket("localhost", port.toInt()).use {
+                throw GradleException("ポート $port がすでに使われています。前の E2E のアプリが残っていないか確かめてください（-Pe2ePort で変えられます）")
+            }
+        } catch (e: java.io.IOException) {
+            // 使われていない
+        }
         try {
             // 見本の対象DB（版を固定したイメージ。見本のスキーマと読み取り専用の利用者を入れる）
             run("docker", "run", "-d", "--name", container, "-p", "127.0.0.1::5432",
