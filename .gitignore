@@ -1,0 +1,44 @@
+# ユーザー提供の参考資料（Git 管理外）
+reference/
+
+# 秘密情報を含む設定ファイル・鍵ファイル（見本の .env.example・.env.targetdb.example だけはコミットする）
+.env
+.env.*
+!.env.example
+!.env.targetdb.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# 内部DB のバックアップ
+mastersmith-data-*.tgz
+
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# 内部DB（H2）のファイル
+data/
+backend/data/
+
+# 画面のテストと E2E の出力
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+
+# ログ
+logs
+*.log
+npm-debug.log*
+
+node_modules
+dist
+*.local
+
+# エディター
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
