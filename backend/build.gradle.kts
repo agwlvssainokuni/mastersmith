@@ -43,6 +43,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
     implementation(libs.cherry.mustache)
     implementation(libs.nimbus.jose.jwt)
+    implementation("org.yaml:snakeyaml")
 
     runtimeOnly("com.h2database:h2")
     runtimeOnly("org.postgresql:postgresql")
