@@ -207,7 +207,7 @@ val verifyArtifact by tasks.registering {
             }
         }
         val index = String(entries["WEB-INF/classes/static/index.html"] ?: ByteArray(0))
-        val initial = Regex("/assets/[^\"]+\\\\.js").findAll(index).sumOf { entries["WEB-INF/classes/static" + it.value]?.size ?: 0 }
+        val initial = Regex("""/assets/[^"]+\.js""").findAll(index).sumOf { entries["WEB-INF/classes/static" + it.value]?.size ?: 0 }
         if (initial > 500 * 1024) logger.warn("初回の読み込みの JavaScript が 500KB を超えています（${initial / 1024}KB）")
         if (problems.isNotEmpty()) throw GradleException("成果物の確かめに失敗しました:\n" + problems.joinToString("\n"))
     }
