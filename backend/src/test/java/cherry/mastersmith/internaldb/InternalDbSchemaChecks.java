@@ -271,21 +271,8 @@ abstract class InternalDbSchemaChecks {
             Map.entry("fk_group_role_assignments_group", "group_role_assignments.group_id -> groups.group_id RESTRICT"),
             Map.entry("fk_work_role_selections_user", "work_role_selections.user_id -> users.user_id RESTRICT")));
 
-    static final List<String> MIGRATION_DESCRIPTIONS = List.of(
-            "u1 baseline",
-            "u2 user account",
-            "u2 authentication",
-            "u4 audit event",
-            "u4 dsl management",
-            "u4 dsl audit columns",
-            "u2 user preferences",
-            "u3 invitation",
-            "u1 user suspension",
-            "u3 group",
-            "u4 role",
-            "u4 role assignment",
-            "u2 business data audit columns",
-            "u2 display time zone");
+    /** 移行の版と説明（V1〜V14 を1本にまとめたため、版 1 の初めのスキーマだけ。IDB-003 の引き継ぎはやめた）。 */
+    static final List<String> MIGRATION_DESCRIPTIONS = List.of("initial schema");
 
     // ---- カタログの読み取り ----
 
@@ -516,7 +503,7 @@ abstract class InternalDbSchemaChecks {
         }
     }
 
-    /** AC-IDB-003-3・AC-IDB-027-1: 版 1〜14 が成功で入り、説明が一致する（履歴の表は Flyway が引用符つきの小文字で作る）。 */
+    /** AC-IDB-027-1: 版 1（初めのスキーマ）だけが成功で入り、説明が一致する（履歴の表は Flyway が引用符つきの小文字で作る）。 */
     @Test
     void flywayHistoryMatches() {
         List<String> descriptions = jdbc.sql("SELECT \"description\" FROM \"flyway_schema_history\""
@@ -528,7 +515,7 @@ abstract class InternalDbSchemaChecks {
                         + " WHERE \"version\" IS NOT NULL ORDER BY \"installed_rank\"")
                 .query(String.class)
                 .list();
-        assertThat(versions).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14");
+        assertThat(versions).containsExactly("1");
     }
 
     /** AC-IDB-010-1: ダミーの8行。 */

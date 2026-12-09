@@ -1,5 +1,9 @@
 # 内部DB の引き継ぎの確かめ（AC-IDB-039）
 
+> **注意: 内部DB の引き継ぎは、もうできません。** 内部DB の移行（H2 用・PostgreSQL 用の V1〜V14）を、最終の形を直接作る
+> `V1__initial_schema.sql` の1本にまとめたため（2026-12-10、[decisions.md](../../docs/worklog/decisions.md)）、元のアプリが作った内部DB では
+> このアプリは起動しません（Flyway の検証で止まる）。下の手順と道具は記録として残しています（`client.py` は `scripts/compare/` も使う）。
+
 元のアプリが作った内部DB で、このアプリが移し替えずに起動し、同じ答えを返すかを確かめる道具です。
 
 1. 元のアプリの WAR を、内部DB（H2 のファイルか PostgreSQL）と手元のメールの受け手（mailpit。`localhost:1025`・`localhost:8025`）を指して `localhost:8092` で起動する（`MASTERSMITH_WEB_BASE_URL=http://localhost:8092`）。

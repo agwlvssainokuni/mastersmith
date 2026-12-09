@@ -30,7 +30,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
 
-/** 空の H2 の内部DB では 14 の版が当たり、2回目の起動では当たらない（AC-IDB-038-3・AC-IDB-003-1 の相当）。 */
+/** 空の H2 の内部DB では 1 つの版（初めのスキーマ）が当たり、2回目の起動では当たらない（AC-IDB-038-3）。 */
 @ExtendWith(OutputCaptureExtension.class)
 class InternalDbMigrationRestartIT {
 
@@ -52,13 +52,13 @@ class InternalDbMigrationRestartIT {
     }
 
     @Test
-    void appliesFourteenMigrationsThenNoneOnRestart(@TempDir Path dir, CapturedOutput output) {
+    void appliesInitialMigrationThenNoneOnRestart(@TempDir Path dir, CapturedOutput output) {
         try (ConfigurableApplicationContext first = start(dir)) {
             assertThat(first.isActive()).isTrue();
         }
         List<String> afterFirst = migrationLines(output);
         assertThat(afterFirst).hasSize(1);
-        assertThat(afterFirst.getFirst()).contains("\"migrationCount\":14").contains("\"migrationMillis\":");
+        assertThat(afterFirst.getFirst()).contains("\"migrationCount\":1").contains("\"migrationMillis\":");
 
         try (ConfigurableApplicationContext second = start(dir)) {
             assertThat(second.isActive()).isTrue();

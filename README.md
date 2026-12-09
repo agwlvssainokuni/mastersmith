@@ -94,7 +94,7 @@ openssl rand -base64 48
 - **監視**: 指標は Micrometer で作り、`MASTERSMITH_OBSERVABILITY_EXPORT_ENABLED=true` で OTLP に送ります。`monitoring` のプロファイルで手元で見られます。
 - **止め方**: `SIGTERM` で受け付けをやめ、動いている要求を最大 30 秒待ってから止まります。
 - **バックアップ**: 内部DB（H2 なら `data/` のファイル、PostgreSQL ならそのデータベース）を取ります。H2 はアプリを止めてから写します。
-- **元のアプリからの引き継ぎ**: 内部DB はそのまま使えます（同じ移行の履歴を持つ）。確かめ方と道具は [scripts/handover/README.md](scripts/handover/README.md) にあります。
+- **元のアプリからの引き継ぎ**: できません。内部DB の移行を最終の形を直接作る1本（`V1__initial_schema.sql`）にまとめたため、元のアプリが作った内部DB（移行の履歴が違う）では起動しません。空の内部DB から始めてください。
 - **掃除**: 古いリフレッシュトークン・招待は、決まった時刻（`*_CLEANUP_CRON`）に消します。
 
 ## 検査（verify）

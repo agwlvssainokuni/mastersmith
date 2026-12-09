@@ -60,7 +60,7 @@ class InternalDbPostgresIT extends ApiTestBase {
         assertThat(jdbc.sql("SELECT COUNT(*) FROM flyway_schema_history WHERE success AND version IS NOT NULL")
                         .query(Long.class)
                         .single())
-                .isEqualTo(14L);
+                .isEqualTo(1L);
     }
 
     @Test
