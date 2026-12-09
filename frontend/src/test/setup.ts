@@ -15,3 +15,29 @@
  */
 
 import '@testing-library/jest-dom/vitest'
+import 'vitest-axe/extend-expect'
+import { cleanup } from '@testing-library/react'
+import { afterEach, expect } from 'vitest'
+import * as matchers from 'vitest-axe/matchers'
+
+expect.extend(matchers)
+
+// jsdom に無いブラウザの機能を補う
+if (!window.matchMedia) {
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia
+}
+
+afterEach(() => {
+  cleanup()
+  window.localStorage.clear()
+  window.sessionStorage.clear()
+})

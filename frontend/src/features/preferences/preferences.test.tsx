@@ -1,0 +1,210 @@
+/*
+ * Copyright 2026 agwlvssainokuni
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { axe } from 'vitest-axe'
+import { findHeading, renderApp } from '../../test/harness'
+
+const prefs = {
+  displayName: '管理 太郎',
+  language: 'ja',
+  theme: 'light',
+  fontSize: 'md',
+  displayTimeZone: 'Asia/Tokyo',
+}
+
+describe('プリファレンス', () => {
+  it('読み込んで保存する', async () => {
+    const { container, calls } = renderApp('/me/preferences', {
+      routes: {
+        'PUT /api/me/preferences': {
+          body: { ...prefs, displayName: '新しい名前', language: 'en' },
+        },
+      },
+    })
+    await findHeading('プリファレンス')
+    const name = await screen.findByLabelText('氏名')
+    expect(name).toHaveValue('管理 太郎')
+    expect(await axe(container)).toHaveNoViolations()
+    await userEvent.click(screen.getByLabelText('ダーク'))
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    await userEvent.click(screen.getByRole('button', { name: '元に戻す' }))
+    await userEvent.clear(name)
+    await userEvent.click(screen.getByRole('button', { name: '保存する' }))
+    expect(screen.getByText('氏名を入力してください')).toBeInTheDocument()
+    await userEvent.type(name, '新しい名前')
+    await userEvent.click(screen.getByLabelText('English'))
+    await userEvent.click(screen.getByRole('button', { name: '保存する' }))
+    expect(await findHeading('Preferences')).toBeInTheDocument()
+    expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({
+      displayName: '新しい名前',
+      language: 'en',
+    })
+  })
+
+  it('保存の誤りと読み込みの失敗', async () => {
+    renderApp('/me/preferences', {
+      routes: {
+        'PUT /api/me/preferences': {
+          status: 400,
+          body: {
+            code: 'VALIDATION_FAILED',
+            fieldErrors: [
+              { field: 'displayName', reason: 'TOO_LONG' },
+              { field: 'displayTimeZone', reason: 'INVALID_VALUE' },
+              { field: 'theme', reason: 'INVALID_VALUE' },
+            ],
+          },
+        },
+      },
+    })
+    await screen.findByLabelText('氏名')
+    await userEvent.selectOptions(screen.getByLabelText('表示のタイムゾーン'), 'UTC')
+    await userEvent.click(screen.getByRole('button', { name: '保存する' }))
+    expect(await screen.findByText('入力を確かめてください。')).toBeInTheDocument()
+    expect(screen.getByText('氏名は 254 文字以内で入力してください')).toBeInTheDocument()
+    expect(screen.getByText('タイムゾーンを選び直してください')).toBeInTheDocument()
+  })
+
+  it('読み込めない・保存できない', async () => {
+    let fail = true
+    renderApp('/me/preferences', {
+      routes: {
+        'GET /api/me/preferences': () => (fail ? { status: 500, body: {} } : { body: prefs }),
+        'PUT /api/me/preferences': 'network',
+      },
+    })
+    expect(await screen.findByText('プリファレンスを読み込めませんでした。')).toBeInTheDocument()
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'もう一度読み込む' }))
+    await screen.findByLabelText('氏名')
+    await userEvent.click(screen.getByRole('button', { name: '保存する' }))
+    expect(await screen.findByText(/保存できませんでした/)).toBeInTheDocument()
+  })
+
+  it('保存されたタイムゾーンを扱えない', async () => {
+    renderApp('/me/preferences', {
+      routes: { 'GET /api/me/preferences': { body: { ...prefs, displayTimeZone: 'Mars/Base' } } },
+    })
+    expect(
+      await screen.findByText(/保存されているタイムゾーンを、今のブラウザでは扱えません/),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('パスワードの変更', () => {
+  it('確かめと送信', async () => {
+    let reply: unknown = { status: 400, body: { code: 'PASSWORD_CURRENT_MISMATCH' } }
+    const { container } = renderApp('/me/password', {
+      routes: { 'POST /api/me/password': () => reply as never },
+    })
+    await findHeading('パスワードの変更')
+    expect(await axe(container)).toHaveNoViolations()
+    await userEvent.click(screen.getByRole('button', { name: '変更する' }))
+    expect(screen.getByText('今のパスワードを入力してください')).toBeInTheDocument()
+    expect(screen.getByText('新しいパスワードを入力してください')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('今のパスワード'), 'old')
+    await userEvent.type(screen.getByLabelText('新しいパスワード'), 'new-password-123')
+    await userEvent.type(screen.getByLabelText('新しいパスワード（確かめ）'), 'different-12345')
+    await userEvent.click(screen.getByRole('button', { name: '変更する' }))
+    expect(screen.getByText('新しいパスワードと同じ値を入力してください')).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText('新しいパスワード（確かめ）'))
+    await userEvent.type(screen.getByLabelText('新しいパスワード（確かめ）'), 'new-password-123')
+    await userEvent.click(screen.getByRole('button', { name: '変更する' }))
+    expect(await screen.findByText('今のパスワードが正しくありません')).toBeInTheDocument()
+    reply = {
+      status: 400,
+      body: {
+        code: 'VALIDATION_FAILED',
+        fieldErrors: [{ field: 'newPassword', reason: 'TOO_SHORT' }],
+      },
+    }
+    await userEvent.click(screen.getByRole('button', { name: '変更する' }))
+    await waitFor(() =>
+      expect(screen.getAllByText('入力を確かめてください').length).toBeGreaterThan(0),
+    )
+    reply = { status: 500, body: {} }
+    await userEvent.click(screen.getByRole('button', { name: '変更する' }))
+    expect(await screen.findByText(/パスワードを変更できませんでした/)).toBeInTheDocument()
+    reply = { status: 204 }
+    await userEvent.click(screen.getByRole('button', { name: '変更する' }))
+    expect(await screen.findByText('パスワードを変更しました')).toBeInTheDocument()
+    expect(screen.getByLabelText('今のパスワード')).toHaveValue('')
+  })
+})
+
+describe('自分の権限', () => {
+  const node = (schema: string, table: string | null, column: string | null, main: string) => ({
+    schemaName: schema,
+    tableName: table,
+    columnName: column,
+    displayName: column ?? table ?? schema,
+    effective: { main, create: column ? null : true, delete: column ? null : false },
+    inMenu: true,
+    hasChildren: !column,
+  })
+
+  it('木から選んで表を出す', async () => {
+    const { container } = renderApp('/me/permissions', {
+      routes: {
+        'GET /api/me/permissions/schemas': {
+          body: {
+            workRole: { roleId: 1, name: '営業' },
+            items: [node('sales', null, null, 'READ')],
+          },
+        },
+        'GET /api/me/permissions/tables': {
+          body: {
+            workRole: { roleId: 1, name: '営業' },
+            items: [node('sales', 'emp', null, 'FULL')],
+          },
+        },
+        'GET /api/me/permissions/columns': {
+          body: {
+            workRole: { roleId: 1, name: '営業' },
+            items: [node('sales', 'emp', 'salary', 'NONE')],
+          },
+        },
+      },
+    })
+    await findHeading('自分の権限')
+    expect(await screen.findByText('今の作業ロール: 営業')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'salesを開く' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'emp' }))
+    expect(await screen.findByText('FULL（見られる・直せる）')).toBeInTheDocument()
+    expect(await screen.findByText('NONE（見られない）')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'sales' }))
+    expect(await screen.findByText('READ（見られる・直せない）')).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('作業ロールが無い・読めない', async () => {
+    let fail = true
+    renderApp('/me/permissions', {
+      routes: {
+        'GET /api/me/permissions/schemas': () =>
+          fail ? { status: 500, body: {} } : { body: { workRole: null, items: [] } },
+      },
+    })
+    expect(await screen.findByText('読み込めませんでした。')).toBeInTheDocument()
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'もう一度' }))
+    expect(await screen.findByText(/作業ロールがありません。/)).toBeInTheDocument()
+    expect(screen.getByText('対象がありません。')).toBeInTheDocument()
+  })
+})
