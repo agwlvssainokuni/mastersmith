@@ -1,7 +1,149 @@
+# MasterSmith の設定（PLT-020〜023）
+# 既定値をここに置き、環境変数で上書きする。秘密情報は環境変数（.env）だけから受け取る。
 spring:
   application:
     name: mastersmith
   main:
     banner-mode: "off"
+  autoconfigure:
+    # Spring Security の既定の利用者を作らない（生成したパスワードをログに出さないため。PLT-023）
+    exclude:
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  threads:
+    virtual:
+      enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  web:
+    resources:
+      # 静的なファイルは道の振り分けの1か所で配る（PLT-003）
+      add-mappings: false
+  datasource:
+    url: ${MASTERSMITH_DB_URL:jdbc:h2:file:./data/mastersmith;DEFRAG_ALWAYS=TRUE}
+    username: ${MASTERSMITH_DB_USERNAME:sa}
+    password: ${MASTERSMITH_DB_PASSWORD:}
+    hikari:
+      pool-name: mastersmith-db
+      maximum-pool-size: ${MASTERSMITH_DB_MAXIMUM_POOL_SIZE:30}
+      connection-timeout: 5000
+      register-mbeans: true
+      allow-pool-suspension: true
+  h2:
+    console:
+      enabled: false
+  flyway:
+    enabled: true
+    validate-on-migrate: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      jakarta.persistence.query.timeout: 10000
+  mail:
+    properties:
+      mail.debug: false
+
 server:
   port: 8080
+  shutdown: graceful
+  forward-headers-strategy: none
+  error:
+    whitelabel:
+      enabled: false
+    include-exception: false
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+  compression:
+    enabled: true
+    mime-types:
+      - text/html
+      - text/css
+      - text/javascript
+      - application/javascript
+      - application/json
+      - application/problem+json
+  tomcat:
+    max-swallow-size: 11MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+      discovery:
+        enabled: false
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+      probes:
+        enabled: false
+  health:
+    defaults:
+      enabled: false
+    ping:
+      enabled: true
+  metrics:
+    tags:
+      application: mastersmith
+  # 外部エクスポート（トレース・ログ・指標の OTLP の送信）は既定で無効。1つの設定でまとめて切り替える（PLT-063）
+  tracing:
+    sampling:
+      probability: ${MASTERSMITH_TRACING_SAMPLING_PROBABILITY:1.0}
+    export:
+      enabled: ${MASTERSMITH_OBSERVABILITY_EXPORT_ENABLED:false}
+  logging:
+    export:
+      enabled: ${MASTERSMITH_OBSERVABILITY_EXPORT_ENABLED:false}
+  otlp:
+    metrics:
+      export:
+        enabled: ${MASTERSMITH_OBSERVABILITY_EXPORT_ENABLED:false}
+        url: ${MASTERSMITH_OBSERVABILITY_EXPORT_ENDPOINT:http://localhost:4318}/v1/metrics
+        step: 60s
+        read-timeout: 10s
+  opentelemetry:
+    resource-attributes:
+      service.name: mastersmith
+    tracing:
+      export:
+        otlp:
+          endpoint: ${MASTERSMITH_OBSERVABILITY_EXPORT_ENDPOINT:http://localhost:4318}/v1/traces
+          timeout: 10s
+    logging:
+      export:
+        otlp:
+          endpoint: ${MASTERSMITH_OBSERVABILITY_EXPORT_ENDPOINT:http://localhost:4318}/v1/logs
+          timeout: 10s
+
+logging:
+  structured:
+    format:
+      console: cherry.mastersmith.common.logging.JsonLineLogFormatter
+  level:
+    root: INFO
+    # 秘密情報・個人に関する値・接続情報を出さない（PLT-061）
+    org.mariadb.jdbc: "OFF"
+    org.postgresql: "OFF"
+    com.mysql.cj: "OFF"
+    org.eclipse.angus: "OFF"
+    jakarta.mail: "OFF"
+    org.hibernate.orm.jdbc.error: "OFF"
+    "[org.apache.catalina.core.ContainerBase.[Tomcat].[localhost].[/].[dispatcherServlet]]": "OFF"
+    org.springframework.jdbc.core.StatementCreatorUtils: "OFF"
+    # 接続先の URL・利用者名を INFO で出すため、WARN に上げる（SEC-016）
+    com.zaxxer.hikari.pool.HikariPool: WARN
+    org.flywaydb.core.FlywayExecutor: WARN
+    org.hibernate.orm.connections.pooling: WARN
+
+mastersmith:
+  web:
+    base-url: ${MASTERSMITH_WEB_BASE_URL:}
+    trust-forwarded-headers: ${MASTERSMITH_WEB_TRUST_FORWARDED_HEADERS:false}
+    max-request-body-size: ${MASTERSMITH_WEB_MAX_REQUEST_BODY_SIZE:1MB}
+  health:
+    db-timeout: ${MASTERSMITH_HEALTH_DB_TIMEOUT:2s}
+  security:
+    content-security-policy: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"

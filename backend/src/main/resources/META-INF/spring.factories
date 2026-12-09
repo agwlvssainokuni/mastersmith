@@ -1,0 +1,2 @@
+org.springframework.boot.SpringBootExceptionReporter=\
+cherry.mastersmith.internaldb.InternalDbStartupFailureReporter
