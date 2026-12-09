@@ -226,3 +226,108 @@ tasks.register("verifyQuick") {
 
 verifyLint { mustRunAfter(verifyPrepare) }
 verifyLicense { mustRunAfter(verifyLint) }
+
+// ---- E2E（Playwright。PLT-096）: 見本の対象DB（PostgreSQL）のコンテナとビルドした WAR を起こして流す。verify・CI には入れない ----
+tasks.register("e2eTest") {
+    group = "verification"
+    description = "画面からの一連の操作（E2E、Playwright）。ビルドした WAR と見本の対象DB を起こして流す"
+    dependsOn(":backend:bootWar", ":backend:frontendInstall")
+    doLast {
+        val work = layout.buildDirectory.dir("e2e").get().asFile
+        work.deleteRecursively()
+        work.mkdirs()
+        val suffix = System.currentTimeMillis().toString(36)
+        val container = "mastersmith-e2e-targetdb-$suffix"
+        val dbPassword = java.util.UUID.randomUUID().toString()
+        val readerPassword = java.util.UUID.randomUUID().toString()
+        val adminPassword = "E2e-" + java.util.UUID.randomUUID().toString()
+        val signingKey = java.util.Base64.getEncoder().encodeToString(java.security.SecureRandom().generateSeed(48))
+        val port = (project.findProperty("e2ePort") as String?) ?: "18080"
+        var app: Process? = null
+        try {
+            // 見本の対象DB（版を固定したイメージ。見本のスキーマと読み取り専用の利用者を入れる）
+            run("docker", "run", "-d", "--name", container, "-p", "127.0.0.1::5432",
+                "-e", "POSTGRES_PASSWORD=$dbPassword", "-e", "POSTGRES_DB=sample",
+                "-e", "MASTERSMITH_SAMPLE_TARGETDB_READER_PASSWORD=$readerPassword",
+                "-v", "${file("deploy/targetdb/postgres").absolutePath}:/docker-entrypoint-initdb.d:ro",
+                "postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42")
+            val dbPort = run("docker", "port", container, "5432/tcp").trim().lines().first().substringAfterLast(':')
+            val deadline = System.currentTimeMillis() + 120_000
+            while (true) {
+                val probe = ProcessBuilder("docker", "exec", "-e", "PGPASSWORD=$readerPassword", container, "psql", "-h",
+                    "127.0.0.1", "-U", "mastersmith_reader", "-d", "sample", "-c", "SELECT 1 FROM sample.emp LIMIT 1")
+                    .redirectErrorStream(true).start()
+                probe.inputStream.readAllBytes()
+                if (probe.waitFor() == 0) break
+                if (System.currentTimeMillis() > deadline) throw GradleException("見本の対象DB が起きません")
+                Thread.sleep(1000)
+            }
+
+            // アプリ（本番と同じ JVM の引数。内部DB は作業の場所の H2）
+            val war = project(":backend").layout.buildDirectory.file("libs/mastersmith.war").get().asFile
+            val log = work.resolve("app.log")
+            val builder = ProcessBuilder("java", "-XX:+ExitOnOutOfMemoryError", "-Duser.timezone=Asia/Tokyo",
+                "-Dh2.compactThreads=1", "-jar", war.absolutePath)
+                .directory(work).redirectErrorStream(true).redirectOutput(log)
+            builder.environment().putAll(mapOf(
+                "SERVER_PORT" to port,
+                "MASTERSMITH_DB_URL" to "jdbc:h2:file:${work.absolutePath}/data/mastersmith;DEFRAG_ALWAYS=TRUE",
+                "MASTERSMITH_AUTH_SIGNING_KEY" to signingKey,
+                "MASTERSMITH_AUTH_INITIAL_ADMIN_EMAIL" to "e2e-admin@example.com",
+                "MASTERSMITH_AUTH_INITIAL_ADMIN_PASSWORD" to adminPassword,
+                "MASTERSMITH_WEB_BASE_URL" to "http://localhost:$port",
+                "MASTERSMITH_TARGET_DB_TYPE" to "postgresql",
+                "MASTERSMITH_TARGET_DB_HOST" to "127.0.0.1",
+                "MASTERSMITH_TARGET_DB_PORT" to dbPort,
+                "MASTERSMITH_TARGET_DB_DATABASE" to "sample",
+                "MASTERSMITH_TARGET_DB_SCHEMA" to "sample",
+                "MASTERSMITH_TARGET_DB_USERNAME" to "mastersmith_reader",
+                "MASTERSMITH_TARGET_DB_PASSWORD" to readerPassword,
+                "MASTERSMITH_TARGET_DB_WRITE_USERNAME" to "postgres",
+                "MASTERSMITH_TARGET_DB_WRITE_PASSWORD" to dbPassword,
+                "TZ" to "Asia/Tokyo",
+            ))
+            app = builder.start()
+            val appDeadline = System.currentTimeMillis() + 120_000
+            while (true) {
+                val up = try {
+                    val c = java.net.URI("http://localhost:$port/actuator/health").toURL().openConnection()
+                        as java.net.HttpURLConnection
+                    c.connectTimeout = 1000
+                    c.readTimeout = 2000
+                    c.responseCode == 200
+                } catch (e: java.io.IOException) {
+                    false
+                }
+                if (up) break
+                if (!app.isAlive) throw GradleException("アプリが止まりました。${log.absolutePath} を見てください")
+                if (System.currentTimeMillis() > appDeadline) throw GradleException("アプリが起きません。${log.absolutePath}")
+                Thread.sleep(1000)
+            }
+
+            // Playwright
+            val npm = if (System.getProperty("os.name").lowercase().contains("windows")) "npm.cmd" else "npm"
+            val args = mutableListOf(npm, "run", "e2e")
+            (project.findProperty("e2eGrep") as String?)?.let { args += listOf("--", "--grep", it) }
+            val pw = ProcessBuilder(args).directory(file("frontend")).redirectErrorStream(true)
+            pw.environment().putAll(mapOf(
+                "E2E_BASE_URL" to "http://localhost:$port",
+                "E2E_ADMIN_EMAIL" to "e2e-admin@example.com",
+                "E2E_ADMIN_PASSWORD" to adminPassword,
+            ))
+            val started = pw.start()
+            started.inputStream.bufferedReader().forEachLine { println(it) }
+            val code = started.waitFor()
+            if (code != 0) throw GradleException("E2E が失敗しました（報告: frontend/build/e2e-report、アプリのログ: ${log.absolutePath}）")
+        } finally {
+            app?.let {
+                it.destroy()
+                if (!it.waitFor(45, java.util.concurrent.TimeUnit.SECONDS)) it.destroyForcibly()
+            }
+            ProcessBuilder("docker", "rm", "-f", "-v", container).redirectErrorStream(true).start().apply {
+                inputStream.readAllBytes()
+                waitFor()
+            }
+        }
+    }
+}

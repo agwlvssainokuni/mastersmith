@@ -16,6 +16,7 @@
 
 import {
   AppShell,
+  useAppShell,
   getInitials,
   type MenuItem,
   type SidebarNavItem,
@@ -46,6 +47,15 @@ import {
 } from './navigation'
 import { useShell } from './ShellContext'
 import { WorkRoleSwitcher } from './WorkRoleSwitcher'
+
+/** 幅が狭くなったら（最初から狭いときも）サイドバーを畳む。開くのは利用者が選べる（UI-901 の横のはみ出しを避ける）。 */
+function CollapseWhenNarrow({ narrow }: { narrow: boolean }) {
+  const { setCollapsed } = useAppShell()
+  useEffect(() => {
+    if (narrow) setCollapsed(true)
+  }, [narrow, setCollapsed])
+  return null
+}
 
 function useNarrow(): boolean {
   const query = '(max-width: 767.98px)'
@@ -241,6 +251,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         },
       }}
     >
+      <CollapseWhenNarrow narrow={narrow} />
       {narrow && (
         <div className="ms-workrole-narrow">
           <WorkRoleSwitcher />

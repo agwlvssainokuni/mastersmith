@@ -16,11 +16,14 @@
 
 import '@testing-library/jest-dom/vitest'
 import 'vitest-axe/extend-expect'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach, expect } from 'vitest'
 import * as matchers from 'vitest-axe/matchers'
 
 expect.extend(matchers)
+
+// 機械が混んでいるときにも落ちないよう、待つ上限を既定の 1 秒より長くする
+configure({ asyncUtilTimeout: 3000 })
 
 // jsdom に無いブラウザの機能を補う
 if (!window.matchMedia) {

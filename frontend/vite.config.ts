@@ -45,6 +45,7 @@ export default defineConfig({
     testTimeout: 20000,
     coverage: {
       provider: 'v8',
+      reporter: ['text', 'html', 'json-summary'],
       include: ['src/**'],
       exclude: ['src/main.tsx', 'src/**/*.test.{ts,tsx}', 'src/test/**', 'src/**/*.d.ts'],
       thresholds: { lines: 80, statements: 80, branches: 70 },

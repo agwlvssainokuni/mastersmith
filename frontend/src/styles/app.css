@@ -19,6 +19,11 @@ body {
   margin: 0;
 }
 
+/* 文の中のリンク（ブラウザの既定の色はダークのテーマでコントラストが足りない。UI-903 の文字用の色を使う） */
+a {
+  color: var(--color-primary-emphasis-text);
+}
+
 .ms-visually-hidden {
   position: absolute;
   width: 1px;
@@ -186,6 +191,12 @@ body {
   cursor: pointer;
   padding: 0.25rem;
   text-align: left;
+}
+
+/* 押せる大きさを 24px 以上にする（WCAG 2.5.8。文字が小さい組でも満たす） */
+.ms-tree-toggle {
+  min-width: 24px;
+  min-height: 24px;
 }
 
 .ms-tree-spacer {
