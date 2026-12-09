@@ -26,7 +26,8 @@ gitleaks git --pre-commit --staged --no-banner --redact -c .gitleaks.toml .
 
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 if echo "$staged" | grep -qE '^(backend/|build\.gradle\.kts|settings\.gradle\.kts)'; then
-  ./gradlew -q :backend:spotlessCheck
+  # フックの環境（GIT_INDEX_FILE など）を共有の Gradle のデーモンに持ち込まない
+  env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE -u GIT_PREFIX ./gradlew --no-daemon -q :backend:spotlessCheck
 fi
 front=$(echo "$staged" | grep -E '^frontend/' | grep -vE '^frontend/(lint/)?package-lock\.json$' | sed 's#^frontend/##' || true)
 if [ -n "$front" ]; then

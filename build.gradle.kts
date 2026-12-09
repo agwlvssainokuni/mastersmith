@@ -23,7 +23,10 @@ plugins {
 // ---- 1コマンドの検査（PLT-090・PLT-091）。段を順に流し、失敗したら後ろの段を流さない ----
 
 fun run(vararg command: String): String {
-    val process = ProcessBuilder(*command).directory(rootDir).redirectErrorStream(true).start()
+    val builder = ProcessBuilder(*command).directory(rootDir).redirectErrorStream(true)
+    // git のフックから起きたデーモンが持つ git の環境変数を、呼ぶ道具に渡さない（別のリポジトリの索引を見てしまう）
+    listOf("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX").forEach { builder.environment().remove(it) }
+    val process = builder.start()
     val out = process.inputStream.bufferedReader().readText()
     if (process.waitFor() != 0) {
         throw GradleException("${command.joinToString(" ")} が失敗しました:\n$out")
