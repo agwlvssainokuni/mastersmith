@@ -34,7 +34,7 @@ fun run(vararg command: String): String {
     return out
 }
 
-val verifyPrepare by tasks.registering {
+val verifyPrepare = tasks.register("verifyPrepare") {
     group = "verification"
     description = "0: 道具の確認（Node 26・npm・git）と、サブモジュールの中身が変わっていないこと"
     doLast {
@@ -61,7 +61,7 @@ val licenseHeaderTargets = listOf("frontend/src", "frontend/index.html", "fronte
     "frontend/playwright.config.ts")
 val licenseExtensions = setOf("ts", "tsx", "js", "mjs", "cjs", "css", "html", "svg", "py")
 
-val verifyLicense by tasks.registering {
+val verifyLicense = tasks.register("verifyLicense") {
     group = "verification"
     description = "3: 画面のファイルのライセンスヘッダーと、自作の SVG の中身"
     doLast {
@@ -92,48 +92,48 @@ val verifyLicense by tasks.registering {
     }
 }
 
-val verifyFormat by tasks.registering {
+val verifyFormat = tasks.register("verifyFormat") {
     group = "verification"
     description = "1: フォーマット（Spotless・Prettier）"
     dependsOn(verifyPrepare, ":backend:spotlessCheck", ":backend:frontendFormatCheck")
 }
 
-val verifyLint by tasks.registering {
+val verifyLint = tasks.register("verifyLint") {
     group = "verification"
     description = "2: リンタ（oxlint・ESLint・Stylelint）"
     dependsOn(":backend:frontendLint", ":backend:frontendEslint", ":backend:frontendStylelint")
     mustRunAfter(verifyFormat)
 }
 
-val verifyBuild by tasks.registering {
+val verifyBuild = tasks.register("verifyBuild") {
     group = "verification"
     description = "4: ビルド（Java のコンパイル・画面の型の検査と Vite のビルド）"
     dependsOn(":backend:compileTestJava", ":backend:frontendBuild")
     mustRunAfter(verifyLicense)
 }
 
-val verifyUnitTest by tasks.registering {
+val verifyUnitTest = tasks.register("verifyUnitTest") {
     group = "verification"
     description = "5: 単体テスト（JUnit・Vitest）"
     dependsOn(":backend:test", ":backend:frontendTest")
     mustRunAfter(verifyBuild)
 }
 
-val verifyIntegrationTest by tasks.registering {
+val verifyIntegrationTest = tasks.register("verifyIntegrationTest") {
     group = "verification"
     description = "6: 結合テスト（Spring・H2・対象DB の3種類のコンテナ・SMTP）"
     dependsOn(":backend:integrationTest")
     mustRunAfter(verifyUnitTest)
 }
 
-val verifyCoverage by tasks.registering {
+val verifyCoverage = tasks.register("verifyCoverage") {
     group = "verification"
     description = "7: カバレッジ（JaCoCo の単体＋結合。全体とすべてのパッケージごとに行 80%・分岐 70%。画面は全体で行 80%・分岐 70%）"
     dependsOn(":backend:coverageCheck", ":backend:frontendCoverage")
     mustRunAfter(verifyIntegrationTest)
 }
 
-val verifySecurity by tasks.registering {
+val verifySecurity = tasks.register("verifySecurity") {
     group = "verification"
     description = "8: 安全の検査（SpotBugs＋FindSecBugs・OSV-Scanner・Gitleaks）"
     dependsOn(":backend:spotbugsGate")
@@ -179,7 +179,7 @@ val verifySecurity by tasks.registering {
     }
 }
 
-val verifyArtifact by tasks.registering {
+val verifyArtifact = tasks.register("verifyArtifact") {
     group = "verification"
     description = "9: 成果物（実行可能 WAR の中身・JSON Schema の一致・移行の数・素材の一致）"
     dependsOn(":backend:bootWar")

@@ -91,7 +91,7 @@ val uiKitDir = rootProject.file("vendor/make-you-chic-ui")
 val frontendDir = rootProject.file("frontend")
 val npm = if (System.getProperty("os.name").lowercase().contains("windows")) "npm.cmd" else "npm"
 
-val uiKitInstall by tasks.registering(Exec::class) {
+val uiKitInstall = tasks.register<Exec>("uiKitInstall") {
     group = "frontend"
     description = "make-you-chic-ui の依存を lockfile どおりに入れる"
     workingDir = uiKitDir
@@ -100,7 +100,7 @@ val uiKitInstall by tasks.registering(Exec::class) {
     outputs.dir(uiKitDir.resolve("node_modules"))
 }
 
-val uiKitBuild by tasks.registering(Exec::class) {
+val uiKitBuild = tasks.register<Exec>("uiKitBuild") {
     group = "frontend"
     description = "make-you-chic-ui をビルドする"
     dependsOn(uiKitInstall)
@@ -111,7 +111,7 @@ val uiKitBuild by tasks.registering(Exec::class) {
     outputs.dir(uiKitDir.resolve("packages/make-you-chic-ui/dist"))
 }
 
-val frontendInstall by tasks.registering(Exec::class) {
+val frontendInstall = tasks.register<Exec>("frontendInstall") {
     group = "frontend"
     description = "画面の依存を lockfile どおりに入れる"
     dependsOn(uiKitBuild)
@@ -122,7 +122,7 @@ val frontendInstall by tasks.registering(Exec::class) {
     outputs.dir(frontendDir.resolve("node_modules"))
 }
 
-val frontendBuild by tasks.registering(Exec::class) {
+val frontendBuild = tasks.register<Exec>("frontendBuild") {
     group = "frontend"
     description = "画面をビルドする（型の検査と Vite のビルド）"
     dependsOn(frontendInstall)
@@ -136,7 +136,7 @@ val frontendBuild by tasks.registering(Exec::class) {
     outputs.dir(frontendDir.resolve("dist"))
 }
 
-val frontendTest by tasks.registering(Exec::class) {
+val frontendTest = tasks.register<Exec>("frontendTest") {
     group = "verification"
     description = "画面の単体テスト（Vitest）"
     dependsOn(frontendInstall)
@@ -144,7 +144,7 @@ val frontendTest by tasks.registering(Exec::class) {
     commandLine(npm, "test")
 }
 
-val frontendCoverage by tasks.registering(Exec::class) {
+val frontendCoverage = tasks.register<Exec>("frontendCoverage") {
     group = "verification"
     description = "画面のカバレッジ（@vitest/coverage-v8。全体で行・文 80%、分岐 70%。PLT-092）"
     dependsOn(frontendInstall)
@@ -212,7 +212,7 @@ tasks.test {
     }
 }
 
-val integrationTest by tasks.registering(Test::class) {
+val integrationTest = tasks.register<Test>("integrationTest") {
     description = "結合テスト（名前が IT で終わるクラス）を流す"
     group = "verification"
     testClassesDirs = sourceSets.test.get().output.classesDirs
@@ -248,7 +248,7 @@ val integrationTest by tasks.registering(Test::class) {
 }
 
 // 内部DB を PostgreSQL にした結合テスト（必要なときに明示して流す。verify・CI の通常の実行には入れない。PLT-091）
-val internalDbPostgresTest by tasks.registering(Test::class) {
+val internalDbPostgresTest = tasks.register<Test>("internalDbPostgresTest") {
     description = "内部DB を PostgreSQL にした結合テスト（タグ internal-db-postgres）"
     group = "verification"
     testClassesDirs = sourceSets.test.get().output.classesDirs
@@ -296,7 +296,7 @@ spotless {
     }
 }
 
-val frontendFormatCheck by tasks.registering(Exec::class) {
+val frontendFormatCheck = tasks.register<Exec>("frontendFormatCheck") {
     group = "verification"
     description = "画面のフォーマット（Prettier）を確かめる"
     dependsOn(frontendInstall)
@@ -304,7 +304,7 @@ val frontendFormatCheck by tasks.registering(Exec::class) {
     commandLine(npm, "run", "format:check")
 }
 
-val frontendLintInstall by tasks.registering(Exec::class) {
+val frontendLintInstall = tasks.register<Exec>("frontendLintInstall") {
     group = "frontend"
     description = "画面の ESLint・Stylelint を lockfile どおりに入れる（frontend/lint。TypeScript 6 とともに分けて置く）"
     workingDir = frontendDir.resolve("lint")
@@ -313,7 +313,7 @@ val frontendLintInstall by tasks.registering(Exec::class) {
     outputs.dir(frontendDir.resolve("lint/node_modules"))
 }
 
-val frontendLint by tasks.registering(Exec::class) {
+val frontendLint = tasks.register<Exec>("frontendLint") {
     group = "verification"
     description = "画面のリンタ（oxlint）"
     dependsOn(frontendInstall)
@@ -321,7 +321,7 @@ val frontendLint by tasks.registering(Exec::class) {
     commandLine(npm, "run", "lint")
 }
 
-val frontendEslint by tasks.registering(Exec::class) {
+val frontendEslint = tasks.register<Exec>("frontendEslint") {
     group = "verification"
     description = "画面のリンタ（ESLint。フックの決まり）"
     dependsOn(frontendInstall, frontendLintInstall)
@@ -329,7 +329,7 @@ val frontendEslint by tasks.registering(Exec::class) {
     commandLine(npm, "run", "eslint")
 }
 
-val frontendStylelint by tasks.registering(Exec::class) {
+val frontendStylelint = tasks.register<Exec>("frontendStylelint") {
     group = "verification"
     description = "画面のリンタ（Stylelint）"
     dependsOn(frontendLintInstall)
@@ -344,7 +344,7 @@ jacoco {
 
 val coverageExcludes = listOf("**/MasterSmithApplication*", "**/*Properties.class", "**/*Properties$*.class")
 
-val coverageReport by tasks.registering(JacocoReport::class) {
+val coverageReport = tasks.register<JacocoReport>("coverageReport") {
     group = "verification"
     description = "単体と結合のカバレッジの報告"
     executionData(tasks.test.get(), integrationTest.get())
@@ -358,7 +358,7 @@ val coverageReport by tasks.registering(JacocoReport::class) {
 }
 
 // verifyQuick の参考値（単体テストの記録だけ。判定しない。PLT-091）
-val coverageQuickReport by tasks.registering(JacocoReport::class) {
+val coverageQuickReport = tasks.register<JacocoReport>("coverageQuickReport") {
     group = "verification"
     description = "単体テストだけのカバレッジの参考値（build/reports/jacoco/quick）"
     executionData(tasks.test.get())
@@ -387,7 +387,7 @@ val coverageQuickReport by tasks.registering(JacocoReport::class) {
     }
 }
 
-val coverageCheck by tasks.registering(JacocoCoverageVerification::class) {
+val coverageCheck = tasks.register<JacocoCoverageVerification>("coverageCheck") {
     group = "verification"
     description = "カバレッジの下限（全体とパッケージごとに行 80%・分岐 70%）"
     dependsOn(coverageReport)
@@ -425,7 +425,7 @@ tasks.named<com.github.spotbugs.snom.SpotBugsTask>("spotbugsMain") {
 }
 
 // 確からしさ 1（High）か、パターンが SQL_・PREDICTABLE_RANDOM・SMTP_HEADER_INJECTION の指摘で失敗にする。ほかは警告だけ
-val spotbugsGate by tasks.registering {
+val spotbugsGate = tasks.register("spotbugsGate") {
     group = "verification"
     description = "SpotBugs の指摘のうち統合を止めるものがあれば失敗にする"
     dependsOn("spotbugsMain")
