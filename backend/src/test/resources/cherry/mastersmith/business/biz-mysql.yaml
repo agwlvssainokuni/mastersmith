@@ -1,0 +1,106 @@
+version: 2
+menus: []
+schemas:
+  biz:
+    label: { ja: 業務, en: Business }
+    tables:
+      items:
+        label: { ja: 品目, en: Items }
+        view: false
+        primaryKey: [id]
+        foreignKeys: []
+        columns:
+          id:
+            label: { ja: 番号, en: ID }
+            dbType: { name: bigint unsigned, nullable: false }
+            formPart: number
+            search: { enabled: true, operator: RANGE, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          name:
+            label: { ja: 名前, en: Name }
+            dbType: { name: varchar, length: 200, nullable: true }
+            formPart: text
+            search: { enabled: true, operator: CONTAINS, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations: []
+          dt:
+            label: { ja: 日時, en: DT }
+            dbType: { name: datetime(3), nullable: true }
+            formPart: datetime
+            search: { enabled: true, operator: RANGE, collapsed: false }
+            list: { visible: true, order: 3, sortable: true }
+            detail: { visible: true }
+            validations: []
+          dt0:
+            label: { ja: 日時0, en: DT0 }
+            dbType: { name: datetime, nullable: true }
+            formPart: datetime
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 4, sortable: true }
+            detail: { visible: true }
+            validations: []
+          ts:
+            label: { ja: 時点, en: TS }
+            dbType: { name: timestamp, nullable: true }
+            formPart: datetime
+            search: { enabled: true, operator: EQUALS, collapsed: false }
+            list: { visible: true, order: 5, sortable: true }
+            detail: { visible: true }
+            validations: []
+          flag:
+            label: { ja: 印, en: Flag }
+            dbType: { name: tinyint(1), nullable: true }
+            formPart: checkbox
+            search: { enabled: true, operator: CHOICE, collapsed: false }
+            list: { visible: true, order: 6, sortable: true }
+            detail: { visible: true }
+            validations: []
+          d:
+            label: { ja: 日付, en: D }
+            dbType: { name: date, nullable: true }
+            formPart: date
+            search: { enabled: true, operator: EQUALS, collapsed: false }
+            list: { visible: true, order: 7, sortable: true }
+            detail: { visible: true }
+            validations: []
+          t:
+            label: { ja: 時刻, en: T }
+            dbType: { name: time, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 8, sortable: true }
+            detail: { visible: true }
+            validations: []
+          price:
+            label: { ja: 価格, en: Price }
+            dbType: { name: decimal, precision: 10, scale: 2, nullable: true }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 9, sortable: true }
+            detail: { visible: true }
+            validations: []
+      bad:
+        label: { ja: 不正, en: Bad }
+        view: false
+        primaryKey: [id]
+        foreignKeys: []
+        columns:
+          id:
+            label: { ja: 番号, en: ID }
+            dbType: { name: int, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          flag:
+            label: { ja: 印, en: Flag }
+            dbType: { name: tinyint(1), nullable: true }
+            formPart: checkbox
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations: []

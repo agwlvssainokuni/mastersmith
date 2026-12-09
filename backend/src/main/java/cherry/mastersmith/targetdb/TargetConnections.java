@@ -146,6 +146,9 @@ public class TargetConnections implements DisposableBean {
                 props.setProperty("allowLoadLocalInfile", "false");
                 props.setProperty("allowUrlInLocalInfile", "false");
                 props.setProperty("useAffectedRows", "false");
+                // 時点の値を JVM のタイムゾーンで変換しない（セッションは UTC。BIZ-076）
+                props.setProperty("connectionTimeZone", "UTC");
+                props.setProperty("forceConnectionTimeZoneToSession", "false");
             }
             case MARIADB -> {
                 props.setProperty("connectTimeout", Long.toString(connectMillis));
@@ -156,6 +159,8 @@ public class TargetConnections implements DisposableBean {
             case POSTGRESQL -> {
                 props.setProperty("connectTimeout", Long.toString(Math.max(1, (connectMillis + 999) / 1000)));
                 props.setProperty("socketTimeout", Long.toString(Math.max(1, (socketTimeout.toMillis() + 999) / 1000)));
+                // 文字の値を型の決まっていない値として送り、uuid などの列とも比べられるようにする
+                props.setProperty("stringtype", "unspecified");
             }
         }
         config.setDataSourceProperties(props);

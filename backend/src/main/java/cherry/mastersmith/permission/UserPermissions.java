@@ -28,7 +28,8 @@ import org.springframework.stereotype.Component;
 public class UserPermissions {
 
     /** 1回の要求の中で使う、作業ロールと DSL の組。 */
-    public record Snapshot(WorkRoleResolver.RoleRef workRole, Map<Target, Setting> settings, DslModel model) {
+    public record Snapshot(
+            WorkRoleResolver.RoleRef workRole, Map<Target, Setting> settings, DslModel model, String dslHash) {
 
         /** 対象の実効の値（DSL に無ければ不可）。 */
         public Effective effective(Target target) {
@@ -53,7 +54,8 @@ public class UserPermissions {
     public Snapshot snapshot(long userId) {
         WorkRoleResolver.RoleRef workRole = resolver.resolve(userId).current();
         Map<Target, Setting> settings = workRole == null ? Map.of() : permissions.settings(workRole.roleId());
-        return new Snapshot(workRole, settings, applied.model().orElse(null));
+        AppliedDsl.State state = applied.state();
+        return new Snapshot(workRole, settings, state.model(), state.model() == null ? null : state.hash());
     }
 
     /** 対象が DSL にあるか。 */
