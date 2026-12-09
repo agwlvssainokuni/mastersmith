@@ -28,7 +28,7 @@ import { api } from '../../shared/api/apiClient'
 export type TimeZoneState =
   | { status: 'loading' }
   | { status: 'failed' }
-  | { status: 'ready'; zone: string; storedUnusable: boolean }
+  | { status: 'ready'; zone: string; storedUnusable: boolean; usesBrowser: boolean }
 
 interface TimeZoneValue {
   state: TimeZoneState
@@ -65,9 +65,12 @@ export function browserZone(): string {
 export function resolveZone(stored: string | null | undefined): {
   zone: string
   storedUnusable: boolean
+  /** 保存の値が無く、ブラウザのタイムゾーンを使う（UI-410 の案内の出し分け）。 */
+  usesBrowser: boolean
 } {
-  if (stored && isValidZone(stored)) return { zone: stored, storedUnusable: false }
-  return { zone: browserZone(), storedUnusable: Boolean(stored) }
+  if (stored && isValidZone(stored))
+    return { zone: stored, storedUnusable: false, usesBrowser: false }
+  return { zone: browserZone(), storedUnusable: Boolean(stored), usesBrowser: !stored }
 }
 
 /** ログイン中になったときに1回だけプリファレンスを読む。 */

@@ -21,6 +21,7 @@ import { missingKeys } from './i18n/registry'
 import {
   currentAdminItem,
   currentBusinessId,
+  isAdminTimePath,
   nodeIcon,
   nodeLabel,
   prune,
@@ -83,6 +84,17 @@ describe('navigation', () => {
     expect(nodeLabel(node('x', { label: { ja: ' ', en: 'E' } }), 'ja', '-')).toBe('E')
     expect(nodeIcon(leaf)).toBe('table')
     expect(nodeIcon(node('g', { icon: 'Home' }))).toBe('folder')
+    // 仕様の順: 移れないまとまりでも tableKind が先（UI-102）
+    expect(nodeIcon(node('g', { tableKind: 'TABLE' }))).toBe('table')
+    expect(nodeIcon(node('g', { tableKind: 'VIEW' }))).toBe('view')
+    expect(nodeIcon(node('g', { icon: 'list', tableKind: 'VIEW' }))).toBe('view')
+    expect(
+      nodeIcon(node('l', { table: { schemaName: 's', tableName: 't' }, navigable: true })),
+    ).toBe('list')
+    expect(isAdminTimePath('/admin/users/')).toBe(true)
+    expect(isAdminTimePath('/admin/dsl')).toBe(true)
+    expect(isAdminTimePath('/admin/roles')).toBe(false)
+    expect(isAdminTimePath('/admin/users/x')).toBe(false)
     const tree = prune([node('0', { items: [leaf, node('0.1')] }), node('1')])
     expect(tree).toHaveLength(1)
     expect(tree[0].items).toHaveLength(1)

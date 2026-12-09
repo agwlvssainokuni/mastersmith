@@ -37,12 +37,21 @@ export interface WorkRoleData {
   current: { roleId: number; name: string } | null
 }
 
+export type WorkRoleOutcome = 'switched' | 'rejected' | 'failed'
+
 interface ShellValue {
   navigation: Loadable<Navigation>
   workRole: Loadable<WorkRoleData>
   reloadAll: () => void
-  /** 作業ロールの切り替え・拒否の後（業務のメニューの失敗は木を捨てる扱いにする）。 */
-  afterWorkRoleChange: (switched: boolean) => void
+  /** 作業ロールの切り替えが成功した回数（成功したときだけ移る画面が見る。UI-447）。 */
+  switchedCount: number
+  /**
+   * 作業ロールの切り替えを送った後（UI-123）。
+   * - switched: 作業ロール・業務のメニュー・結び付く画面を読み直す（業務のメニューの失敗は木を捨てる）。
+   * - rejected: switched と同じく読み直す（割り当てが変わった可能性があるため）。
+   * - failed: 作業ロールだけを読み直す（業務の記憶は消さない）。
+   */
+  afterWorkRoleChange: (outcome: WorkRoleOutcome) => void
 }
 
 const ShellContext = createContext<ShellValue | null>(null)
@@ -54,6 +63,9 @@ export function ShellDataProvider({ children }: { children: ReactNode }) {
   const [navigation, setNavigation] = useState<Loadable<Navigation>>({ status: 'loading' })
   const [workRole, setWorkRole] = useState<Loadable<WorkRoleData>>({ status: 'loading' })
   const [trigger, setTrigger] = useState(0)
+  // 作業ロールだけを読み直すきっかけ
+  const [roleTrigger, setRoleTrigger] = useState(0)
+  const [switchedCount, setSwitchedCount] = useState(0)
   const navSeq = useRef(0)
   const roleSeq = useRef(0)
   const dropOnFailure = useRef(true)
@@ -62,7 +74,6 @@ export function ShellDataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (auth.status !== 'loggedIn' || onLogout) return
     const navId = ++navSeq.current
-    const roleId = ++roleSeq.current
     setNavigation((prev) => ({ status: 'loading', data: prev.data }))
     void api<Navigation>('GET', '/api/me/navigation').then((r) => {
       if (navId !== navSeq.current) return
@@ -76,6 +87,11 @@ export function ShellDataProvider({ children }: { children: ReactNode }) {
         )
       }
     })
+  }, [auth, location.pathname, location.search, trigger, onLogout])
+
+  useEffect(() => {
+    if (auth.status !== 'loggedIn' || onLogout) return
+    const roleId = ++roleSeq.current
     void api<WorkRoleData>('GET', '/api/me/work-role').then((r) => {
       if (roleId !== roleSeq.current) return
       if (r.ok) setWorkRole({ status: 'ready', data: r.data })
@@ -84,7 +100,7 @@ export function ShellDataProvider({ children }: { children: ReactNode }) {
           prev.data ? { status: 'ready', data: prev.data } : { status: 'failed' },
         )
     })
-  }, [auth, location.pathname, location.search, trigger, onLogout])
+  }, [auth, location.pathname, location.search, trigger, roleTrigger, onLogout])
 
   useEffect(() => {
     if (auth.status !== 'loggedIn') {
@@ -96,16 +112,21 @@ export function ShellDataProvider({ children }: { children: ReactNode }) {
 
   const reloadAll = useCallback(() => setTrigger((n) => n + 1), [])
   const afterWorkRoleChange = useCallback(
-    (switched: boolean) => {
-      if (switched) dropOnFailure.current = true
+    (outcome: WorkRoleOutcome) => {
+      if (outcome === 'failed') {
+        setRoleTrigger((n) => n + 1)
+        return
+      }
+      dropOnFailure.current = true
       bumpWorkRole()
       setTrigger((n) => n + 1)
+      if (outcome === 'switched') setSwitchedCount((n) => n + 1)
     },
     [bumpWorkRole],
   )
   const value = useMemo(
-    () => ({ navigation, workRole, reloadAll, afterWorkRoleChange }),
-    [navigation, workRole, reloadAll, afterWorkRoleChange],
+    () => ({ navigation, workRole, reloadAll, switchedCount, afterWorkRoleChange }),
+    [navigation, workRole, reloadAll, switchedCount, afterWorkRoleChange],
   )
   return <ShellContext.Provider value={value}>{children}</ShellContext.Provider>
 }

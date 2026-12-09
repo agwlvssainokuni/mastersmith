@@ -35,6 +35,7 @@ import {
   type ThemeSetting,
 } from '../display/displaySettings'
 import { I18nProvider } from '../i18n/I18nContext'
+import { clearExpanded } from '../shell/navigation'
 import { isLanguage, type Language } from '../i18n/types'
 import {
   setLanguageProvider,
@@ -61,6 +62,8 @@ interface AppStateValue {
   settings: DisplaySettings
   /** ログイン前の言語の切り替え（ブラウザの言語の値だけを書き換える）。 */
   setAnonymousLanguage: (language: Language) => void
+  /** ブラウザの保存の値を読み直してログイン前の値に当てる（登録の完了の後など。UI-061・UI-062）。 */
+  reloadStoredSettings: () => void
   /** 保存の成功などで利用者の値を書き換える。 */
   updateUser: (user: Partial<SessionUser>) => void
   setPreview: (preview: Preview | null) => void
@@ -112,6 +115,8 @@ export function AppStateProvider({
           })
         },
         onSessionLost: () => {
+          // 未ログインになったら（ログアウトに限らず）サイドバーの開閉の保存を消す（UI-108）
+          clearExpanded()
           setAuth((prev) => {
             if (prev.status === 'loggedIn') setAuthEpoch((n) => n + 1)
             return { status: 'loggedOut' }
@@ -158,6 +163,7 @@ export function AppStateProvider({
     saveStored({ language })
     setAnonymous((prev) => ({ ...prev, language }))
   }, [])
+  const reloadStoredSettings = useCallback(() => setAnonymous(anonymousSettings()), [])
   const updateUser = useCallback((user: Partial<SessionUser>) => {
     setAuth((prev) => {
       if (prev.status !== 'loggedIn') return prev
@@ -176,6 +182,7 @@ export function AppStateProvider({
       bumpWorkRole,
       settings,
       setAnonymousLanguage,
+      reloadStoredSettings,
       updateUser,
       setPreview,
     }),
@@ -190,6 +197,7 @@ export function AppStateProvider({
       settings.theme,
       settings.fontSize,
       setAnonymousLanguage,
+      reloadStoredSettings,
       updateUser,
     ],
   )

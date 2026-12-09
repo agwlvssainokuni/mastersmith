@@ -15,6 +15,7 @@
  */
 
 import {
+  Alert,
   AppShell,
   useAppShell,
   getInitials,
@@ -31,12 +32,14 @@ import { useI18n } from '../i18n/I18nContext'
 import { AdminForbidden } from '../pages/AdminForbidden'
 import { useAppState } from '../session/AppStateContext'
 import { markLogoutIntent } from '../session/logoutIntent'
+import { useDisplayTimeZone } from '../time/DisplayTimeZone'
 import {
   ADMIN_ITEMS,
   allIds,
   ancestorsOf,
   currentAdminItem,
   currentBusinessId,
+  isAdminTimePath,
   loadExpanded,
   nodeIcon,
   nodeLabel,
@@ -78,6 +81,23 @@ function useNarrow(): boolean {
     return () => media.removeEventListener?.('change', listener)
   }, [])
   return narrow
+}
+
+/**
+ * 表示のタイムゾーンを読み込めなかったときの帯（UI-082）。管理の画面の上に1か所だけ出す。
+ * 業務データの画面は画面の中に同じ帯を持つ（UI-410）ため、ここでは出さない。
+ */
+function AdminZoneBanner() {
+  const { t } = useI18n()
+  const { state, reload } = useDisplayTimeZone()
+  if (state.status !== 'failed') return null
+  return (
+    <div style={{ marginBottom: '1rem' }}>
+      <Alert variant="warning" action={{ label: t('displayTime.reload'), onClick: reload }}>
+        {t('displayTime.loadFailed')}
+      </Alert>
+    </div>
+  )
 }
 
 /** アプリシェル（UI-010・UI-011）。 */
@@ -260,7 +280,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
       {forbiddenPath === location.pathname ? (
         <AdminForbidden pathname={location.pathname} />
       ) : (
-        children
+        <>
+          {auth.status === 'loggedIn' && auth.user.admin && isAdminTimePath(location.pathname) && (
+            <AdminZoneBanner />
+          )}
+          {children}
+        </>
       )}
     </AppShell>
   )

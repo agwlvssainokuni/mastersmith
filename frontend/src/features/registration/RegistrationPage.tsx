@@ -51,7 +51,7 @@ function tokenFromHash(hash: string): string | null {
 /** 登録（招待から。UI-170〜UI-177）。トークンは画面のメモリだけに持つ。 */
 export function RegistrationPage() {
   const { t } = useI18n()
-  const { auth, setPreview } = useAppState()
+  const { auth, setPreview, reloadStoredSettings } = useAppState()
   const location = useLocation()
   const navigate = useNavigate()
   const [token] = useState(() => tokenFromHash(location.hash))
@@ -155,6 +155,8 @@ export function RegistrationPage() {
     setBusy(false)
     if (r.ok) {
       saveStored(display)
+      // ログインの画面を保存した値（招待の言語など）で描くため、ログイン前の値を読み直す
+      reloadStoredSettings()
       giveLoginHandoff(email)
       navigate('/login', { replace: true })
     } else if (r.status === 404 && r.problem.code === 'REGISTRATION_LINK_INVALID') {

@@ -151,6 +151,47 @@ export function refreshSession(): Promise<Session | null> {
   return refreshing
 }
 
+/** 応答の状態と code（判定に使う）。 */
+interface Outcome {
+  status: number
+  code: string | undefined
+}
+
+/**
+ * 送信と、api・apiResponse で共通の後処理（判定は1か所）。
+ * - 401 / AUTHENTICATION_REQUIRED は更新して1回だけ送り直し、送り直しでまた 401 なら未ログインにする（AUTH-124）。
+ * - /api/admin/ の 403 / ACCESS_DENIED は権限が無い表示を知らせ、ログイン状態を読み直す（UI-041）。
+ */
+async function exchange<R>(
+  method: string,
+  path: string,
+  body: unknown,
+  headers: Record<string, string>,
+  read: (response: Response) => Promise<R>,
+  outcome: (result: R) => Outcome,
+): Promise<R> {
+  const bare = pathOf(path)
+  const isPublic = PUBLIC_PATHS.has(bare)
+  const pathname = typeof window === 'undefined' ? '' : window.location.pathname
+  const unauthorized = (o: Outcome) => o.status === 401 && o.code === 'AUTHENTICATION_REQUIRED'
+  let result = await read(await send(method, path, body, headers, !isPublic))
+  if (!isPublic && unauthorized(outcome(result))) {
+    const session = await refreshSession()
+    if (!session) return result
+    result = await read(await send(method, path, body, headers, true))
+    if (unauthorized(outcome(result))) {
+      accessToken = null
+      listeners.forEach((l) => l.onSessionLost?.())
+    }
+  }
+  const last = outcome(result)
+  if (last.status === 403 && last.code === 'ACCESS_DENIED' && bare.startsWith('/api/admin/')) {
+    listeners.forEach((l) => l.onAdminForbidden?.(pathname))
+    void refreshSession()
+  }
+  return result
+}
+
 /** API を呼ぶ。401 / AUTHENTICATION_REQUIRED は更新して1回だけ送り直す（AUTH-124）。 */
 export async function api<T = unknown>(
   method: string,
@@ -158,39 +199,11 @@ export async function api<T = unknown>(
   body?: unknown,
   headers: Record<string, string> = {},
 ): Promise<ApiResult<T>> {
-  const bare = pathOf(path)
-  const isPublic = PUBLIC_PATHS.has(bare)
-  const pathname = typeof window === 'undefined' ? '' : window.location.pathname
   try {
-    let result = await toResult<T>(await send(method, path, body, headers, !isPublic))
-    if (
-      !isPublic &&
-      !result.ok &&
-      result.status === 401 &&
-      result.problem.code === 'AUTHENTICATION_REQUIRED'
-    ) {
-      const session = await refreshSession()
-      if (!session) return result
-      result = await toResult<T>(await send(method, path, body, headers, true))
-      if (
-        !result.ok &&
-        result.status === 401 &&
-        result.problem.code === 'AUTHENTICATION_REQUIRED'
-      ) {
-        accessToken = null
-        listeners.forEach((l) => l.onSessionLost?.())
-      }
-    }
-    if (
-      !result.ok &&
-      result.status === 403 &&
-      result.problem.code === 'ACCESS_DENIED' &&
-      bare.startsWith('/api/admin/')
-    ) {
-      listeners.forEach((l) => l.onAdminForbidden?.(pathname))
-      void refreshSession()
-    }
-    return result
+    return await exchange(method, path, body, headers, toResult<T>, (r) => ({
+      status: r.status,
+      code: r.ok ? undefined : r.problem.code,
+    }))
   } catch {
     return { ok: false, status: 0, problem: {}, networkError: true }
   }
@@ -216,7 +229,21 @@ export async function logout(): Promise<void> {
   }
 }
 
-/** 本文を JSON として読まずに応答を返す（ファイルの受け取り。401 の更新と送り直しは api と同じ）。通信の失敗は null。 */
+/** 失敗の応答の code（本文は読み残すため写しから読む）。読めなければ undefined。 */
+async function problemCode(response: Response): Promise<string | undefined> {
+  if (response.ok) return undefined
+  try {
+    const parsed: unknown = await response.clone().json()
+    return parsed && typeof parsed === 'object' ? (parsed as Problem).code : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * 本文を JSON として読まずに応答を返す（ファイルの受け取り）。
+ * 401 の更新と送り直し・送り直しでまた 401 のときの未ログイン・管理の 403 の扱いは api と同じ。通信の失敗は null。
+ */
 export async function apiResponse(
   method: string,
   path: string,
@@ -224,21 +251,15 @@ export async function apiResponse(
   headers: Record<string, string> = {},
 ): Promise<Response | null> {
   try {
-    let response = await send(method, path, body, headers, true)
-    if (response.status === 401) {
-      let code: string | undefined
-      try {
-        code = ((await response.clone().json()) as Problem).code
-      } catch {
-        code = undefined
-      }
-      if (code === 'AUTHENTICATION_REQUIRED') {
-        const session = await refreshSession()
-        if (!session) return response
-        response = await send(method, path, body, headers, true)
-      }
-    }
-    return response
+    const result = await exchange(
+      method,
+      path,
+      body,
+      headers,
+      async (response) => ({ response, code: await problemCode(response) }),
+      (r) => ({ status: r.response.status, code: r.code }),
+    )
+    return result.response
   } catch {
     return null
   }

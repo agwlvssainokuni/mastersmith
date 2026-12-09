@@ -209,6 +209,33 @@ describe('API の呼び出し', () => {
     expect((await apiResponse('GET', '/api/file-lost'))?.status).toBe(401)
     expect(onSessionLost).toHaveBeenCalledTimes(1)
   })
+
+  it('ファイルの受け取りでも、送り直してまた 401 ならセッションを失う', async () => {
+    mockApi({ 'GET /api/file': unauthorized, 'POST /api/auth/session/refresh': refreshed })
+    expect((await apiResponse('GET', '/api/file'))?.status).toBe(401)
+    expect(onSessionLost).toHaveBeenCalledTimes(1)
+    expect(hasAccessToken()).toBe(false)
+  })
+
+  it('ファイルの受け取りでも、管理の API の 403 は知らせてセッションを更新する', async () => {
+    const calls = mockApi({
+      'GET /api/admin/dsl/applied/file': { status: 403, body: { code: 'ACCESS_DENIED' } },
+      'GET /api/admin/other': { status: 403, body: { code: 'OTHER' } },
+      'GET /api/me/file': { status: 403, body: { code: 'ACCESS_DENIED' } },
+      'POST /api/auth/session/refresh': refreshed,
+    })
+    expect((await apiResponse('GET', '/api/me/file'))?.status).toBe(403)
+    expect((await apiResponse('GET', '/api/admin/other'))?.status).toBe(403)
+    expect(onAdminForbidden).not.toHaveBeenCalled()
+    const r = await apiResponse('GET', '/api/admin/dsl/applied/file')
+    expect(r?.status).toBe(403)
+    // 呼び出し元も本文を読める（判定は写しから読む）
+    expect(await r?.json()).toEqual({ code: 'ACCESS_DENIED' })
+    expect(onAdminForbidden).toHaveBeenCalledWith(window.location.pathname)
+    await vi.waitFor(() =>
+      expect(calls.some((c) => c.path === '/api/auth/session/refresh')).toBe(true),
+    )
+  })
 })
 
 describe('ファイルの保存', () => {

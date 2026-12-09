@@ -72,8 +72,9 @@ export function nodeLabel(node: NavNode, language: Language, untitled: string): 
 export function nodeIcon(node: NavNode): IconName {
   const icon = node.icon as IconName | null
   if (icon && (ALLOWED_ICONS as readonly string[]).includes(icon) && icon !== 'list') return icon
-  if (node.navigable && node.tableKind === 'TABLE') return 'table'
-  if (node.navigable && node.tableKind === 'VIEW') return 'view'
+  // 仕様の順のとおり、移れるかどうかより先に tableKind を見る
+  if (node.tableKind === 'TABLE') return 'table'
+  if (node.tableKind === 'VIEW') return 'view'
   if (!node.navigable || !node.table) return 'folder'
   return 'list'
 }
@@ -191,16 +192,32 @@ export function clearExpanded() {
   }
 }
 
-/** 管理の区画の項目（UI-104）。 */
-export const ADMIN_ITEMS: { id: string; labelKey: string; icon: IconName; path: string }[] = [
-  { id: 'dsl', labelKey: 'nav.admin.dsl', icon: 'edit', path: '/admin/dsl' },
+/**
+ * 管理の区画の項目（UI-104）。
+ * showsTimes は時刻を表示する管理の画面の印（表示のタイムゾーンの読み込みの失敗の帯を出す。UI-082）。
+ */
+export const ADMIN_ITEMS: {
+  id: string
+  labelKey: string
+  icon: IconName
+  path: string
+  showsTimes?: boolean
+}[] = [
+  { id: 'dsl', labelKey: 'nav.admin.dsl', icon: 'edit', path: '/admin/dsl', showsTimes: true },
   {
     id: 'invitations',
     labelKey: 'nav.admin.invitations',
     icon: 'mail',
     path: '/admin/invitations',
+    showsTimes: true,
   },
-  { id: 'users', labelKey: 'nav.admin.users', icon: 'user', path: '/admin/users' },
+  {
+    id: 'users',
+    labelKey: 'nav.admin.users',
+    icon: 'user',
+    path: '/admin/users',
+    showsTimes: true,
+  },
   { id: 'roles', labelKey: 'nav.admin.roles', icon: 'shield', path: '/admin/roles' },
   { id: 'groups', labelKey: 'nav.admin.groups', icon: 'users', path: '/admin/groups' },
   {
@@ -221,4 +238,10 @@ export function currentAdminItem(pathname: string) {
     }
   }
   return best
+}
+
+/** 時刻を表示する管理の画面の道か（道の完全な一致。UI-082）。 */
+export function isAdminTimePath(pathname: string): boolean {
+  const lower = pathname.toLowerCase().replace(/\/+$/, '')
+  return ADMIN_ITEMS.some((item) => item.showsTimes && item.path === lower)
 }

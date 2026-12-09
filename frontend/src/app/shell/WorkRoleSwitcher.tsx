@@ -16,11 +16,20 @@
 
 import { Button, Dropdown, useToast, type MenuItem } from 'make-you-chic-ui'
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { api } from '../../shared/api/apiClient'
 import { useI18n } from '../i18n/I18nContext'
 import { useUnsavedGuard } from '../unsaved/UnsavedGuard'
 import { useShell } from './ShellContext'
+
+/** 切り替えの拒否（UI-123）。ほかの失敗とは読み直しの範囲が違う。 */
+const REJECTIONS = new Set(['ROLE_NOT_ASSIGNED', 'ROLE_BUSY', 'VALIDATION_FAILED'])
+
+/** 業務データの作成・更新の画面か（UI-124 の確かめはこの画面だけ）。 */
+function isBusinessForm(pathname: string): boolean {
+  const lower = pathname.toLowerCase().replace(/\/+$/, '')
+  return lower === '/tables/new' || lower === '/tables/edit'
+}
 
 /** 作業ロールの切り替え（UI-120〜UI-124）。 */
 export function WorkRoleSwitcher() {
@@ -28,6 +37,7 @@ export function WorkRoleSwitcher() {
   const { workRole, afterWorkRoleChange } = useShell()
   const toast = useToast()
   const navigate = useNavigate()
+  const location = useLocation()
   const guard = useUnsavedGuard()
   const [busy, setBusy] = useState(false)
   const wrapper = useRef<HTMLDivElement>(null)
@@ -41,17 +51,23 @@ export function WorkRoleSwitcher() {
 
   const choose = async (roleId: number, name: string) => {
     if (busy || data.current?.roleId === roleId) return
-    if (!(await guard.confirmLeave())) return
-    guard.setDirty(false)
+    // 切り替えの前の確かめは業務データの作成・更新の画面だけ（UI-124）。
+    // ほかの画面（ロールの権限の編集など）は切り替えで道が変わらないため、変更の印をそのまま残す
+    if (isBusinessForm(location.pathname)) {
+      if (!(await guard.confirmLeave())) return
+      guard.setDirty(false)
+    }
     setBusy(true)
     const r = await api('PUT', '/api/me/work-role', { roleId })
     setBusy(false)
     if (r.ok) {
       toast.show({ message: t('workRole.switched', { name }), variant: 'success' })
-      afterWorkRoleChange(true)
+      afterWorkRoleChange('switched')
     } else {
       toast.show({ message: t('workRole.failed'), variant: 'warning' })
-      afterWorkRoleChange(!r.networkError && r.status !== 500)
+      // 拒否は結び付く画面も読み直す。ほかの失敗は作業ロールだけを読み直す（UI-123）
+      const rejected = !r.networkError && REJECTIONS.has(r.problem.code ?? '')
+      afterWorkRoleChange(rejected ? 'rejected' : 'failed')
     }
     window.setTimeout(focusTrigger, 0)
   }
@@ -95,7 +111,7 @@ export function WorkRoleSwitcher() {
     <div ref={wrapper} className="ms-workrole">
       {busy ? (
         <Button variant="ghost" size="sm" aria-disabled="true" aria-busy="true" aria-label={label}>
-          {label} ▼
+          {label}▼
         </Button>
       ) : (
         <Dropdown
@@ -103,7 +119,7 @@ export function WorkRoleSwitcher() {
           items={items}
           trigger={
             <Button variant="ghost" size="sm" aria-label={label}>
-              {label} ▼
+              {label}▼
             </Button>
           }
         />
