@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.common.error;
 
 import java.util.Collections;
@@ -48,7 +47,9 @@ public class ApiException extends RuntimeException {
         return new ApiException(
                 ProblemCodes.VALIDATION_FAILED,
                 null,
-                Map.of("fieldErrors", violations.stream().map(FieldViolation::toJson).toList()));
+                Map.of(
+                        "fieldErrors",
+                        violations.stream().map(FieldViolation::toJson).toList()));
     }
 
     public static ApiException validation(String field, String reason) {

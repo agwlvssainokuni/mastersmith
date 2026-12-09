@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dsl;
 
 import cherry.mastersmith.dsl.model.DslModel;
@@ -98,7 +97,12 @@ public class DslLoader {
         Integer column = pos == null ? null : pos[1];
         String supported = Integer.toString(DslLimits.SUPPORTED_VERSION);
         if (version == null || version.isNull()) {
-            return new DslError(DslErrorKind.UNSUPPORTED_VERSION, line, column, "/version", "dsl.version.missing",
+            return new DslError(
+                    DslErrorKind.UNSUPPORTED_VERSION,
+                    line,
+                    column,
+                    "/version",
+                    "dsl.version.missing",
                     List.of(supported));
         }
         if (version.isIntegralNumber()
@@ -106,7 +110,12 @@ public class DslLoader {
                 && version.bigIntegerValue().intValue() == DslLimits.SUPPORTED_VERSION) {
             return null;
         }
-        return new DslError(DslErrorKind.UNSUPPORTED_VERSION, line, column, "/version", "dsl.version.unsupported",
+        return new DslError(
+                DslErrorKind.UNSUPPORTED_VERSION,
+                line,
+                column,
+                "/version",
+                "dsl.version.unsupported",
                 List.of(DslSchemaValidator.written(version), supported));
     }
 

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.invitation;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,7 +47,8 @@ class InvitationSettingsTest {
 
     @Test
     void validatesDurations() {
-        assertThat(settings(Duration.ofHours(48), Duration.ofDays(90)).validity()).isEqualTo(Duration.ofHours(48));
+        assertThat(settings(Duration.ofHours(48), Duration.ofDays(90)).validity())
+                .isEqualTo(Duration.ofHours(48));
         assertThatThrownBy(() -> settings(Duration.ofMinutes(90), Duration.ofDays(90)))
                 .hasMessageContaining("MASTERSMITH_INVITATION_VALIDITY");
         assertThatThrownBy(() -> settings(Duration.ofHours(24), Duration.ofHours(36)))

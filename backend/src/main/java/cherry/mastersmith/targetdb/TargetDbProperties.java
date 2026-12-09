@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.targetdb;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -36,7 +35,8 @@ public record TargetDbProperties(
         Pool pool,
         Write write) {
 
-    public record QueryTimeout(String generate, String compare, String list, String detail, String reference, String write) {}
+    public record QueryTimeout(
+            String generate, String compare, String list, String detail, String reference, String write) {}
 
     public record Pool(String maximumSize, String idleTimeout) {}
 

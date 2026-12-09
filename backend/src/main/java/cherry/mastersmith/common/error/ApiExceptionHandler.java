@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.common.error;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -56,8 +55,7 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(ApiException.class)
-    public void handleApi(ApiException e, HttpServletRequest request, HttpServletResponse response)
-            throws IOException {
+    public void handleApi(ApiException e, HttpServletRequest request, HttpServletResponse response) throws IOException {
         int status = responder.catalog().get(e.code()).status();
         ErrorLogging.expected(e.code(), status, e);
         responder.write(request, response, e.code(), e.detail(), e.extensions());
@@ -128,8 +126,7 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public void handleOther(Exception e, HttpServletRequest request, HttpServletResponse response)
-            throws IOException {
+    public void handleOther(Exception e, HttpServletRequest request, HttpServletResponse response) throws IOException {
         for (Throwable t = e; t != null; t = t.getCause()) {
             if (t instanceof RequestBodyTooLargeException tooLarge) {
                 // ログは上限の確かめの所で出している

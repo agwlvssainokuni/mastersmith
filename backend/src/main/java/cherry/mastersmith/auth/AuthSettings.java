@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.auth;
 
 import java.time.Duration;
@@ -37,7 +36,8 @@ public final class AuthSettings {
     public AuthSettings(AuthProperties p) {
         this.signingKey = decodeKey(p.signingKey());
         this.accessTokenTtl = positive(p.accessTokenTtl(), Duration.ofMinutes(5), "MASTERSMITH_AUTH_ACCESS_TOKEN_TTL");
-        this.refreshTokenTtl = positive(p.refreshTokenTtl(), Duration.ofHours(24), "MASTERSMITH_AUTH_REFRESH_TOKEN_TTL");
+        this.refreshTokenTtl =
+                positive(p.refreshTokenTtl(), Duration.ofHours(24), "MASTERSMITH_AUTH_REFRESH_TOKEN_TTL");
         this.lockThreshold = p.lockThreshold() == null ? 5 : p.lockThreshold();
         if (lockThreshold < 1) {
             throw new IllegalStateException("MASTERSMITH_AUTH_LOCK_THRESHOLD must be at least 1");
@@ -47,9 +47,8 @@ public final class AuthSettings {
         if (bcryptCost < 4 || bcryptCost > 31) {
             throw new IllegalStateException("MASTERSMITH_AUTH_PASSWORD_BCRYPT_COST must be between 4 and 31");
         }
-        Duration retention = p.refreshTokenCleanupRetention() == null
-                ? Duration.ofDays(7)
-                : p.refreshTokenCleanupRetention();
+        Duration retention =
+                p.refreshTokenCleanupRetention() == null ? Duration.ofDays(7) : p.refreshTokenCleanupRetention();
         if (retention.isNegative()) {
             throw new IllegalStateException("MASTERSMITH_AUTH_REFRESH_TOKEN_CLEANUP_RETENTION must not be negative");
         }
@@ -57,8 +56,8 @@ public final class AuthSettings {
     }
 
     private static byte[] decodeKey(String value) {
-        String message = "MASTERSMITH_AUTH_SIGNING_KEY must be a Base64 value that decodes to at least "
-                + MIN_KEY_BYTES + " bytes";
+        String message = "MASTERSMITH_AUTH_SIGNING_KEY must be a Base64 value that decodes to at least " + MIN_KEY_BYTES
+                + " bytes";
         if (value == null || value.isBlank()) {
             throw new IllegalStateException(message);
         }

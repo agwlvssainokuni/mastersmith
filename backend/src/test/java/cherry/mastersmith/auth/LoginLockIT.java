@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -170,7 +169,9 @@ class LoginLockIT {
     void missingAttemptRowIsCreatedOnLogin() {
         String email = TestUsers.uniqueEmail("norow");
         long id = users.create(email, false);
-        jdbc.sql("DELETE FROM login_attempt_states WHERE subject_id = ?").param(id).update();
+        jdbc.sql("DELETE FROM login_attempt_states WHERE subject_id = ?")
+                .param(id)
+                .update();
         assertThat(login(email, WRONG)).isEqualTo(401);
         assertThat(state(id).get("CONSECUTIVE_FAILURES")).isEqualTo(1);
     }

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.internaldb;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -75,7 +74,9 @@ class InternalDbStartupFailureIT {
                 "--spring.datasource.hikari.connection-timeout=1000"));
         List<String> errors = errorLines(output);
         assertThat(errors).hasSize(1);
-        assertThat(errors.getFirst()).contains("\"failureKind\":\"CONNECTION_FAILED\"").contains("\"sqlState\":\"08");
+        assertThat(errors.getFirst())
+                .contains("\"failureKind\":\"CONNECTION_FAILED\"")
+                .contains("\"sqlState\":\"08");
         assertThat(output.getAll()).doesNotContain("secretdb", "secretuser", "secretpass");
     }
 }

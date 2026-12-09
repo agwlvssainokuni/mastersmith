@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.user;
 
 import cherry.mastersmith.audit.AuditEvent;
@@ -186,10 +185,10 @@ public class UserAdminService {
 
     /** 氏名と言語を変える（USR-035）。 */
     public void updateProfile(long userId, String displayName, String language) {
-        Integer updated = tx.execute(status -> jdbc.sql(
-                        "UPDATE users SET display_name = ?, language = ? WHERE user_id = ?")
-                .params(displayName, language, userId)
-                .update());
+        Integer updated =
+                tx.execute(status -> jdbc.sql("UPDATE users SET display_name = ?, language = ? WHERE user_id = ?")
+                        .params(displayName, language, userId)
+                        .update());
         if (updated == null || updated == 0) {
             throw new ApiException(ProblemCodes.USER_NOT_FOUND);
         }
@@ -234,11 +233,19 @@ public class UserAdminService {
             return reject(operation, actorId, targetId, AuditFailureReason.USER_NOT_FOUND, ProblemCodes.USER_NOT_FOUND);
         }
         if (targetId == actorId) {
-            return reject(operation, actorId, targetId, AuditFailureReason.SELF_OPERATION,
+            return reject(
+                    operation,
+                    actorId,
+                    targetId,
+                    AuditFailureReason.SELF_OPERATION,
                     ProblemCodes.USER_ADMIN_SELF_OPERATION);
         }
         if (operation != Operation.SUSPEND && target.suspended()) {
-            return reject(operation, actorId, targetId, AuditFailureReason.TARGET_SUSPENDED,
+            return reject(
+                    operation,
+                    actorId,
+                    targetId,
+                    AuditFailureReason.TARGET_SUSPENDED,
                     ProblemCodes.USER_ADMIN_TARGET_SUSPENDED);
         }
         boolean noChange = switch (operation) {
@@ -247,12 +254,17 @@ public class UserAdminService {
             default -> target.suspended();
         };
         if (noChange) {
-            return reject(operation, actorId, targetId, AuditFailureReason.NO_CHANGE, ProblemCodes.USER_ADMIN_NO_CHANGE);
+            return reject(
+                    operation, actorId, targetId, AuditFailureReason.NO_CHANGE, ProblemCodes.USER_ADMIN_NO_CHANGE);
         }
         if (operation != Operation.GRANT_ADMIN && target.activeAdmin()) {
             long active = rows.values().stream().filter(LockedUser::activeAdmin).count();
             if (active <= 1) {
-                return reject(operation, actorId, targetId, AuditFailureReason.LAST_ACTIVE_ADMIN,
+                return reject(
+                        operation,
+                        actorId,
+                        targetId,
+                        AuditFailureReason.LAST_ACTIVE_ADMIN,
                         ProblemCodes.USER_ADMIN_LAST_ADMIN);
             }
         }
@@ -261,10 +273,18 @@ public class UserAdminService {
             return reject(operation, actorId, targetId, AuditFailureReason.NOT_ADMIN, ProblemCodes.ACCESS_DENIED);
         }
         switch (operation) {
-            case GRANT_ADMIN -> jdbc.sql("UPDATE users SET admin_flag = TRUE WHERE user_id = ?").param(targetId).update();
-            case REVOKE_ADMIN -> jdbc.sql("UPDATE users SET admin_flag = FALSE WHERE user_id = ?").param(targetId).update();
+            case GRANT_ADMIN ->
+                jdbc.sql("UPDATE users SET admin_flag = TRUE WHERE user_id = ?")
+                        .param(targetId)
+                        .update();
+            case REVOKE_ADMIN ->
+                jdbc.sql("UPDATE users SET admin_flag = FALSE WHERE user_id = ?")
+                        .param(targetId)
+                        .update();
             default -> {
-                jdbc.sql("UPDATE users SET suspended = TRUE WHERE user_id = ?").param(targetId).update();
+                jdbc.sql("UPDATE users SET suspended = TRUE WHERE user_id = ?")
+                        .param(targetId)
+                        .update();
                 try {
                     refreshTokens.revokeAllForUser(targetId, clock.instant());
                 } catch (RuntimeException e) {
@@ -285,28 +305,43 @@ public class UserAdminService {
     }
 
     private Rejection resume(long actorId, long targetId) {
-        Optional<LockedUser> target = lock(() -> jdbc.sql(
-                        "SELECT user_id, admin_flag, suspended FROM users WHERE user_id = ? FOR UPDATE")
-                .param(targetId)
-                .query((rs, n) -> new LockedUser(
-                        rs.getLong("user_id"), rs.getBoolean("admin_flag"), rs.getBoolean("suspended")))
-                .optional());
+        Optional<LockedUser> target =
+                lock(() -> jdbc.sql("SELECT user_id, admin_flag, suspended FROM users WHERE user_id = ? FOR UPDATE")
+                        .param(targetId)
+                        .query((rs, n) -> new LockedUser(
+                                rs.getLong("user_id"), rs.getBoolean("admin_flag"), rs.getBoolean("suspended")))
+                        .optional());
         if (target.isEmpty()) {
-            return reject(Operation.RESUME, actorId, targetId, AuditFailureReason.USER_NOT_FOUND,
+            return reject(
+                    Operation.RESUME,
+                    actorId,
+                    targetId,
+                    AuditFailureReason.USER_NOT_FOUND,
                     ProblemCodes.USER_NOT_FOUND);
         }
         if (targetId == actorId) {
-            return reject(Operation.RESUME, actorId, targetId, AuditFailureReason.SELF_OPERATION,
+            return reject(
+                    Operation.RESUME,
+                    actorId,
+                    targetId,
+                    AuditFailureReason.SELF_OPERATION,
                     ProblemCodes.USER_ADMIN_SELF_OPERATION);
         }
         if (!target.get().suspended()) {
-            return reject(Operation.RESUME, actorId, targetId, AuditFailureReason.NO_CHANGE,
+            return reject(
+                    Operation.RESUME,
+                    actorId,
+                    targetId,
+                    AuditFailureReason.NO_CHANGE,
                     ProblemCodes.USER_ADMIN_NO_CHANGE);
         }
         if (!actorIsActiveAdmin(actorId)) {
-            return reject(Operation.RESUME, actorId, targetId, AuditFailureReason.NOT_ADMIN, ProblemCodes.ACCESS_DENIED);
+            return reject(
+                    Operation.RESUME, actorId, targetId, AuditFailureReason.NOT_ADMIN, ProblemCodes.ACCESS_DENIED);
         }
-        jdbc.sql("UPDATE users SET suspended = FALSE WHERE user_id = ?").param(targetId).update();
+        jdbc.sql("UPDATE users SET suspended = FALSE WHERE user_id = ?")
+                .param(targetId)
+                .update();
         succeed(Operation.RESUME, actorId, targetId);
         return null;
     }
@@ -318,7 +353,11 @@ public class UserAdminService {
                         .single()
                 > 0;
         if (!exists) {
-            return reject(Operation.RESET_LOGIN_FAILURES, actorId, targetId, AuditFailureReason.USER_NOT_FOUND,
+            return reject(
+                    Operation.RESET_LOGIN_FAILURES,
+                    actorId,
+                    targetId,
+                    AuditFailureReason.USER_NOT_FOUND,
                     ProblemCodes.USER_NOT_FOUND);
         }
         Optional<Boolean> resettable = lock(() -> jdbc.sql("SELECT consecutive_failures, locked_until"
@@ -327,11 +366,19 @@ public class UserAdminService {
                 .query((rs, n) -> rs.getInt("consecutive_failures") >= 1 || rs.getObject("locked_until") != null)
                 .optional());
         if (resettable.isEmpty() || !resettable.get()) {
-            return reject(Operation.RESET_LOGIN_FAILURES, actorId, targetId, AuditFailureReason.NO_CHANGE,
+            return reject(
+                    Operation.RESET_LOGIN_FAILURES,
+                    actorId,
+                    targetId,
+                    AuditFailureReason.NO_CHANGE,
                     ProblemCodes.USER_ADMIN_NO_CHANGE);
         }
         if (!actorIsActiveAdmin(actorId)) {
-            return reject(Operation.RESET_LOGIN_FAILURES, actorId, targetId, AuditFailureReason.NOT_ADMIN,
+            return reject(
+                    Operation.RESET_LOGIN_FAILURES,
+                    actorId,
+                    targetId,
+                    AuditFailureReason.NOT_ADMIN,
                     ProblemCodes.ACCESS_DENIED);
         }
         jdbc.sql("UPDATE login_attempt_states SET consecutive_failures = 0, locked_until = NULL WHERE subject_id = ?")
@@ -365,8 +412,7 @@ public class UserAdminService {
         }
     }
 
-    private Rejection reject(
-            Operation operation, long actorId, long targetId, AuditFailureReason reason, String code) {
+    private Rejection reject(Operation operation, long actorId, long targetId, AuditFailureReason reason, String code) {
         audit.record(AuditEvent.builder(operation.auditType, AuditResult.FAILURE)
                 .actorUserId(actorId)
                 .targetUserId(targetId)

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.mail;
 
 /** 送信の失敗の種類（USR-030）。 */

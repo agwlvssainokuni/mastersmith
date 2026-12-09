@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.user;
 
 import cherry.mastersmith.audit.AuditEvent;
@@ -96,11 +95,12 @@ public class InitialAdminInitializer implements SmartInitializingSingleton {
         }
         String passwordViolation = Passwords.violation(password);
         if (passwordViolation != null) {
-            problems.add(switch (passwordViolation) {
-                case "TOO_SHORT" -> "MASTERSMITH_AUTH_INITIAL_ADMIN_PASSWORD は 12 文字以上にしてください";
-                case "TOO_LONG" -> "MASTERSMITH_AUTH_INITIAL_ADMIN_PASSWORD は UTF-8 で 72 バイト以内にしてください";
-                default -> "MASTERSMITH_AUTH_INITIAL_ADMIN_PASSWORD が設定されていません";
-            });
+            problems.add(
+                    switch (passwordViolation) {
+                        case "TOO_SHORT" -> "MASTERSMITH_AUTH_INITIAL_ADMIN_PASSWORD は 12 文字以上にしてください";
+                        case "TOO_LONG" -> "MASTERSMITH_AUTH_INITIAL_ADMIN_PASSWORD は UTF-8 で 72 バイト以内にしてください";
+                        default -> "MASTERSMITH_AUTH_INITIAL_ADMIN_PASSWORD が設定されていません";
+                    });
         }
         if (!problems.isEmpty()) {
             log.atWarn()

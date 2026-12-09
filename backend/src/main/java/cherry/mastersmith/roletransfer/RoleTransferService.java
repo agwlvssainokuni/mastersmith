@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.roletransfer;
 
 import cherry.mastersmith.audit.AuditEvent;
@@ -74,7 +73,13 @@ public class RoleTransferService {
     public record TransferChange(TargetRef target, Values before, Values after, String reason, boolean inCurrentDsl) {}
 
     public record TransferRole(
-            String name, Long roleId, String action, int added, int changed, int cleared, int notInDsl,
+            String name,
+            Long roleId,
+            String action,
+            int added,
+            int changed,
+            int cleared,
+            int notInDsl,
             List<TransferChange> changes) {}
 
     public record TransferCheck(String fingerprint, List<TransferRole> roles, List<String> untouchedRoles) {}
@@ -93,8 +98,13 @@ public class RoleTransferService {
     private final Semaphore slot = new Semaphore(1);
     private final JsonMapper mapper = JsonMapper.builder().build();
 
-    public RoleTransferService(RoleRepository roles, PermissionRepository permissions, AppliedDsl applied,
-            AuditRecorder audit, Clock clock, PlatformTransactionManager transactionManager) {
+    public RoleTransferService(
+            RoleRepository roles,
+            PermissionRepository permissions,
+            AppliedDsl applied,
+            AuditRecorder audit,
+            Clock clock,
+            PlatformTransactionManager transactionManager) {
         this.roles = roles;
         this.permissions = permissions;
         this.applied = applied;
@@ -114,7 +124,10 @@ public class RoleTransferService {
 
     private <T> T inSlot(Supplier<T> action) {
         if (!slot.tryAcquire()) {
-            log.atWarn().setMessage("権限の受け渡しの入口が使用中です").addKeyValue("lockKind", "ROLE_TRANSFER_SLOT").log();
+            log.atWarn()
+                    .setMessage("権限の受け渡しの入口が使用中です")
+                    .addKeyValue("lockKind", "ROLE_TRANSFER_SLOT")
+                    .log();
             throw new ApiException(ProblemCodes.ROLE_BUSY);
         }
         try {
@@ -161,7 +174,8 @@ public class RoleTransferService {
         List<TransferRole> result = new ArrayList<>();
         for (TransferFile.FileRole fr : fileRoles) {
             var current = roles.findRoleByKey(fr.key());
-            Map<Target, Setting> before = current.map(r -> permissions.settings(r.id())).orElse(Map.of());
+            Map<Target, Setting> before =
+                    current.map(r -> permissions.settings(r.id())).orElse(Map.of());
             current.ifPresent(r -> {
                 matched.put(fr.key(), r);
                 touched.add(r.id());
@@ -194,11 +208,22 @@ public class RoleTransferService {
                 if (!inDsl) {
                     notInDsl++;
                 }
-                changes.add(new TransferChange(new TargetRef(t.schemaName(), t.tableName(), t.columnName()),
-                        Values.of(b), Values.of(a), reason, inDsl));
+                changes.add(new TransferChange(
+                        new TargetRef(t.schemaName(), t.tableName(), t.columnName()),
+                        Values.of(b),
+                        Values.of(a),
+                        reason,
+                        inDsl));
             }
-            result.add(new TransferRole(current.map(Named::name).orElse(fr.name()), current.map(Named::id).orElse(null),
-                    current.isPresent() ? "REPLACE" : "CREATE", added, changed, cleared, notInDsl, changes));
+            result.add(new TransferRole(
+                    current.map(Named::name).orElse(fr.name()),
+                    current.map(Named::id).orElse(null),
+                    current.isPresent() ? "REPLACE" : "CREATE",
+                    added,
+                    changed,
+                    cleared,
+                    notInDsl,
+                    changes));
         }
         List<String> untouched = roles.allRoles().stream()
                 .filter(r -> !touched.contains(r.id()))
@@ -230,8 +255,9 @@ public class RoleTransferService {
             }
         }
         try {
-            return HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-256").digest(sb.toString().getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of()
+                    .formatHex(MessageDigest.getInstance("SHA-256")
+                            .digest(sb.toString().getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
@@ -273,18 +299,25 @@ public class RoleTransferService {
                     for (Named r : toLock) {
                         RoleOperations.locked(ProblemCodes.ROLE_BUSY, () -> roles.lockRole(r.id()));
                     }
-                    DslModel now2 = applied.model().orElseThrow(() -> new TransferFailure(
-                            AuditFailureReason.DSL_NOT_APPLIED, ProblemCodes.DSL_NOT_APPLIED, List.of()));
+                    DslModel now2 = applied.model()
+                            .orElseThrow(() -> new TransferFailure(
+                                    AuditFailureReason.DSL_NOT_APPLIED, ProblemCodes.DSL_NOT_APPLIED, List.of()));
                     Plan plan = plan(file, now2, applied.state().hash());
                     planHolder[0] = plan;
                     if (!plan.check().fingerprint().equals(fingerprint)) {
-                        throw new TransferFailure(AuditFailureReason.ROLE_TRANSFER_STALE, ProblemCodes.ROLE_TRANSFER_STALE,
+                        throw new TransferFailure(
+                                AuditFailureReason.ROLE_TRANSFER_STALE,
+                                ProblemCodes.ROLE_TRANSFER_STALE,
                                 plan.check().roles());
                     }
-                    boolean anyCreate = plan.check().roles().stream().anyMatch(r -> r.action().equals("CREATE"));
-                    boolean anyChange = plan.check().roles().stream().anyMatch(r -> !r.changes().isEmpty());
+                    boolean anyCreate = plan.check().roles().stream()
+                            .anyMatch(r -> r.action().equals("CREATE"));
+                    boolean anyChange = plan.check().roles().stream()
+                            .anyMatch(r -> !r.changes().isEmpty());
                     if (!anyCreate && !anyChange) {
-                        throw new TransferFailure(AuditFailureReason.NO_CHANGE, ProblemCodes.ROLE_NO_CHANGE,
+                        throw new TransferFailure(
+                                AuditFailureReason.NO_CHANGE,
+                                ProblemCodes.ROLE_NO_CHANGE,
                                 plan.check().roles());
                     }
                     int created = 0;
@@ -317,8 +350,14 @@ public class RoleTransferService {
                 throw e;
             } catch (RuntimeException e) {
                 if (DbFailures.isUniqueViolationOf(e, "uk_roles_name_key")) {
-                    failure(actorId, AuditFailureReason.ROLE_NAME_DUPLICATE, fileSha, fingerprint,
-                            planHolder[0] == null ? List.of() : planHolder[0].check().roles());
+                    failure(
+                            actorId,
+                            AuditFailureReason.ROLE_NAME_DUPLICATE,
+                            fileSha,
+                            fingerprint,
+                            planHolder[0] == null
+                                    ? List.of()
+                                    : planHolder[0].check().roles());
                     throw new ApiException(ProblemCodes.ROLE_NAME_DUPLICATE);
                 }
                 if (DbFailures.isLockFailure(e)) {
@@ -343,8 +382,8 @@ public class RoleTransferService {
         }
     }
 
-    private void failure(long actorId, AuditFailureReason reason, String fileSha, String fingerprint,
-            List<TransferRole> plan) {
+    private void failure(
+            long actorId, AuditFailureReason reason, String fileSha, String fingerprint, List<TransferRole> plan) {
         audit.record(AuditEvent.builder(AuditEventType.ROLE_TRANSFER_APPLIED, AuditResult.FAILURE)
                 .actorUserId(actorId)
                 .failureReason(reason)

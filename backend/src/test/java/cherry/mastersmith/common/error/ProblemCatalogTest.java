@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.common.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,7 +40,8 @@ class ProblemCatalogTest {
     @Test
     void rejectsInvalidDefinitions() {
         LocalizedText t = LocalizedText.of("a", "b");
-        assertThatThrownBy(() -> new ProblemType("lower", 400, t, t, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new ProblemType("lower", 400, t, t, null))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ProblemType("X", 399, t, t, null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ProblemType("X", 400, LocalizedText.of("", "b"), t, null))
                 .isInstanceOf(IllegalArgumentException.class);

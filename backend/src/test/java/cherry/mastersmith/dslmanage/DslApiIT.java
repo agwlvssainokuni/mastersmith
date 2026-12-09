@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dslmanage;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -63,7 +62,10 @@ class DslApiIT extends ApiTestBase {
     }
 
     private long audits(String type) {
-        return jdbc.sql("SELECT COUNT(*) FROM audit_events WHERE event_type = ?").param(type).query(Long.class).single();
+        return jdbc.sql("SELECT COUNT(*) FROM audit_events WHERE event_type = ?")
+                .param(type)
+                .query(Long.class)
+                .single();
     }
 
     @Test
@@ -87,7 +89,8 @@ class DslApiIT extends ApiTestBase {
         assertThat(status.get("preview").get("previewId").asString()).isEqualTo(previewId);
         assertThat(status.get("preview").get("by").get("email").asString()).endsWith("@example.com");
 
-        assertThat(call("GET", "/api/admin/dsl/preview", admin, null).statusCode()).isEqualTo(200);
+        assertThat(call("GET", "/api/admin/dsl/preview", admin, null).statusCode())
+                .isEqualTo(200);
         HttpResponse<String> download = call("GET", "/api/admin/dsl/preview/download", admin, null);
         assertThat(download.body()).isEqualTo(sample());
         assertThat(download.headers().firstValue("Content-Disposition"))
@@ -105,20 +108,32 @@ class DslApiIT extends ApiTestBase {
         assertThat(history.size()).isEqualTo(1);
         assertThat(history.get(0).get("current").asBoolean()).isTrue();
         String revisionId = history.get(0).get("revisionId").asString();
-        assertThat(call("GET", "/api/admin/dsl/applied/download", admin, null).body()).isEqualTo(sample());
+        assertThat(call("GET", "/api/admin/dsl/applied/download", admin, null).body())
+                .isEqualTo(sample());
 
         HttpResponse<String> restored = call("POST", "/api/admin/dsl/history/" + revisionId + "/restore", admin, null);
         assertThat(restored.statusCode()).isEqualTo(201);
         assertThat(json(restored).get("source").asString()).isEqualTo("RESTORE");
-        assertThat(json(restored).get("diff").get("schemas").get(0).get("change").asString()).isEqualTo("UNCHANGED");
+        assertThat(json(restored)
+                        .get("diff")
+                        .get("schemas")
+                        .get(0)
+                        .get("change")
+                        .asString())
+                .isEqualTo("UNCHANGED");
         assertThat(call("POST", "/api/admin/dsl/history/" + java.util.UUID.randomUUID() + "/restore", admin, null)
                         .statusCode())
                 .isEqualTo(404);
-        assertThat(call("POST", "/api/admin/dsl/history/abc/restore", admin, null).statusCode()).isEqualTo(400);
+        assertThat(call("POST", "/api/admin/dsl/history/abc/restore", admin, null)
+                        .statusCode())
+                .isEqualTo(400);
 
-        assertThat(call("DELETE", "/api/admin/dsl/preview", admin, null).statusCode()).isEqualTo(204);
-        assertThat(call("DELETE", "/api/admin/dsl/preview", admin, null).statusCode()).isEqualTo(404);
-        assertThat(call("GET", "/api/admin/dsl/preview", admin, null).statusCode()).isEqualTo(404);
+        assertThat(call("DELETE", "/api/admin/dsl/preview", admin, null).statusCode())
+                .isEqualTo(204);
+        assertThat(call("DELETE", "/api/admin/dsl/preview", admin, null).statusCode())
+                .isEqualTo(404);
+        assertThat(call("GET", "/api/admin/dsl/preview", admin, null).statusCode())
+                .isEqualTo(404);
     }
 
     @Test
@@ -139,12 +154,22 @@ class DslApiIT extends ApiTestBase {
                 .query(String.class)
                 .single();
         assertThat(kind).isEqualTo("SEMANTIC");
-        assertThat(json(call("GET", "/api/admin/dsl/status", admin, null)).get("preview").isNull()).isTrue();
-        HttpResponse<String> text = http.send("POST", "/api/admin/dsl/preview?source=PASTE", "x",
+        assertThat(json(call("GET", "/api/admin/dsl/status", admin, null))
+                        .get("preview")
+                        .isNull())
+                .isTrue();
+        HttpResponse<String> text = http.send(
+                "POST",
+                "/api/admin/dsl/preview?source=PASTE",
+                "x",
                 Map.of("Authorization", "Bearer " + admin, "Content-Type", "text/plain"));
         assertThat(text.statusCode()).isEqualTo(415);
         assertThat(submit(sample(), "RESTORE", Map.of()).statusCode()).isEqualTo(400);
-        assertThat(json(submit("", "PASTE", Map.of())).get("errors").get(0).get("message").asString())
+        assertThat(json(submit("", "PASTE", Map.of()))
+                        .get("errors")
+                        .get(0)
+                        .get("message")
+                        .asString())
                 .startsWith("書式の版（version）がありません");
     }
 
@@ -162,10 +187,17 @@ class DslApiIT extends ApiTestBase {
         assertThat(row.get("REJECTION_KIND")).isEqualTo("SIZE_LIMIT");
         assertThat(row.get("DSL_SOURCE")).isEqualTo("UPLOAD");
         assertThat(row.get("DSL_HASH")).isNull();
-        assertThat(call("POST", "/api/admin/dsl/apply", admin, Map.of("previewId", "abc")).statusCode()).isEqualTo(400);
-        assertThat(call("POST", "/api/admin/dsl/apply", admin, "{\"previewId\":").statusCode()).isEqualTo(400);
-        assertThat(call("POST", "/api/admin/dsl/preview/generate", admin, null).statusCode()).isEqualTo(503);
-        assertThat(json(call("POST", "/api/admin/dsl/preview/generate", admin, null)).get("code").asString())
+        assertThat(call("POST", "/api/admin/dsl/apply", admin, Map.of("previewId", "abc"))
+                        .statusCode())
+                .isEqualTo(400);
+        assertThat(call("POST", "/api/admin/dsl/apply", admin, "{\"previewId\":")
+                        .statusCode())
+                .isEqualTo(400);
+        assertThat(call("POST", "/api/admin/dsl/preview/generate", admin, null).statusCode())
+                .isEqualTo(503);
+        assertThat(json(call("POST", "/api/admin/dsl/preview/generate", admin, null))
+                        .get("code")
+                        .asString())
                 .isEqualTo("TARGET_DB_UNCONFIGURED");
     }
 
@@ -173,21 +205,25 @@ class DslApiIT extends ApiTestBase {
     void historyIsLimitedAndUnreadableAppliedIsReported() {
         jdbc.sql("INSERT INTO dsl_applied_revisions (revision_id, yaml_bytes, dsl_hash, source, applied_by_user_id,"
                         + " applied_at) VALUES (CAST(? AS UUID), ?, ?, 'UPLOAD', 1, CURRENT_TIMESTAMP)")
-                .params(java.util.UUID.randomUUID().toString(), "version: 1\n".getBytes(StandardCharsets.UTF_8),
+                .params(
+                        java.util.UUID.randomUUID().toString(),
+                        "version: 1\n".getBytes(StandardCharsets.UTF_8),
                         "a".repeat(64))
                 .update();
         startupLoader.reload();
         JsonNode status = json(call("GET", "/api/admin/dsl/status", admin, null));
         assertThat(status.get("appliedUnreadable").asBoolean()).isTrue();
         assertThat(status.get("applied").isNull()).isFalse();
-        assertThat(call("GET", "/api/admin/dsl/applied/download", admin, null).statusCode()).isEqualTo(200);
+        assertThat(call("GET", "/api/admin/dsl/applied/download", admin, null).statusCode())
+                .isEqualTo(200);
     }
 
     @Test
     void schemaIsPublishedAsStaticFile() {
         HttpResponse<String> r = http.get("/dsl/dsl-schema-v2.json");
         assertThat(r.statusCode()).isEqualTo(200);
-        assertThat(r.headers().firstValue("Content-Type")).hasValueSatisfying(v -> assertThat(v).startsWith("application/json"));
+        assertThat(r.headers().firstValue("Content-Type"))
+                .hasValueSatisfying(v -> assertThat(v).startsWith("application/json"));
         assertThat(r.headers().firstValue("Set-Cookie")).isEmpty();
         assertThat(json(r).get("$schema").asString()).isEqualTo("https://json-schema.org/draft/2020-12/schema");
     }

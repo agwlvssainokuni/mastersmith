@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import cherry.mastersmith.common.error.ApiException;
@@ -32,7 +31,9 @@ public final class BusinessErrors {
     public static ApiException validation(List<FieldViolation> violations, boolean definitionChanged) {
         Map<String, Object> ext = new LinkedHashMap<>();
         if (!violations.isEmpty()) {
-            ext.put("fieldErrors", violations.stream().map(FieldViolation::toJson).toList());
+            ext.put(
+                    "fieldErrors",
+                    violations.stream().map(FieldViolation::toJson).toList());
         }
         ext.put("definitionChanged", definitionChanged);
         return new ApiException(ProblemCodes.VALIDATION_FAILED, null, ext);
@@ -42,7 +43,9 @@ public final class BusinessErrors {
     public static ApiException conflict(String code, List<FieldViolation> violations) {
         Map<String, Object> ext = new LinkedHashMap<>();
         if (!violations.isEmpty()) {
-            ext.put("fieldErrors", violations.stream().map(FieldViolation::toJson).toList());
+            ext.put(
+                    "fieldErrors",
+                    violations.stream().map(FieldViolation::toJson).toList());
         }
         return new ApiException(code, null, ext);
     }

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.mail;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -73,13 +72,15 @@ class MailServiceIT {
     @Test
     void rejectsLineBreaksWithoutConnecting() {
         MailService service = service("127.0.0.1", ServerSetupTest.SMTP.getPort(), null);
-        assertThat(service.send("invitation", "ja", "a@example.com\r\nBcc: x@example.com", values()).failureKind())
+        assertThat(service.send("invitation", "ja", "a@example.com\r\nBcc: x@example.com", values())
+                        .failureKind())
                 .isEqualTo(MailFailureKind.INVALID_INPUT);
         assertThat(service.send("invitation", "fr", "a@example.com", values()).failureKind())
                 .isEqualTo(MailFailureKind.INVALID_INPUT);
         assertThat(service.send("unknown", "ja", "a@example.com", values()).failureKind())
                 .isEqualTo(MailFailureKind.TEMPLATE_ERROR);
-        assertThat(service.send("invitation", "ja", "a@example.com", Map.of("registrationUrl", "x")).failureKind())
+        assertThat(service.send("invitation", "ja", "a@example.com", Map.of("registrationUrl", "x"))
+                        .failureKind())
                 .isEqualTo(MailFailureKind.INVALID_INPUT);
         assertThat(greenMail.getReceivedMessages()).isEmpty();
     }
@@ -90,7 +91,8 @@ class MailServiceIT {
         try (ServerSocket socket = new ServerSocket(0)) {
             port = socket.getLocalPort();
         }
-        MailResult result = service("127.0.0.1", port, null).send("invitation", "ja", "secret-to@example.com", values());
+        MailResult result =
+                service("127.0.0.1", port, null).send("invitation", "ja", "secret-to@example.com", values());
         assertThat(result.failureKind()).isEqualTo(MailFailureKind.CONNECTION_FAILED);
         assertThat(output.getAll()).contains("CONNECTION_FAILED").doesNotContain("secret-to@example.com");
     }
@@ -116,7 +118,9 @@ class MailServiceIT {
     @Test
     void notConfiguredDoesNotSend() {
         MailSettings settings = MailSettings.evaluate(new MailProperties(), new AppMailProperties(null, null));
-        MailService service = new MailService(settings, MailTemplates.load(),
+        MailService service = new MailService(
+                settings,
+                MailTemplates.load(),
                 new StaticApplicationContext().getBeanProvider(io.micrometer.core.instrument.MeterRegistry.class));
         assertThat(service.send("invitation", "ja", "a@example.com", values()).failureKind())
                 .isEqualTo(MailFailureKind.NOT_CONFIGURED);

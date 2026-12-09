@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business.value;
 
 import cherry.mastersmith.targetdb.DbProduct;
@@ -35,18 +34,37 @@ import java.util.regex.Pattern;
 public record ColumnType(ValueType valueType, String baseName, Integer fractionDigits, boolean equalityUsable) {
 
     private static final Pattern PAREN = Pattern.compile("\\(([^)]*)\\)");
-    private static final Set<String> STRINGS = Set.of("char", "varchar", "nchar", "nvarchar", "text", "tinytext",
-            "mediumtext", "longtext", "character", "character varying", "clob", "bpchar");
-    private static final Set<String> SPATIAL = Set.of("geometry", "point", "linestring", "polygon", "multipoint",
-            "multilinestring", "multipolygon", "geometrycollection", "geomcollection");
-    private static final Set<String> MY_DECIMAL = Set.of("decimal", "dec", "fixed", "numeric", "float", "double",
-            "double precision", "real");
-    private static final Set<String> MY_BINARY = Set.of("binary", "varbinary", "tinyblob", "blob", "mediumblob",
-            "longblob");
-    private static final Set<String> PG_DECIMAL = Set.of("numeric", "decimal", "real", "double precision", "float4",
-            "float8");
-    private static final Set<String> PG_NO_EQUALITY = Set.of("json", "xml", "point", "line", "lseg", "box", "path",
-            "polygon", "circle");
+    private static final Set<String> STRINGS = Set.of(
+            "char",
+            "varchar",
+            "nchar",
+            "nvarchar",
+            "text",
+            "tinytext",
+            "mediumtext",
+            "longtext",
+            "character",
+            "character varying",
+            "clob",
+            "bpchar");
+    private static final Set<String> SPATIAL = Set.of(
+            "geometry",
+            "point",
+            "linestring",
+            "polygon",
+            "multipoint",
+            "multilinestring",
+            "multipolygon",
+            "geometrycollection",
+            "geomcollection");
+    private static final Set<String> MY_DECIMAL =
+            Set.of("decimal", "dec", "fixed", "numeric", "float", "double", "double precision", "real");
+    private static final Set<String> MY_BINARY =
+            Set.of("binary", "varbinary", "tinyblob", "blob", "mediumblob", "longblob");
+    private static final Set<String> PG_DECIMAL =
+            Set.of("numeric", "decimal", "real", "double precision", "float4", "float8");
+    private static final Set<String> PG_NO_EQUALITY =
+            Set.of("json", "xml", "point", "line", "lseg", "box", "path", "polygon", "circle");
 
     /** 前処理（小文字・括弧を除く・空白をまとめる）。 */
     static String base(String name) {
@@ -69,8 +87,8 @@ public record ColumnType(ValueType valueType, String baseName, Integer fractionD
     }
 
     /** 型を決める。product が null（対象DB の種類が分からない）なら 3 種類の結果を狭める向きにまとめる。 */
-    public static ColumnType of(String dbTypeName, String formPart, Long dslLength, Long dslPrecision,
-            DbProduct product) {
+    public static ColumnType of(
+            String dbTypeName, String formPart, Long dslLength, Long dslPrecision, DbProduct product) {
         String base = base(dbTypeName);
         Integer paren = parenNumber(dbTypeName);
         ValueType type;
@@ -82,7 +100,8 @@ public record ColumnType(ValueType valueType, String baseName, Integer fractionD
                 types.add(type(base, paren, formPart, dslLength, dslPrecision, p));
                 eq &= equalityUsable(base, p);
             }
-            type = types.contains(ValueType.BINARY) ? ValueType.BINARY
+            type = types.contains(ValueType.BINARY)
+                    ? ValueType.BINARY
                     : types.size() == 1 ? types.iterator().next() : ValueType.OTHER;
             equality = eq;
         } else {
@@ -90,7 +109,9 @@ public record ColumnType(ValueType valueType, String baseName, Integer fractionD
             equality = equalityUsable(base, product);
         }
         Integer digits = null;
-        if (type == ValueType.DATETIME || type == ValueType.DATETIME_TZ || type == ValueType.TIME
+        if (type == ValueType.DATETIME
+                || type == ValueType.DATETIME_TZ
+                || type == ValueType.TIME
                 || type == ValueType.TIME_TZ) {
             if (paren != null) {
                 digits = Math.max(0, Math.min(9, paren));
@@ -109,8 +130,8 @@ public record ColumnType(ValueType valueType, String baseName, Integer fractionD
         };
     }
 
-    private static ValueType type(String base, Integer paren, String formPart, Long dslLength, Long dslPrecision,
-            DbProduct product) {
+    private static ValueType type(
+            String base, Integer paren, String formPart, Long dslLength, Long dslPrecision, DbProduct product) {
         boolean toggle = "checkbox".equals(formPart) || "switch".equals(formPart);
         if (product == DbProduct.POSTGRESQL) {
             return switch (base) {
@@ -123,8 +144,10 @@ public record ColumnType(ValueType valueType, String baseName, Integer fractionD
                 case "bigint", "int8" -> ValueType.BIG_INTEGER;
                 case "date" -> ValueType.DATE;
                 case "bytea" -> ValueType.BINARY;
-                default -> STRINGS.contains(base) ? ValueType.STRING
-                        : PG_DECIMAL.contains(base) ? ValueType.DECIMAL : ValueType.OTHER;
+                default ->
+                    STRINGS.contains(base)
+                            ? ValueType.STRING
+                            : PG_DECIMAL.contains(base) ? ValueType.DECIMAL : ValueType.OTHER;
             };
         }
         String noUnsigned = base.replace(" unsigned", "").strip();
@@ -135,7 +158,8 @@ public record ColumnType(ValueType valueType, String baseName, Integer fractionD
             return ValueType.BOOLEAN;
         }
         if (base.equals("bit")) {
-            long length = paren != null ? paren : dslPrecision != null ? dslPrecision : dslLength != null ? dslLength : 1;
+            long length =
+                    paren != null ? paren : dslPrecision != null ? dslPrecision : dslLength != null ? dslLength : 1;
             return length == 1 ? ValueType.BOOLEAN : ValueType.BINARY;
         }
         if (SPATIAL.contains(base)) {
@@ -148,9 +172,12 @@ public record ColumnType(ValueType valueType, String baseName, Integer fractionD
             case "tinyint", "smallint", "mediumint", "int", "integer" -> ValueType.INTEGER;
             case "bigint" -> ValueType.BIG_INTEGER;
             case "date" -> ValueType.DATE;
-            default -> STRINGS.contains(base) ? ValueType.STRING
-                    : MY_DECIMAL.contains(base) ? ValueType.DECIMAL
-                    : MY_BINARY.contains(base) ? ValueType.BINARY : ValueType.OTHER;
+            default ->
+                STRINGS.contains(base)
+                        ? ValueType.STRING
+                        : MY_DECIMAL.contains(base)
+                                ? ValueType.DECIMAL
+                                : MY_BINARY.contains(base) ? ValueType.BINARY : ValueType.OTHER;
         };
     }
 

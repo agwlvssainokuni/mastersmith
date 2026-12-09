@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.user;
 
 import cherry.mastersmith.common.persistence.JdbcTimes;
@@ -81,15 +80,7 @@ public class UserRepository {
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.sql("INSERT INTO users (email, password_hash, admin_flag, created_at, language, theme, font_size,"
                         + " display_name, suspended) VALUES (?, ?, ?, ?, ?, ?, ?, ?, FALSE)")
-                .params(
-                        email,
-                        passwordHash,
-                        admin,
-                        JdbcTimes.toDb(createdAt),
-                        language,
-                        theme,
-                        fontSize,
-                        displayName)
+                .params(email, passwordHash, admin, JdbcTimes.toDb(createdAt), language, theme, fontSize, displayName)
                 .update(keys, "user_id");
         return keys.getKeyAs(Number.class).longValue();
     }

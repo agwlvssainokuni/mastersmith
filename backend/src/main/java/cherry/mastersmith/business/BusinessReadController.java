@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import cherry.mastersmith.common.security.AuthenticatedUser;
@@ -49,8 +48,8 @@ public class BusinessReadController {
     }
 
     @PostMapping(path = "/api/tables/reference/rows", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public Map<String, Object> referenceRows(@AuthenticationPrincipal AuthenticatedUser me,
-            @RequestBody JsonNode body) {
+    public Map<String, Object> referenceRows(
+            @AuthenticationPrincipal AuthenticatedUser me, @RequestBody JsonNode body) {
         return references.rows(me.userId(), JsonBody.of(body).node());
     }
 

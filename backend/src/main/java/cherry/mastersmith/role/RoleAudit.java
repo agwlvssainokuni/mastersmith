@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.role;
 
 import cherry.mastersmith.audit.AuditEvent;
@@ -60,12 +59,13 @@ public class RoleAudit {
     }
 
     public void record(long actorId, Entry entry) {
-        recorder.record(AuditEvent.builder(entry.type(), entry.reason() == null ? AuditResult.SUCCESS : AuditResult.FAILURE)
-                .actorUserId(actorId)
-                .failureReason(entry.reason())
-                .targetRoleId(entry.roleId())
-                .targetGroupId(entry.groupId())
-                .targetUserId(entry.userId())
-                .detail(json(entry.detail())));
+        recorder.record(
+                AuditEvent.builder(entry.type(), entry.reason() == null ? AuditResult.SUCCESS : AuditResult.FAILURE)
+                        .actorUserId(actorId)
+                        .failureReason(entry.reason())
+                        .targetRoleId(entry.roleId())
+                        .targetGroupId(entry.groupId())
+                        .targetUserId(entry.userId())
+                        .detail(json(entry.detail())));
     }
 }

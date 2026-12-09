@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.common.logging;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -47,12 +46,17 @@ public class JsonLineLogFormatter implements StructuredLogFormatter<ILoggingEven
     public String format(ILoggingEvent event) {
         StringBuilder sb = new StringBuilder(256);
         sb.append('{');
-        appendField(sb, "timestamp", TIMESTAMP.format(Instant.ofEpochMilli(event.getTimeStamp()).atZone(zone)), true);
+        appendField(
+                sb,
+                "timestamp",
+                TIMESTAMP.format(Instant.ofEpochMilli(event.getTimeStamp()).atZone(zone)),
+                true);
         appendField(sb, "level", event.getLevel().toString(), false);
         appendField(sb, "logger", event.getLoggerName(), false);
         appendField(sb, "thread", event.getThreadName(), false);
         String message = event.getFormattedMessage();
-        appendField(sb, "message", message == null ? "" : NEWLINE.matcher(message).replaceAll(NEWLINE_MARK), false);
+        appendField(
+                sb, "message", message == null ? "" : NEWLINE.matcher(message).replaceAll(NEWLINE_MARK), false);
         Map<String, String> mdc = event.getMDCPropertyMap();
         if (mdc != null) {
             for (String key : MDC_KEYS) {

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.roletransfer;
 
 import cherry.mastersmith.permission.Setting;
@@ -31,7 +30,8 @@ public final class TransferExporter {
     /** ロールと、その明示の設定。 */
     public record RoleSettings(String name, Map<Target, Setting> settings) {}
 
-    private static final Set<String> RESERVED = Set.of("true", "false", "yes", "no", "on", "off", "y", "n", "null", "~");
+    private static final Set<String> RESERVED =
+            Set.of("true", "false", "yes", "no", "on", "off", "y", "n", "null", "~");
     private static final String FIRST_SPECIAL = "-?[]{},<=~.+";
     private static final String ANY_SPECIAL = ":#&*!|>'\"%@`\\";
 
@@ -53,7 +53,9 @@ public final class TransferExporter {
             }
             sb.append('\n').append("    schemas:\n");
             TreeMap<String, Map<Target, Setting>> bySchema = new TreeMap<>(TransferExporter::compare);
-            role.settings().forEach((t, s) -> bySchema.computeIfAbsent(t.schemaName(), k -> new java.util.HashMap<>()).put(t, s));
+            role.settings()
+                    .forEach((t, s) -> bySchema.computeIfAbsent(t.schemaName(), k -> new java.util.HashMap<>())
+                            .put(t, s));
             for (var schema : bySchema.entrySet()) {
                 sb.append("      ").append(quote(schema.getKey())).append(":\n");
                 Setting schemaSetting = schema.getValue().get(Target.schema(schema.getKey()));
@@ -61,7 +63,8 @@ public final class TransferExporter {
                 TreeMap<String, Map<Target, Setting>> byTable = new TreeMap<>(TransferExporter::compare);
                 schema.getValue().forEach((t, s) -> {
                     if (t.tableName() != null) {
-                        byTable.computeIfAbsent(t.tableName(), k -> new java.util.HashMap<>()).put(t, s);
+                        byTable.computeIfAbsent(t.tableName(), k -> new java.util.HashMap<>())
+                                .put(t, s);
                     }
                 });
                 if (!byTable.isEmpty()) {
@@ -77,8 +80,11 @@ public final class TransferExporter {
                         });
                         if (!columns.isEmpty()) {
                             sb.append("            columns:\n");
-                            columns.forEach((c, s) -> sb.append("              ").append(quote(c)).append(": ")
-                                    .append(s.main()).append('\n'));
+                            columns.forEach((c, s) -> sb.append("              ")
+                                    .append(quote(c))
+                                    .append(": ")
+                                    .append(s.main())
+                                    .append('\n'));
                         }
                     }
                 }
@@ -134,15 +140,19 @@ public final class TransferExporter {
         }
         int first = name.codePointAt(0);
         int last = name.codePointBefore(name.length());
-        if (Character.isWhitespace(first) || Character.isWhitespace(last) || Character.isSpaceChar(first)
+        if (Character.isWhitespace(first)
+                || Character.isWhitespace(last)
+                || Character.isSpaceChar(first)
                 || Character.isSpaceChar(last)) {
             return true;
         }
         if (Character.isDigit(first) || FIRST_SPECIAL.indexOf(first) >= 0) {
             return true;
         }
-        return name.codePoints().anyMatch(cp -> ANY_SPECIAL.indexOf(cp) >= 0 || needsEscape(cp)
-                || (cp != ' ' && (Character.isWhitespace(cp) || Character.isSpaceChar(cp))));
+        return name.codePoints()
+                .anyMatch(cp -> ANY_SPECIAL.indexOf(cp) >= 0
+                        || needsEscape(cp)
+                        || (cp != ' ' && (Character.isWhitespace(cp) || Character.isSpaceChar(cp))));
     }
 
     /** ファイルの中の名前を並べ替えて使う補助。 */

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 /** 業務データの {@code fieldErrors[].reason} の値（BIZ-013）。 */

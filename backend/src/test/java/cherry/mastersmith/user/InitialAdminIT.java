@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -71,7 +70,10 @@ class InitialAdminIT {
     }
 
     private Map<String, Object> admin() {
-        return jdbc.sql("SELECT * FROM users WHERE email = ?").param(EMAIL).query().singleRow();
+        return jdbc.sql("SELECT * FROM users WHERE email = ?")
+                .param(EMAIL)
+                .query()
+                .singleRow();
     }
 
     @Test
@@ -89,7 +91,10 @@ class InitialAdminIT {
         assertThat(audit.get("TARGET_USER_ID")).isEqualTo(row.get("USER_ID"));
 
         initializer.run();
-        assertThat(jdbc.sql("SELECT COUNT(*) FROM users WHERE email = ?").param(EMAIL).query(Long.class).single())
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM users WHERE email = ?")
+                        .param(EMAIL)
+                        .query(Long.class)
+                        .single())
                 .isEqualTo(1);
         assertThat(count("INITIAL_ADMIN_CREATED")).isEqualTo(1);
         assertThat(output.getAll()).doesNotContain("initial-admin-pass").doesNotContain("\"" + EMAIL + "\"");
@@ -102,7 +107,9 @@ class InitialAdminIT {
         jdbc.sql("UPDATE users SET suspended = TRUE, admin_flag = FALSE, password_hash = ? WHERE user_id = ?")
                 .params(hasher.hash("another-password-1"), id)
                 .update();
-        jdbc.sql("UPDATE login_attempt_states SET consecutive_failures = 5 WHERE subject_id = ?").param(id).update();
+        jdbc.sql("UPDATE login_attempt_states SET consecutive_failures = 5 WHERE subject_id = ?")
+                .param(id)
+                .update();
         long before = count("INITIAL_ADMIN_RESCUED");
 
         initializer.run();
@@ -117,7 +124,8 @@ class InitialAdminIT {
                 .single();
         assertThat(kind).isEqualTo("SUSPENDED+NO_ADMIN+PASSWORD");
         assertThat(AuthHttp.refresh(http, session.refreshCookie()).statusCode()).isEqualTo(401);
-        assertThat(AuthHttp.login(http, EMAIL, "initial-admin-pass").statusCode()).isEqualTo(200);
+        assertThat(AuthHttp.login(http, EMAIL, "initial-admin-pass").statusCode())
+                .isEqualTo(200);
         assertThat(output.getAll()).contains("a***@example.com").doesNotContain("initial-admin-pass");
     }
 }

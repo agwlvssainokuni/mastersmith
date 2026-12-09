@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -54,7 +53,8 @@ abstract class BusinessReadMysqlFamilyTestBase extends ApiTestBase {
     }
 
     static void createTables(JdbcDatabaseContainer<?> c) {
-        TargetDbContainers.execute(c,
+        TargetDbContainers.execute(
+                c,
                 "DROP DATABASE IF EXISTS biz",
                 "CREATE DATABASE biz",
                 "CREATE TABLE biz.items (id bigint unsigned PRIMARY KEY, name varchar(200), dt datetime(3),"
@@ -108,14 +108,18 @@ abstract class BusinessReadMysqlFamilyTestBase extends ApiTestBase {
 
     private List<String> names(JsonNode res) {
         List<String> names = new ArrayList<>();
-        res.get("items").forEach(i -> names.add(i.get("values").get("name").isNull() ? "NULL"
-                : i.get("values").get("name").asString()));
+        res.get("items")
+                .forEach(i -> names.add(
+                        i.get("values").get("name").isNull()
+                                ? "NULL"
+                                : i.get("values").get("name").asString()));
         return names;
     }
 
     private JsonNode search(String column, String value) {
-        return ok("/api/tables/rows/search", req("items", "conditions", List.of(Map.of("column", column,
-                "value", value))));
+        return ok(
+                "/api/tables/rows/search",
+                req("items", "conditions", List.of(Map.of("column", column, "value", value))));
     }
 
     @Test
@@ -124,19 +128,31 @@ abstract class BusinessReadMysqlFamilyTestBase extends ApiTestBase {
         Map<String, Object> definitionId = new LinkedHashMap<>();
         definitionId.put("dslHash", def.get("definitionId").get("dslHash").asString());
         definitionId.put("workRoleId", def.get("definitionId").get("workRoleId").asLong());
-        HttpResponse<String> created = call("POST", "/api/tables/rows", token, req("auto", "definitionId",
-                definitionId, "values", Map.of("ts", "2026-03-31T15:00:00Z", "flag", "true")));
+        HttpResponse<String> created = call(
+                "POST",
+                "/api/tables/rows",
+                token,
+                req(
+                        "auto",
+                        "definitionId",
+                        definitionId,
+                        "values",
+                        Map.of("ts", "2026-03-31T15:00:00Z", "flag", "true")));
         assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
         String id = json(created).get("key").get("id").asString();
-        JsonNode row = ok("/api/tables/rows/get", req("auto", "key", Map.of("id", id))).get("values");
+        JsonNode row =
+                ok("/api/tables/rows/get", req("auto", "key", Map.of("id", id))).get("values");
         assertThat(row.get("ts").asString()).isEqualTo("2026-03-31T15:00:00.000+00:00");
         assertThat(row.get("flag").asString()).isEqualTo("true");
-        HttpResponse<String> both = call("POST", "/api/tables/rows", token, req("auto2", "definitionId",
-                definitionId, "values", Map.of()));
+        HttpResponse<String> both =
+                call("POST", "/api/tables/rows", token, req("auto2", "definitionId", definitionId, "values", Map.of()));
         assertThat(both.statusCode()).as(both.body()).isEqualTo(201);
         assertThat(json(both).has("key")).isFalse();
-        HttpResponse<String> updated = call("PATCH", "/api/tables/rows", token, req("auto", "definitionId",
-                definitionId, "key", Map.of("id", id), "values", Map.of("flag", "true")));
+        HttpResponse<String> updated = call(
+                "PATCH",
+                "/api/tables/rows",
+                token,
+                req("auto", "definitionId", definitionId, "key", Map.of("id", id), "values", Map.of("flag", "true")));
         assertThat(updated.statusCode()).as("値が変わらない行も一致した1行と数える").isEqualTo(200);
     }
 
@@ -152,11 +168,31 @@ abstract class BusinessReadMysqlFamilyTestBase extends ApiTestBase {
         assertThat(v.get("d").asString()).isEqualTo("2026-02-28");
         assertThat(v.get("t").asString()).isEqualTo("838:59:59");
         assertThat(v.get("price").asString()).isEqualTo("1.50");
-        assertThat(search("ts", "2026-01-01T09:00:00+09:00").get("total").asLong()).isEqualTo(1);
-        assertThat(ok("/api/tables/rows/search", req("items", "conditions", List.of(Map.of("column", "flag",
-                "values", List.of("false"))))).get("total").asLong()).isEqualTo(4);
-        assertThat(ok("/api/tables/rows/search", req("items", "conditions", List.of(Map.of("column", "dt",
-                "from", "2026-03-08T02:30:00.12", "to", "2026-03-08T02:30:00.120")))).get("total").asLong())
+        assertThat(search("ts", "2026-01-01T09:00:00+09:00").get("total").asLong())
+                .isEqualTo(1);
+        assertThat(ok(
+                                "/api/tables/rows/search",
+                                req(
+                                        "items",
+                                        "conditions",
+                                        List.of(Map.of("column", "flag", "values", List.of("false")))))
+                        .get("total")
+                        .asLong())
+                .isEqualTo(4);
+        assertThat(ok(
+                                "/api/tables/rows/search",
+                                req(
+                                        "items",
+                                        "conditions",
+                                        List.of(Map.of(
+                                                "column",
+                                                "dt",
+                                                "from",
+                                                "2026-03-08T02:30:00.12",
+                                                "to",
+                                                "2026-03-08T02:30:00.120"))))
+                        .get("total")
+                        .asLong())
                 .isEqualTo(1);
     }
 
@@ -175,13 +211,14 @@ abstract class BusinessReadMysqlFamilyTestBase extends ApiTestBase {
         assertThat(names(search("name", "a_b"))).containsExactly("a_b");
         assertThat(names(search("name", "!"))).containsExactly("hey!");
         assertThat(names(search("name", "\\"))).containsExactly("back\\slash");
-        List<String> desc = names(ok("/api/tables/rows/search", req("items", "sort", Map.of("column", "name",
-                "direction", "DESC"))));
+        List<String> desc = names(
+                ok("/api/tables/rows/search", req("items", "sort", Map.of("column", "name", "direction", "DESC"))));
         assertThat(desc.get(0)).isEqualTo("NULL");
         List<String> asc = names(ok("/api/tables/rows/search", req("items", "sort", Map.of("column", "name"))));
         assertThat(asc.get(asc.size() - 1)).isEqualTo("NULL");
-        JsonNode range = ok("/api/tables/rows/search", req("items", "conditions", List.of(Map.of("column", "id",
-                "from", "18446744073709551615"))));
+        JsonNode range = ok(
+                "/api/tables/rows/search",
+                req("items", "conditions", List.of(Map.of("column", "id", "from", "18446744073709551615"))));
         assertThat(range.get("total").asLong()).isEqualTo(1);
     }
 }

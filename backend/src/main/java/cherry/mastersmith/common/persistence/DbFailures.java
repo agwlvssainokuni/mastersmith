@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.common.persistence;
 
 import java.sql.SQLException;
@@ -87,7 +86,8 @@ public final class DbFailures {
             for (Class<?> c = t.getClass(); c != null; c = c.getSuperclass()) {
                 String name = c.getSimpleName();
                 if (name.equals("DataIntegrityViolationException")
-                        || name.equals("ConstraintViolationException") && c.getName().startsWith("org.hibernate")) {
+                        || name.equals("ConstraintViolationException")
+                                && c.getName().startsWith("org.hibernate")) {
                     return true;
                 }
             }

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import cherry.mastersmith.business.TableContext.Column;
@@ -54,8 +53,8 @@ public final class DefinitionViews {
     }
 
     /** カラムの項目（BIZ-020）。reference は参照の項目（無ければ null）。 */
-    public static Map<String, Object> column(TableContext ctx, Column c, String purpose,
-            Function<Column, Object> reference) {
+    public static Map<String, Object> column(
+            TableContext ctx, Column c, String purpose, Function<Column, Object> reference) {
         boolean onCreate = c.editableOnCreate();
         boolean onUpdate = ctx.editableOnUpdate(c);
         boolean writable = onCreate || onUpdate;
@@ -88,7 +87,8 @@ public final class DefinitionViews {
     static String formPart(Column c, String purpose) {
         String formPart = c.def().formPart();
         if ("lookup".equals(formPart)) {
-            boolean lookupReference = c.def().options() != null && "LOOKUP".equals(c.def().options().source());
+            boolean lookupReference = c.def().options() != null
+                    && "LOOKUP".equals(c.def().options().source());
             if (!("CREATE".equals(purpose) || "UPDATE".equals(purpose)) || !lookupReference) {
                 return "text";
             }

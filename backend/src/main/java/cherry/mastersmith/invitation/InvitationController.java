@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.invitation;
 
 import cherry.mastersmith.common.error.ApiException;
@@ -72,7 +71,8 @@ public class InvitationController {
         if (!violations.isEmpty()) {
             throw ApiException.validation(violations);
         }
-        InvitationView view = invitations.invite(me.userId(), EmailAddresses.normalize(email.value()), language.value());
+        InvitationView view =
+                invitations.invite(me.userId(), EmailAddresses.normalize(email.value()), language.value());
         return ResponseEntity.status(HttpStatus.CREATED).body(view);
     }
 
@@ -108,12 +108,18 @@ public class InvitationController {
         Field fontSize = body.field("fontSize");
         List<FieldViolation> violations = new ArrayList<>();
         add(violations, "displayName", UserInputRules.displayNameViolation(displayName));
-        add(violations, "password", password.kind() == Kind.OTHER
-                ? FieldViolation.INVALID_VALUE
-                : Passwords.violation(password.stringOrNull()));
-        add(violations, "passwordConfirmation", confirmation.kind() == Kind.OTHER
-                ? FieldViolation.INVALID_VALUE
-                : Passwords.confirmationViolation(password.stringOrNull(), confirmation.stringOrNull()));
+        add(
+                violations,
+                "password",
+                password.kind() == Kind.OTHER
+                        ? FieldViolation.INVALID_VALUE
+                        : Passwords.violation(password.stringOrNull()));
+        add(
+                violations,
+                "passwordConfirmation",
+                confirmation.kind() == Kind.OTHER
+                        ? FieldViolation.INVALID_VALUE
+                        : Passwords.confirmationViolation(password.stringOrNull(), confirmation.stringOrNull()));
         add(violations, "language", UserInputRules.enumViolation(language, UserInputRules.LANGUAGES));
         add(violations, "theme", UserInputRules.enumViolation(theme, UserInputRules.THEMES));
         add(violations, "fontSize", UserInputRules.enumViolation(fontSize, UserInputRules.FONT_SIZES));

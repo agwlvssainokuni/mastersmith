@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.role;
 
 import cherry.mastersmith.common.persistence.JdbcTimes;
@@ -70,7 +69,10 @@ public class RoleRepository {
     // ---- ロール
 
     public Optional<Named> findRole(long roleId) {
-        return jdbc.sql("SELECT * FROM roles WHERE role_id = ?").param(roleId).query((rs, n) -> named(rs, "role_id")).optional();
+        return jdbc.sql("SELECT * FROM roles WHERE role_id = ?")
+                .param(roleId)
+                .query((rs, n) -> named(rs, "role_id"))
+                .optional();
     }
 
     public Optional<Named> lockRole(long roleId) {
@@ -81,11 +83,16 @@ public class RoleRepository {
     }
 
     public Optional<Named> findRoleByKey(String key) {
-        return jdbc.sql("SELECT * FROM roles WHERE name_key = ?").param(key).query((rs, n) -> named(rs, "role_id")).optional();
+        return jdbc.sql("SELECT * FROM roles WHERE name_key = ?")
+                .param(key)
+                .query((rs, n) -> named(rs, "role_id"))
+                .optional();
     }
 
     public List<Named> allRoles() {
-        return jdbc.sql("SELECT * FROM roles ORDER BY role_id").query((rs, n) -> named(rs, "role_id")).list();
+        return jdbc.sql("SELECT * FROM roles ORDER BY role_id")
+                .query((rs, n) -> named(rs, "role_id"))
+                .list();
     }
 
     public long insertRole(String name, String key, Instant now) {
@@ -103,12 +110,18 @@ public class RoleRepository {
     }
 
     public void touchRole(long roleId, Instant now) {
-        jdbc.sql("UPDATE roles SET updated_at = ? WHERE role_id = ?").params(JdbcTimes.toDb(now), roleId).update();
+        jdbc.sql("UPDATE roles SET updated_at = ? WHERE role_id = ?")
+                .params(JdbcTimes.toDb(now), roleId)
+                .update();
     }
 
     public void deleteRole(long roleId) {
-        jdbc.sql("DELETE FROM permission_settings WHERE role_id = ?").param(roleId).update();
-        jdbc.sql("DELETE FROM work_role_selections WHERE role_id = ?").param(roleId).update();
+        jdbc.sql("DELETE FROM permission_settings WHERE role_id = ?")
+                .param(roleId)
+                .update();
+        jdbc.sql("DELETE FROM work_role_selections WHERE role_id = ?")
+                .param(roleId)
+                .update();
         jdbc.sql("DELETE FROM roles WHERE role_id = ?").param(roleId).update();
     }
 
@@ -122,22 +135,32 @@ public class RoleRepository {
                         + " (SELECT COUNT(*) FROM group_role_assignments g WHERE g.role_id = r.role_id) AS c2"
                         + " FROM roles r ORDER BY r.role_id OFFSET ? ROWS FETCH NEXT " + PageParam.SIZE + " ROWS ONLY")
                 .param(PageParam.offset(page))
-                .query((rs, n) -> new CountedRow(rs.getLong("role_id"), rs.getString("name"), rs.getLong("c1"), rs.getLong("c2")))
+                .query((rs, n) ->
+                        new CountedRow(rs.getLong("role_id"), rs.getString("name"), rs.getLong("c1"), rs.getLong("c2")))
                 .list();
     }
 
     public long countUserAssignments(long roleId) {
-        return jdbc.sql("SELECT COUNT(*) FROM user_role_assignments WHERE role_id = ?").param(roleId).query(Long.class).single();
+        return jdbc.sql("SELECT COUNT(*) FROM user_role_assignments WHERE role_id = ?")
+                .param(roleId)
+                .query(Long.class)
+                .single();
     }
 
     public long countGroupAssignments(long roleId) {
-        return jdbc.sql("SELECT COUNT(*) FROM group_role_assignments WHERE role_id = ?").param(roleId).query(Long.class).single();
+        return jdbc.sql("SELECT COUNT(*) FROM group_role_assignments WHERE role_id = ?")
+                .param(roleId)
+                .query(Long.class)
+                .single();
     }
 
     // ---- グループ
 
     public Optional<Named> findGroup(long groupId) {
-        return jdbc.sql("SELECT * FROM groups WHERE group_id = ?").param(groupId).query((rs, n) -> named(rs, "group_id")).optional();
+        return jdbc.sql("SELECT * FROM groups WHERE group_id = ?")
+                .param(groupId)
+                .query((rs, n) -> named(rs, "group_id"))
+                .optional();
     }
 
     public Optional<Named> lockGroup(long groupId) {
@@ -148,7 +171,10 @@ public class RoleRepository {
     }
 
     public Optional<Named> findGroupByKey(String key) {
-        return jdbc.sql("SELECT * FROM groups WHERE name_key = ?").param(key).query((rs, n) -> named(rs, "group_id")).optional();
+        return jdbc.sql("SELECT * FROM groups WHERE name_key = ?")
+                .param(key)
+                .query((rs, n) -> named(rs, "group_id"))
+                .optional();
     }
 
     public long insertGroup(String name, String key, Instant now) {
@@ -177,25 +203,36 @@ public class RoleRepository {
         return jdbc.sql("SELECT g.group_id, g.name,"
                         + " (SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.group_id) AS c1,"
                         + " (SELECT COUNT(*) FROM group_role_assignments a WHERE a.group_id = g.group_id) AS c2"
-                        + " FROM groups g ORDER BY g.group_id OFFSET ? ROWS FETCH NEXT " + PageParam.SIZE + " ROWS ONLY")
+                        + " FROM groups g ORDER BY g.group_id OFFSET ? ROWS FETCH NEXT " + PageParam.SIZE
+                        + " ROWS ONLY")
                 .param(PageParam.offset(page))
-                .query((rs, n) -> new CountedRow(rs.getLong("group_id"), rs.getString("name"), rs.getLong("c1"), rs.getLong("c2")))
+                .query((rs, n) -> new CountedRow(
+                        rs.getLong("group_id"), rs.getString("name"), rs.getLong("c1"), rs.getLong("c2")))
                 .list();
     }
 
     public long countMembers(long groupId) {
-        return jdbc.sql("SELECT COUNT(*) FROM group_members WHERE group_id = ?").param(groupId).query(Long.class).single();
+        return jdbc.sql("SELECT COUNT(*) FROM group_members WHERE group_id = ?")
+                .param(groupId)
+                .query(Long.class)
+                .single();
     }
 
     public long countGroupRoles(long groupId) {
-        return jdbc.sql("SELECT COUNT(*) FROM group_role_assignments WHERE group_id = ?").param(groupId).query(Long.class).single();
+        return jdbc.sql("SELECT COUNT(*) FROM group_role_assignments WHERE group_id = ?")
+                .param(groupId)
+                .query(Long.class)
+                .single();
     }
 
     public List<UserBrief> members(long groupId) {
         return jdbc.sql("SELECT u.user_id, u.display_name, u.email, u.suspended FROM group_members m"
                         + " JOIN users u ON u.user_id = m.user_id WHERE m.group_id = ? ORDER BY m.added_at, u.user_id")
                 .param(groupId)
-                .query((rs, n) -> new UserBrief(rs.getLong("user_id"), rs.getString("display_name"), rs.getString("email"),
+                .query((rs, n) -> new UserBrief(
+                        rs.getLong("user_id"),
+                        rs.getString("display_name"),
+                        rs.getString("email"),
                         rs.getBoolean("suspended")))
                 .list();
     }
@@ -215,25 +252,37 @@ public class RoleRepository {
     }
 
     public int removeMember(long groupId, long userId) {
-        return jdbc.sql("DELETE FROM group_members WHERE group_id = ? AND user_id = ?").params(groupId, userId).update();
+        return jdbc.sql("DELETE FROM group_members WHERE group_id = ? AND user_id = ?")
+                .params(groupId, userId)
+                .update();
     }
 
     // ---- 利用者
 
     public boolean userExists(long userId) {
-        return jdbc.sql("SELECT COUNT(*) FROM users WHERE user_id = ?").param(userId).query(Long.class).single() > 0;
+        return jdbc.sql("SELECT COUNT(*) FROM users WHERE user_id = ?")
+                        .param(userId)
+                        .query(Long.class)
+                        .single()
+                > 0;
     }
 
     // ---- 割り当て
 
     public boolean isAssignedToUser(long roleId, long userId) {
         return jdbc.sql("SELECT COUNT(*) FROM user_role_assignments WHERE role_id = ? AND user_id = ?")
-                        .params(roleId, userId).query(Long.class).single() > 0;
+                        .params(roleId, userId)
+                        .query(Long.class)
+                        .single()
+                > 0;
     }
 
     public boolean isAssignedToGroup(long roleId, long groupId) {
         return jdbc.sql("SELECT COUNT(*) FROM group_role_assignments WHERE role_id = ? AND group_id = ?")
-                        .params(roleId, groupId).query(Long.class).single() > 0;
+                        .params(roleId, groupId)
+                        .query(Long.class)
+                        .single()
+                > 0;
     }
 
     public void assignUser(long roleId, long userId, Instant now) {
@@ -249,11 +298,15 @@ public class RoleRepository {
     }
 
     public int unassignUser(long roleId, long userId) {
-        return jdbc.sql("DELETE FROM user_role_assignments WHERE role_id = ? AND user_id = ?").params(roleId, userId).update();
+        return jdbc.sql("DELETE FROM user_role_assignments WHERE role_id = ? AND user_id = ?")
+                .params(roleId, userId)
+                .update();
     }
 
     public int unassignGroup(long roleId, long groupId) {
-        return jdbc.sql("DELETE FROM group_role_assignments WHERE role_id = ? AND group_id = ?").params(roleId, groupId).update();
+        return jdbc.sql("DELETE FROM group_role_assignments WHERE role_id = ? AND group_id = ?")
+                .params(roleId, groupId)
+                .update();
     }
 
     /** そのロールを持つ利用者（直接とグループ経由）。 */
@@ -263,7 +316,10 @@ public class RoleRepository {
                         + " JOIN users u ON u.user_id = a.user_id WHERE a.role_id = ?")
                 .param(roleId)
                 .query((rs, n) -> {
-                    UserBrief b = new UserBrief(rs.getLong("user_id"), rs.getString("display_name"), rs.getString("email"),
+                    UserBrief b = new UserBrief(
+                            rs.getLong("user_id"),
+                            rs.getString("display_name"),
+                            rs.getString("email"),
                             rs.getBoolean("suspended"));
                     users.put(b.userId(), b);
                     held.add(new HeldRole(b.userId(), null, null, null));
@@ -276,7 +332,10 @@ public class RoleRepository {
                         + " WHERE a.role_id = ?")
                 .param(roleId)
                 .query((rs, n) -> {
-                    UserBrief b = new UserBrief(rs.getLong("user_id"), rs.getString("display_name"), rs.getString("email"),
+                    UserBrief b = new UserBrief(
+                            rs.getLong("user_id"),
+                            rs.getString("display_name"),
+                            rs.getString("email"),
                             rs.getBoolean("suspended"));
                     users.put(b.userId(), b);
                     held.add(new HeldRole(b.userId(), null, rs.getLong("group_id"), rs.getString("group_name")));
@@ -316,7 +375,10 @@ public class RoleRepository {
                         + " JOIN roles r ON r.role_id = a.role_id JOIN groups g ON g.group_id = m.group_id"
                         + " WHERE m.user_id = ?")
                 .param(userId)
-                .query((rs, n) -> new HeldRole(rs.getLong("role_id"), rs.getString("name"), rs.getLong("group_id"),
+                .query((rs, n) -> new HeldRole(
+                        rs.getLong("role_id"),
+                        rs.getString("name"),
+                        rs.getLong("group_id"),
                         rs.getString("group_name")))
                 .list());
         return held;
@@ -325,6 +387,9 @@ public class RoleRepository {
     // ---- 作業ロールの保存
 
     public Optional<Long> storedWorkRole(long userId) {
-        return jdbc.sql("SELECT role_id FROM work_role_selections WHERE user_id = ?").param(userId).query(Long.class).optional();
+        return jdbc.sql("SELECT role_id FROM work_role_selections WHERE user_id = ?")
+                .param(userId)
+                .query(Long.class)
+                .optional();
     }
 }

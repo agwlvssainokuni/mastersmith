@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.config;
 
 import cherry.mastersmith.common.web.CacheControlFilter;
@@ -44,8 +43,7 @@ public class WebConfig {
         FilterRegistrationBean<CacheControlFilter> registration =
                 new FilterRegistrationBean<>(new CacheControlFilter());
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
-        registration.setDispatcherTypes(
-                jakarta.servlet.DispatcherType.REQUEST, jakarta.servlet.DispatcherType.ERROR);
+        registration.setDispatcherTypes(jakarta.servlet.DispatcherType.REQUEST, jakarta.servlet.DispatcherType.ERROR);
         return registration;
     }
 }

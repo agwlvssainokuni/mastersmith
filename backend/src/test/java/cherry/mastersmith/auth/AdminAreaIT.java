@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.auth;
 
 import static cherry.mastersmith.support.AuthHttp.bearer;
@@ -92,7 +91,8 @@ class AdminAreaIT {
         assertThat(r.statusCode()).isEqualTo(403);
         assertThat(r.body()).contains("\"code\":\"ACCESS_DENIED\"");
         assertThat(http.get("/api/admin", bearer(s.accessToken())).statusCode()).isEqualTo(403);
-        assertThat(http.get("/api/Admin/check", bearer(s.accessToken())).statusCode()).isEqualTo(404);
+        assertThat(http.get("/api/Admin/check", bearer(s.accessToken())).statusCode())
+                .isEqualTo(404);
         List<Map<String, Object>> rows = denials();
         assertThat(rows).hasSize(2);
         assertThat(rows.getFirst().get("FAILURE_REASON")).isEqualTo("NOT_ADMIN");
@@ -105,11 +105,14 @@ class AdminAreaIT {
         String email = TestUsers.uniqueEmail("flip");
         long id = users.create(email, true);
         Session s = AuthHttp.loginOk(http, email, TestUsers.PASSWORD);
-        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode()).isEqualTo(204);
+        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode())
+                .isEqualTo(204);
         users.setAdmin(id, false);
-        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode()).isEqualTo(403);
+        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode())
+                .isEqualTo(403);
         users.setAdmin(id, true);
-        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode()).isEqualTo(204);
+        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode())
+                .isEqualTo(204);
         assertThat(denials()).hasSize(1);
     }
 
@@ -119,10 +122,12 @@ class AdminAreaIT {
         long id = users.create(email, true);
         Session s = AuthHttp.loginOk(http, email, TestUsers.PASSWORD);
         users.setSuspended(id, true);
-        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode()).isEqualTo(401);
+        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode())
+                .isEqualTo(401);
         users.setSuspended(id, false);
         clock.advance(Duration.ofMinutes(6));
-        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode()).isEqualTo(401);
+        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode())
+                .isEqualTo(401);
         assertThat(denials()).isEmpty();
     }
 }

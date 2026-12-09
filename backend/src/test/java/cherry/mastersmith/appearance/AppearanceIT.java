@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.appearance;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,26 +36,31 @@ class AppearanceIT {
             assertThat(r.statusCode()).isEqualTo(200);
             assertThat(r.body()).isEqualTo("{\"brandColor\":\"blue\",\"fontFamily\":\"sans\"}");
             assertThat(r.headers().firstValue("Cache-Control")).hasValue("no-store");
-            assertThat(call("PUT", "/api/appearance", null, Map.of()).statusCode()).isEqualTo(401);
-            assertThat(http.get("/api/appearance", Map.of("Authorization", "Bearer abc")).statusCode())
+            assertThat(call("PUT", "/api/appearance", null, Map.of()).statusCode())
+                    .isEqualTo(401);
+            assertThat(http.get("/api/appearance", Map.of("Authorization", "Bearer abc"))
+                            .statusCode())
                     .isEqualTo(401);
         }
     }
 
     @Nested
     @WebIntegrationTest
-    @TestPropertySource(properties = {"mastersmith.appearance.brand-color=green",
-        "mastersmith.appearance.font-family=serif"})
+    @TestPropertySource(
+            properties = {"mastersmith.appearance.brand-color=green", "mastersmith.appearance.font-family=serif"})
     class Configured extends ApiTestBase {
         @Test
         void returnsConfigured() {
-            assertThat(http.get("/api/appearance").body()).isEqualTo("{\"brandColor\":\"green\",\"fontFamily\":\"serif\"}");
+            assertThat(http.get("/api/appearance").body())
+                    .isEqualTo("{\"brandColor\":\"green\",\"fontFamily\":\"serif\"}");
         }
     }
 
     @Test
     void invalidFallsBack() {
-        assertThat(AppearanceConfig.pick("x", "pink", AppearanceConfig.BRAND_COLORS, "blue")).isEqualTo("blue");
-        assertThat(AppearanceConfig.pick("x", "Green", AppearanceConfig.BRAND_COLORS, "blue")).isEqualTo("blue");
+        assertThat(AppearanceConfig.pick("x", "pink", AppearanceConfig.BRAND_COLORS, "blue"))
+                .isEqualTo("blue");
+        assertThat(AppearanceConfig.pick("x", "Green", AppearanceConfig.BRAND_COLORS, "blue"))
+                .isEqualTo("blue");
     }
 }

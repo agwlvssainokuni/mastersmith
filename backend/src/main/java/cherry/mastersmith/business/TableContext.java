@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import cherry.mastersmith.business.value.ColumnType;
@@ -81,8 +80,13 @@ public final class TableContext {
     private final Map<String, Column> readable;
     private final boolean detailAllowed;
 
-    TableContext(UserPermissions.Snapshot snapshot, String schemaName, TableDef table, Effective tableEffective,
-            DbProduct product, boolean writeConfigured) {
+    TableContext(
+            UserPermissions.Snapshot snapshot,
+            String schemaName,
+            TableDef table,
+            Effective tableEffective,
+            DbProduct product,
+            boolean writeConfigured) {
         this.snapshot = snapshot;
         this.schemaName = schemaName;
         this.table = table;
@@ -104,7 +108,9 @@ public final class TableContext {
         boolean detail = !table.primaryKey().isEmpty();
         for (String pk : table.primaryKey()) {
             Column c = cols.get(pk);
-            if (c == null || c.type().valueType() == ValueType.BINARY || !c.type().equalityUsable()) {
+            if (c == null
+                    || c.type().valueType() == ValueType.BINARY
+                    || !c.type().equalityUsable()) {
                 detail = false;
                 break;
             }
@@ -121,7 +127,9 @@ public final class TableContext {
     }
 
     public DefinitionId definitionId() {
-        return new DefinitionId(snapshot.dslHash(), snapshot.workRole() == null ? null : snapshot.workRole().roleId());
+        return new DefinitionId(
+                snapshot.dslHash(),
+                snapshot.workRole() == null ? null : snapshot.workRole().roleId());
     }
 
     public String schemaName() {
@@ -165,7 +173,11 @@ public final class TableContext {
             return c.type();
         }
         ColumnDef def = table.columns().get(name);
-        return ColumnType.of(def.dbType().name(), def.formPart(), def.dbType().length(), def.dbType().precision(),
+        return ColumnType.of(
+                def.dbType().name(),
+                def.formPart(),
+                def.dbType().length(),
+                def.dbType().precision(),
                 product);
     }
 
@@ -187,7 +199,9 @@ public final class TableContext {
         if (!table.view() && writeConfigured && tableEffective.create()) {
             ops.add("CREATE");
         }
-        if (detailAllowed && !table.view() && writeConfigured
+        if (detailAllowed
+                && !table.view()
+                && writeConfigured
                 && readable.values().stream().anyMatch(this::editableOnUpdate)) {
             ops.add("UPDATE");
         }
@@ -233,7 +247,10 @@ public final class TableContext {
     /** 並べ替えに使えるか（BIZ-029）。 */
     public static boolean sortable(Column c) {
         ValueType vt = c.type().valueType();
-        return !c.password() && vt != ValueType.BINARY && vt != ValueType.OTHER && c.def().list() != null
+        return !c.password()
+                && vt != ValueType.BINARY
+                && vt != ValueType.OTHER
+                && c.def().list() != null
                 && c.def().list().sortable();
     }
 
@@ -246,7 +263,8 @@ public final class TableContext {
         return readable.values().stream()
                 .filter(c -> sortable(c) && c.def().list().defaultSort() != null)
                 .sorted(BY_LIST_ORDER)
-                .map(c -> new SortKey(c, "DESC".equals(c.def().list().defaultSort().toUpperCase(Locale.ROOT))))
+                .map(c -> new SortKey(
+                        c, "DESC".equals(c.def().list().defaultSort().toUpperCase(Locale.ROOT))))
                 .toList();
     }
 
@@ -288,7 +306,10 @@ public final class TableContext {
     private static SearchField searchField(Column c) {
         var search = c.def().search();
         ValueType vt = c.type().valueType();
-        if (search == null || !search.enabled() || search.operator() == null || c.password()
+        if (search == null
+                || !search.enabled()
+                || search.operator() == null
+                || c.password()
                 || vt == ValueType.BINARY) {
             return null;
         }

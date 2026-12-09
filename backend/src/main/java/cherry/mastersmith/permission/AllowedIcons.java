@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.permission;
 
 import java.io.BufferedReader;
@@ -77,7 +76,10 @@ public class AllowedIcons {
     }
 
     private static IllegalStateException fail(String reason) {
-        log.atError().setMessage("業務のメニューのアイコンの一覧を読めません").addKeyValue("reason", reason).log();
+        log.atError()
+                .setMessage("業務のメニューのアイコンの一覧を読めません")
+                .addKeyValue("reason", reason)
+                .log();
         return new IllegalStateException("invalid allowed icon list: " + reason);
     }
 

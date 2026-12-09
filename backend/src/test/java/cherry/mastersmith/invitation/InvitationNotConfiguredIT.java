@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.invitation;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,15 +29,18 @@ class InvitationNotConfiguredIT extends ApiTestBase {
     @Test
     void invitationIsUnavailableWithoutBaseUrlAndMail() {
         String admin = loginNew("noconf", true);
-        HttpResponse<String> r = call("POST", "/api/admin/invitations", admin,
-                Map.of("email", "someone@example.com", "language", "ja"));
+        HttpResponse<String> r =
+                call("POST", "/api/admin/invitations", admin, Map.of("email", "someone@example.com", "language", "ja"));
         assertThat(r.statusCode()).isEqualTo(503);
         assertThat(json(r).get("code").asString()).isEqualTo("INVITATION_NOT_CONFIGURED");
         assertThat(json(r).get("unavailableReasons").toString())
                 .isEqualTo("[\"BASE_URL_NOT_CONFIGURED\",\"SMTP_NOT_CONFIGURED\"]");
-        assertThat(call("POST", "/api/admin/invitations", admin, Map.of("email", "", "language", "ja")).statusCode())
+        assertThat(call("POST", "/api/admin/invitations", admin, Map.of("email", "", "language", "ja"))
+                        .statusCode())
                 .isEqualTo(400);
-        assertThat(call("POST", "/api/admin/invitations/999999/resend", admin, null).statusCode()).isEqualTo(503);
+        assertThat(call("POST", "/api/admin/invitations/999999/resend", admin, null)
+                        .statusCode())
+                .isEqualTo(503);
         HttpResponse<String> list = call("GET", "/api/admin/invitations", admin, null);
         assertThat(list.statusCode()).isEqualTo(200);
         assertThat(json(list).get("invitationEnabled").asBoolean()).isFalse();

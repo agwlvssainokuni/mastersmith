@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dslmanage;
 
 import cherry.mastersmith.audit.AuditEvent;
@@ -102,12 +101,20 @@ public class DslManageService {
     }
 
     private PreviewRef previewRef(PreviewRow p) {
-        return new PreviewRef(p.previewId().toString(), p.dslHash(), p.source().name(), user(p.placedBy()),
+        return new PreviewRef(
+                p.previewId().toString(),
+                p.dslHash(),
+                p.source().name(),
+                user(p.placedBy()),
                 p.placedAt().toString());
     }
 
     private AppliedRef appliedRef(RevisionRow r) {
-        return new AppliedRef(r.revisionId().toString(), r.dslHash(), r.source().name(), user(r.appliedBy()),
+        return new AppliedRef(
+                r.revisionId().toString(),
+                r.dslHash(),
+                r.source().name(),
+                user(r.appliedBy()),
                 r.appliedAt().toString());
     }
 
@@ -124,7 +131,8 @@ public class DslManageService {
     /** プレビューの中身（DSL-075）。 */
     public Preview preview(DisplayLanguage language) {
         return heavy("compare", () -> {
-            PreviewRow row = repository.findPreview(true)
+            PreviewRow row = repository
+                    .findPreview(true)
                     .orElseThrow(() -> new ApiException(ProblemCodes.DSL_PREVIEW_NOT_FOUND));
             DslLoadResult result = loader.load(row.yaml());
             if (!result.ok()) {
@@ -216,9 +224,10 @@ public class DslManageService {
                 snapshot = targetSchema.read(TargetSchemaSource.Purpose.GENERATE);
             } catch (TargetDbException e) {
                 metrics.record("generate", "failed", start, null, DslSource.GENERATED);
-                throw new ApiException(e.reason() == TargetDbException.Reason.UNCONFIGURED
-                        ? ProblemCodes.TARGET_DB_UNCONFIGURED
-                        : ProblemCodes.TARGET_DB_UNAVAILABLE);
+                throw new ApiException(
+                        e.reason() == TargetDbException.Reason.UNCONFIGURED
+                                ? ProblemCodes.TARGET_DB_UNCONFIGURED
+                                : ProblemCodes.TARGET_DB_UNAVAILABLE);
             }
             byte[] bytes;
             DslLoadResult result;
@@ -255,7 +264,12 @@ public class DslManageService {
             metrics.record("discard", "rejected", start, null, null);
             throw new ApiException(ProblemCodes.DSL_PREVIEW_NOT_FOUND);
         }
-        metrics.record("discard", "success", start, discarded.get().dslHash(), discarded.get().source());
+        metrics.record(
+                "discard",
+                "success",
+                start,
+                discarded.get().dslHash(),
+                discarded.get().source());
     }
 
     /** プレビューの本文（ダウンロード）。 */
@@ -278,7 +292,12 @@ public class DslManageService {
         }
         DslLoadResult result = loader.load(current.get().yaml());
         if (!result.ok()) {
-            metrics.record("apply", "rejected", start, current.get().dslHash(), current.get().source());
+            metrics.record(
+                    "apply",
+                    "rejected",
+                    start,
+                    current.get().dslHash(),
+                    current.get().source());
             throw new DslInvalidException(result.errors());
         }
         Instant now = clock.instant();
@@ -309,8 +328,12 @@ public class DslManageService {
     public List<HistoryEntry> history() {
         Optional<RevisionRow> current = repository.findCurrent(false);
         return repository.history(historyLimit).stream()
-                .map(r -> new HistoryEntry(r.revisionId().toString(), r.dslHash(), r.source().name(),
-                        user(r.appliedBy()), r.appliedAt().toString(),
+                .map(r -> new HistoryEntry(
+                        r.revisionId().toString(),
+                        r.dslHash(),
+                        r.source().name(),
+                        user(r.appliedBy()),
+                        r.appliedAt().toString(),
                         current.isPresent() && current.get().revisionId().equals(r.revisionId())))
                 .toList();
     }
@@ -328,8 +351,8 @@ public class DslManageService {
                 metrics.record("restore", "rejected", start, revision.dslHash(), DslSource.RESTORE);
                 throw new DslInvalidException(result.errors());
             }
-            PreviewRow row = place(actorId, DslSource.RESTORE, revision.yaml(), result.hash(),
-                    AuditEventType.DSL_SUBMITTED);
+            PreviewRow row =
+                    place(actorId, DslSource.RESTORE, revision.yaml(), result.hash(), AuditEventType.DSL_SUBMITTED);
             metrics.record("restore", "success", start, result.hash(), DslSource.RESTORE);
             return previewView(row, result.model(), language, false);
         });

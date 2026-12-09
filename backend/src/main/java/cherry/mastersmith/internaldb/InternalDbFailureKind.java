@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.internaldb;
 
 /** 内部DB の起動の失敗の区分（PLT-031・IDB-038）。 */

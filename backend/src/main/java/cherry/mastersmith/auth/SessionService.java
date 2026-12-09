@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.auth;
 
 import cherry.mastersmith.audit.AuditEvent;
@@ -95,7 +94,8 @@ public class SessionService {
             if (!refreshTokens.revokeIfActive(row.get().tokenId(), now)) {
                 return;
             }
-            String email = users.findById(row.get().userId()).map(UserRecord::email).orElse(null);
+            String email =
+                    users.findById(row.get().userId()).map(UserRecord::email).orElse(null);
             audit.record(AuditEvent.builder(AuditEventType.LOGGED_OUT, AuditResult.SUCCESS)
                     .enteredEmail(email));
         });

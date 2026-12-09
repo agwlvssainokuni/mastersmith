@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import cherry.mastersmith.common.error.ProblemCodes;
@@ -46,8 +45,8 @@ public class TableContexts {
         if (schema == null || table == null) {
             throw BusinessErrors.of(ProblemCodes.BUSINESS_TABLE_NOT_FOUND);
         }
-        DslModel.TableDef def = model.table(schema, table)
-                .orElseThrow(() -> BusinessErrors.of(ProblemCodes.BUSINESS_TABLE_NOT_FOUND));
+        DslModel.TableDef def =
+                model.table(schema, table).orElseThrow(() -> BusinessErrors.of(ProblemCodes.BUSINESS_TABLE_NOT_FOUND));
         Effective tableEffective = snapshot.effective(Target.table(schema, table));
         if (!tableEffective.visible()) {
             throw BusinessErrors.of(ProblemCodes.ACCESS_DENIED);

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.user;
 
 import cherry.mastersmith.common.error.FieldViolation;
@@ -111,7 +110,9 @@ public final class UserInputRules {
             case OTHER -> FieldViolation.INVALID_VALUE;
             case STRING -> {
                 String v = field.value();
-                yield !v.isEmpty() && v.length() <= TIME_ZONE_MAX && ZoneId.getAvailableZoneIds().contains(v)
+                yield !v.isEmpty()
+                                && v.length() <= TIME_ZONE_MAX
+                                && ZoneId.getAvailableZoneIds().contains(v)
                         ? null
                         : FieldViolation.INVALID_VALUE;
             }

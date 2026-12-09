@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dsl;
 
 import java.io.IOException;
@@ -41,9 +40,32 @@ public final class DslSchemaValidator {
     static final String SCHEMA_LOCATION = "dsl/dsl-schema-v2.json";
 
     private static final Set<String> SUPPORTED = Set.of(
-            "$schema", "$id", "$defs", "$ref", "$comment", "title", "description", "examples", "default",
-            "type", "required", "additionalProperties", "properties", "propertyNames", "items", "enum", "const",
-            "minimum", "maximum", "minLength", "minItems", "minProperties", "allOf", "if", "then", "not");
+            "$schema",
+            "$id",
+            "$defs",
+            "$ref",
+            "$comment",
+            "title",
+            "description",
+            "examples",
+            "default",
+            "type",
+            "required",
+            "additionalProperties",
+            "properties",
+            "propertyNames",
+            "items",
+            "enum",
+            "const",
+            "minimum",
+            "maximum",
+            "minLength",
+            "minItems",
+            "minProperties",
+            "allOf",
+            "if",
+            "then",
+            "not");
 
     private final JsonNode schema;
 
@@ -78,7 +100,9 @@ public final class DslSchemaValidator {
                     for (Map.Entry<String, JsonNode> p : e.getValue().properties()) {
                         checkSchema(p.getValue());
                     }
-                } else if (!"enum".equals(key) && !"const".equals(key) && !"examples".equals(key)
+                } else if (!"enum".equals(key)
+                        && !"const".equals(key)
+                        && !"examples".equals(key)
                         && !"default".equals(key)) {
                     checkSchema(e.getValue());
                 }
@@ -254,8 +278,7 @@ public final class DslSchemaValidator {
             case "boolean" -> instance.isBoolean();
             case "null" -> instance.isNull();
             case "number" -> instance.isNumber();
-            case "integer" -> instance.isIntegralNumber()
-                    || (instance.isNumber() && isWhole(instance.decimalValue()));
+            case "integer" -> instance.isIntegralNumber() || (instance.isNumber() && isWhole(instance.decimalValue()));
             default -> false;
         };
     }
@@ -294,8 +317,10 @@ public final class DslSchemaValidator {
             return "array";
         }
         if (value.isNumber()) {
-            return DslLimits.arg(value.isIntegralNumber() ? value.bigIntegerValue().toString()
-                    : value.decimalValue().toPlainString());
+            return DslLimits.arg(
+                    value.isIntegralNumber()
+                            ? value.bigIntegerValue().toString()
+                            : value.decimalValue().toPlainString());
         }
         return DslLimits.arg(value.asString());
     }

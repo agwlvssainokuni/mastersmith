@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.common.logging;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -61,8 +60,8 @@ class JsonLineLogFormatterTest {
         assertThat(line.strip()).doesNotContain("\n");
         JsonNode node = mapper.readTree(line);
         assertThat(node.propertyNames())
-                .containsExactly("timestamp", "level", "logger", "thread", "message", "traceId", "spanId", "code",
-                        "status");
+                .containsExactly(
+                        "timestamp", "level", "logger", "thread", "message", "traceId", "spanId", "code", "status");
         assertThat(node.get("timestamp").asString()).matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}.+");
         assertThat(node.get("level").asString()).isEqualTo("WARN");
         assertThat(node.get("status").asInt()).isEqualTo(404);
@@ -80,7 +79,9 @@ class JsonLineLogFormatterTest {
     void writesExceptionStackTrace() {
         String line = formatter.format(event("failed", new IllegalStateException("boom")));
         JsonNode node = mapper.readTree(line);
-        assertThat(node.get("exception").asString()).contains("IllegalStateException").contains("boom");
+        assertThat(node.get("exception").asString())
+                .contains("IllegalStateException")
+                .contains("boom");
         assertThat(line.strip()).doesNotContain("\n");
     }
 

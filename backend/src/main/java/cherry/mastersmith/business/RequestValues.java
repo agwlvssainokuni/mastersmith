@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import cherry.mastersmith.business.value.ValueCodec;
@@ -56,8 +55,8 @@ public final class RequestValues {
     /**
      * 主キーの値の確かめ（BIZ-033）。誤りは violations に足し、誤りが無ければカラムごとの型つきの値を返す。
      */
-    public static Map<TableContext.Column, Object> key(TableContext ctx, JsonNode keyNode,
-            List<FieldViolation> violations) {
+    public static Map<TableContext.Column, Object> key(
+            TableContext ctx, JsonNode keyNode, List<FieldViolation> violations) {
         Map<TableContext.Column, Object> key = new LinkedHashMap<>();
         boolean object = keyNode != null && keyNode.isObject();
         int before = violations.size();

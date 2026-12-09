@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.internaldb;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,8 +64,9 @@ class InternalDbStartupFailureTest {
 
     @Test
     void classifiesValidationFailureWithVersion() {
-        var c = InternalDbStartupFailure.classify(new FlywayValidateException(
-                "Validate failed: Migrations have failed validation\nMigration checksum mismatch for migration version 3"));
+        var c = InternalDbStartupFailure.classify(
+                new FlywayValidateException(
+                        "Validate failed: Migrations have failed validation\nMigration checksum mismatch for migration version 3"));
         assertThat(c.kind()).isEqualTo(InternalDbFailureKind.MIGRATION_VALIDATION_FAILED);
         assertThat(c.migrationVersion()).isEqualTo("3");
     }

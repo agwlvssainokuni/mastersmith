@@ -13,14 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.roletransfer;
 
+import cherry.mastersmith.common.error.FieldViolation;
 import cherry.mastersmith.dsl.DslError;
 import cherry.mastersmith.dsl.DslPointers;
 import cherry.mastersmith.dsl.YamlDocument;
 import cherry.mastersmith.dsl.YamlTreeReader;
-import cherry.mastersmith.common.error.FieldViolation;
 import cherry.mastersmith.permission.Setting;
 import cherry.mastersmith.permission.Target;
 import cherry.mastersmith.role.NameRules;
@@ -69,8 +68,8 @@ public final class TransferParser {
     public static Result parse(byte[] bytes, int maxBytes) {
         YamlDocument document;
         try {
-            document = YamlTreeReader.read(bytes, new YamlTreeReader.Limits(maxBytes, MAX_LINE, MAX_DEPTH, 0,
-                    MAX_EXPANDED_NODES));
+            document = YamlTreeReader.read(
+                    bytes, new YamlTreeReader.Limits(maxBytes, MAX_LINE, MAX_DEPTH, 0, MAX_EXPANDED_NODES));
         } catch (YamlTreeReader.ReadFailure e) {
             DslError error = e.error();
             String reason = switch (error.kind()) {
@@ -97,8 +96,8 @@ public final class TransferParser {
 
     private void error(String reason, String pointer) {
         int[] pos = document.position(pointer);
-        errors.add(new TransferFile.Error(reason, pos == null ? null : pos[0], pos == null ? null : pos[1],
-                DslPointers.toPath(pointer)));
+        errors.add(new TransferFile.Error(
+                reason, pos == null ? null : pos[0], pos == null ? null : pos[1], DslPointers.toPath(pointer)));
         if (errors.size() >= MAX_ERRORS) {
             throw new Stop();
         }
@@ -107,7 +106,10 @@ public final class TransferParser {
     /** 親の対応表の位置で、無い項目の場所を指す誤り。 */
     private void missing(String parentPointer, String key) {
         int[] pos = document.position(parentPointer);
-        errors.add(new TransferFile.Error("MISSING_KEY", pos == null ? null : pos[0], pos == null ? null : pos[1],
+        errors.add(new TransferFile.Error(
+                "MISSING_KEY",
+                pos == null ? null : pos[0],
+                pos == null ? null : pos[1],
                 DslPointers.toPath(DslPointers.child(parentPointer, key))));
         if (errors.size() >= MAX_ERRORS) {
             throw new Stop();
@@ -122,8 +124,11 @@ public final class TransferParser {
         }
         JsonNode version = root.get("version");
         if (version != null && !(version.isIntegralNumber() && version.canConvertToInt() && version.asInt() == 1)) {
-            errors.add(new TransferFile.Error("UNSUPPORTED_VERSION", pos(DslPointers.child("", "version"), 0),
-                    pos(DslPointers.child("", "version"), 1), "version"));
+            errors.add(new TransferFile.Error(
+                    "UNSUPPORTED_VERSION",
+                    pos(DslPointers.child("", "version"), 0),
+                    pos(DslPointers.child("", "version"), 1),
+                    "version"));
             return null;
         }
         if (version == null) {
@@ -237,8 +242,11 @@ public final class TransferParser {
             if (childKey.equals("tables")) {
                 level(c.getValue(), childPointer, Target.table(target.schemaName(), c.getKey()), "columns", settings);
             } else {
-                column(c.getValue(), childPointer,
-                        Target.column(target.schemaName(), target.tableName(), c.getKey()), settings);
+                column(
+                        c.getValue(),
+                        childPointer,
+                        Target.column(target.schemaName(), target.tableName(), c.getKey()),
+                        settings);
             }
         }
     }

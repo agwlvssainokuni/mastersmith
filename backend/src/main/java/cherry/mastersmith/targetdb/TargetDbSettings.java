@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.targetdb;
 
 import java.time.Duration;
@@ -190,14 +189,20 @@ public final class TargetDbSettings {
         } else {
             b.host = p.host();
         }
-        if (blank(p.port()) || !PORT.matcher(p.port()).matches()
-                || Integer.parseInt(p.port()) < 1 || Integer.parseInt(p.port()) > 65535) {
+        if (blank(p.port())
+                || !PORT.matcher(p.port()).matches()
+                || Integer.parseInt(p.port()) < 1
+                || Integer.parseInt(p.port()) > 65535) {
             invalid.add(PREFIX + "port");
         } else {
             b.port = Integer.parseInt(p.port());
         }
-        if (blank(p.database()) || p.database().chars().anyMatch(c -> "/?&;#@=:\\'\"".indexOf(c) >= 0
-                || Character.isWhitespace(c) || Character.isISOControl(c))) {
+        if (blank(p.database())
+                || p.database()
+                        .chars()
+                        .anyMatch(c -> "/?&;#@=:\\'\"".indexOf(c) >= 0
+                                || Character.isWhitespace(c)
+                                || Character.isISOControl(c))) {
             invalid.add(PREFIX + "database");
         } else {
             b.database = p.database();
@@ -221,24 +226,37 @@ public final class TargetDbSettings {
         if (b.connectTimeout.toMillis() < 250) {
             invalid.add(PREFIX + "connect-timeout");
         }
-        b.generate = atLeastSecond(duration(qt.generate(), Duration.ofSeconds(20), invalid, "query-timeout.generate"),
-                invalid, "query-timeout.generate");
-        b.compare = atLeastSecond(duration(qt.compare(), Duration.ofSeconds(5), invalid, "query-timeout.compare"),
-                invalid, "query-timeout.compare");
-        b.list = atLeastSecond(duration(qt.list(), Duration.ofSeconds(5), invalid, "query-timeout.list"),
-                invalid, "query-timeout.list");
-        b.detail = atLeastSecond(duration(qt.detail(), Duration.ofSeconds(5), invalid, "query-timeout.detail"),
-                invalid, "query-timeout.detail");
-        b.reference = atLeastSecond(duration(qt.reference(), Duration.ofSeconds(5), invalid, "query-timeout.reference"),
-                invalid, "query-timeout.reference");
-        b.referenceReadTotal = atLeastSecond(duration(p.referenceReadTotal(), Duration.ofSeconds(10), invalid,
-                "reference-read-total"), invalid, "reference-read-total");
+        b.generate = atLeastSecond(
+                duration(qt.generate(), Duration.ofSeconds(20), invalid, "query-timeout.generate"),
+                invalid,
+                "query-timeout.generate");
+        b.compare = atLeastSecond(
+                duration(qt.compare(), Duration.ofSeconds(5), invalid, "query-timeout.compare"),
+                invalid,
+                "query-timeout.compare");
+        b.list = atLeastSecond(
+                duration(qt.list(), Duration.ofSeconds(5), invalid, "query-timeout.list"),
+                invalid,
+                "query-timeout.list");
+        b.detail = atLeastSecond(
+                duration(qt.detail(), Duration.ofSeconds(5), invalid, "query-timeout.detail"),
+                invalid,
+                "query-timeout.detail");
+        b.reference = atLeastSecond(
+                duration(qt.reference(), Duration.ofSeconds(5), invalid, "query-timeout.reference"),
+                invalid,
+                "query-timeout.reference");
+        b.referenceReadTotal = atLeastSecond(
+                duration(p.referenceReadTotal(), Duration.ofSeconds(10), invalid, "reference-read-total"),
+                invalid,
+                "reference-read-total");
         b.poolMaximumSize = integer(pool.maximumSize(), 10, invalid, "pool.maximum-size");
         if (b.poolMaximumSize < 1 && !invalid.contains(PREFIX + "pool.maximum-size")) {
             invalid.add(PREFIX + "pool.maximum-size");
         }
         b.poolIdleTimeout = duration(pool.idleTimeout(), Duration.ofSeconds(60), invalid, "pool.idle-timeout");
-        if (b.poolIdleTimeout.compareTo(Duration.ofSeconds(10)) < 0 && !invalid.contains(PREFIX + "pool.idle-timeout")) {
+        if (b.poolIdleTimeout.compareTo(Duration.ofSeconds(10)) < 0
+                && !invalid.contains(PREFIX + "pool.idle-timeout")) {
             invalid.add(PREFIX + "pool.idle-timeout");
         }
         b.state = invalid.isEmpty() ? State.USABLE : State.INVALID;
@@ -247,8 +265,8 @@ public final class TargetDbSettings {
         boolean userBlank = blank(w.username());
         boolean passBlank = blank(w.password());
         b.write = duration(qt.write(), Duration.ofSeconds(5), invalidWrite, "query-timeout.write");
-        b.writePoolMaximumSize = integer(w.pool() == null ? null : w.pool().maximumSize(), 5, invalidWrite,
-                "write.pool.maximum-size");
+        b.writePoolMaximumSize =
+                integer(w.pool() == null ? null : w.pool().maximumSize(), 5, invalidWrite, "write.pool.maximum-size");
         if (userBlank && passBlank || b.state != State.USABLE) {
             invalidWrite.clear();
             b.writeEnabled = false;

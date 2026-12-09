@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.user;
 
 import cherry.mastersmith.common.error.ApiException;
@@ -101,15 +100,22 @@ public class MeController {
         Field next = body.field("newPassword");
         Field confirmation = body.field("newPasswordConfirmation");
         List<FieldViolation> violations = new ArrayList<>();
-        add(violations, "currentPassword", current.isAbsentOrEmpty()
-                ? FieldViolation.REQUIRED
-                : current.kind() != Kind.STRING ? FieldViolation.INVALID_VALUE : null);
-        add(violations, "newPassword", next.kind() == Kind.OTHER
-                ? FieldViolation.INVALID_VALUE
-                : Passwords.violation(next.stringOrNull()));
-        add(violations, "newPasswordConfirmation", confirmation.kind() == Kind.OTHER
-                ? FieldViolation.INVALID_VALUE
-                : Passwords.confirmationViolation(next.stringOrNull(), confirmation.stringOrNull()));
+        add(
+                violations,
+                "currentPassword",
+                current.isAbsentOrEmpty()
+                        ? FieldViolation.REQUIRED
+                        : current.kind() != Kind.STRING ? FieldViolation.INVALID_VALUE : null);
+        add(
+                violations,
+                "newPassword",
+                next.kind() == Kind.OTHER ? FieldViolation.INVALID_VALUE : Passwords.violation(next.stringOrNull()));
+        add(
+                violations,
+                "newPasswordConfirmation",
+                confirmation.kind() == Kind.OTHER
+                        ? FieldViolation.INVALID_VALUE
+                        : Passwords.confirmationViolation(next.stringOrNull(), confirmation.stringOrNull()));
         if (!violations.isEmpty()) {
             throw ApiException.validation(violations);
         }

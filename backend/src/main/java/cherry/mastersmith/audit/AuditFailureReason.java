@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.audit;
 
 /** 監査の失敗の理由（SEC-024 の 37 件）。 */

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.internaldb;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -45,8 +44,9 @@ class InternalDbUrlResolverTest {
     @ValueSource(strings = {"", "   "})
     void rejectsEmptyUrl(String url) {
         assertThatThrownBy(() -> InternalDbUrlResolver.resolve(url))
-                .isInstanceOfSatisfying(InternalDbStartupException.class, e -> assertThat(e.failureKind())
-                        .isEqualTo(InternalDbFailureKind.EMPTY_URL));
+                .isInstanceOfSatisfying(
+                        InternalDbStartupException.class,
+                        e -> assertThat(e.failureKind()).isEqualTo(InternalDbFailureKind.EMPTY_URL));
     }
 
     @ParameterizedTest

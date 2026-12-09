@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.mail;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,8 +46,8 @@ class MailTemplatesTest {
 
     @Test
     void failsOnSyntaxError() {
-        assertThatThrownBy(() -> MailTemplates.of(Map.of(
-                        "invitation_ja.html", "{{#a}}", "invitation_en.html", "<html lang=\"en\"></html>")))
+        assertThatThrownBy(() -> MailTemplates.of(
+                        Map.of("invitation_ja.html", "{{#a}}", "invitation_en.html", "<html lang=\"en\"></html>")))
                 .isInstanceOf(IllegalStateException.class);
     }
 }

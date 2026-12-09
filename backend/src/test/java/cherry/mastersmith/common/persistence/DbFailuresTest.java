@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.common.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,9 +26,12 @@ class DbFailuresTest {
 
     @Test
     void detectsLockFailures() {
-        assertThat(DbFailures.isLockFailure(new CannotAcquireLockException("x"))).isTrue();
-        assertThat(DbFailures.isLockFailure(new RuntimeException(new SQLException("x", "55P03")))).isTrue();
-        assertThat(DbFailures.isLockFailure(new RuntimeException(new SQLException("x", "HY000", 50200)))).isTrue();
+        assertThat(DbFailures.isLockFailure(new CannotAcquireLockException("x")))
+                .isTrue();
+        assertThat(DbFailures.isLockFailure(new RuntimeException(new SQLException("x", "55P03"))))
+                .isTrue();
+        assertThat(DbFailures.isLockFailure(new RuntimeException(new SQLException("x", "HY000", 50200))))
+                .isTrue();
         assertThat(DbFailures.isLockFailure(new RuntimeException("x"))).isFalse();
     }
 
@@ -42,6 +44,7 @@ class DbFailuresTest {
         assertThat(DbFailures.isUniqueViolationOf(wrapped, "uk_roles_name_key")).isFalse();
         assertThat(DbFailures.isIntegrityViolation(wrapped)).isTrue();
         SQLException fk = new SQLException("violates foreign key constraint \"fk_group_members_group\"", "23503");
-        assertThat(DbFailures.isForeignKeyViolationOf(fk, "FK_GROUP_MEMBERS_GROUP")).isTrue();
+        assertThat(DbFailures.isForeignKeyViolationOf(fk, "FK_GROUP_MEMBERS_GROUP"))
+                .isTrue();
     }
 }

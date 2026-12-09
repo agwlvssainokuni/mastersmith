@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.invitation;
 
 import cherry.mastersmith.config.WebProperties;
@@ -44,12 +43,16 @@ public final class InvitationSettings {
 
     public InvitationSettings(InvitationProperties properties, WebProperties web, MailSettings mail) {
         this.validity = properties.validity() == null ? Duration.ofHours(24) : properties.validity();
-        if (validity.compareTo(Duration.ofHours(1)) < 0 || validity.toSeconds() % 3600 != 0 || validity.toNanosPart() != 0) {
+        if (validity.compareTo(Duration.ofHours(1)) < 0
+                || validity.toSeconds() % 3600 != 0
+                || validity.toNanosPart() != 0) {
             throw new IllegalStateException(
                     "MASTERSMITH_INVITATION_VALIDITY must be at least 1 hour and a whole number of hours");
         }
         this.retention = properties.retention() == null ? Duration.ofDays(90) : properties.retention();
-        if (retention.compareTo(Duration.ofDays(1)) < 0 || retention.toSeconds() % 86400 != 0 || retention.toNanosPart() != 0) {
+        if (retention.compareTo(Duration.ofDays(1)) < 0
+                || retention.toSeconds() % 86400 != 0
+                || retention.toNanosPart() != 0) {
             throw new IllegalStateException(
                     "MASTERSMITH_INVITATION_RETENTION must be at least 1 day and a whole number of days");
         }
@@ -82,7 +85,8 @@ public final class InvitationSettings {
             ok = !trimmed.contains("?")
                     && !trimmed.contains("#")
                     && scheme != null
-                    && (scheme.toLowerCase(Locale.ROOT).equals("http") || scheme.toLowerCase(Locale.ROOT).equals("https"))
+                    && (scheme.toLowerCase(Locale.ROOT).equals("http")
+                            || scheme.toLowerCase(Locale.ROOT).equals("https"))
                     && uri.getHost() != null
                     && uri.getRawUserInfo() == null;
         } catch (URISyntaxException e) {

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,8 +25,17 @@ import org.junit.jupiter.api.Test;
 class AuthSettingsTest {
 
     private static AuthProperties props(String key, Integer threshold, Integer cost) {
-        return new AuthProperties(key, Duration.ofMinutes(5), Duration.ofHours(24), threshold, Duration.ofMinutes(30),
-                cost, null, null, Duration.ofDays(7), null);
+        return new AuthProperties(
+                key,
+                Duration.ofMinutes(5),
+                Duration.ofHours(24),
+                threshold,
+                Duration.ofMinutes(30),
+                cost,
+                null,
+                null,
+                Duration.ofDays(7),
+                null);
     }
 
     private static String key(int bytes) {
@@ -36,7 +44,8 @@ class AuthSettingsTest {
 
     @Test
     void requiresSigningKeyOfAtLeast32Bytes() {
-        assertThatThrownBy(() -> new AuthSettings(props("", 5, 12))).hasMessageContaining("MASTERSMITH_AUTH_SIGNING_KEY");
+        assertThatThrownBy(() -> new AuthSettings(props("", 5, 12)))
+                .hasMessageContaining("MASTERSMITH_AUTH_SIGNING_KEY");
         String short31 = key(31);
         assertThatThrownBy(() -> new AuthSettings(props(short31, 5, 12)))
                 .hasMessageContaining("32")

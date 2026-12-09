@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.auth;
 
 import cherry.mastersmith.common.security.TokenFailure;
@@ -75,7 +74,10 @@ public class AccessTokenService {
                 .expirationTime(Date.from(exp))
                 .build();
         SignedJWT jwt = new SignedJWT(
-                new JWSHeader.Builder(JWSAlgorithm.HS256).type(JOSEObjectType.JWT).build(), claims);
+                new JWSHeader.Builder(JWSAlgorithm.HS256)
+                        .type(JOSEObjectType.JWT)
+                        .build(),
+                claims);
         try {
             jwt.sign(signer);
         } catch (JOSEException e) {
@@ -92,7 +94,8 @@ public class AccessTokenService {
         } catch (ParseException | RuntimeException e) {
             return new Verification(null, TokenFailure.TOKEN_MALFORMED);
         }
-        if (!(parsed instanceof SignedJWT signed) || !JWSAlgorithm.HS256.equals(signed.getHeader().getAlgorithm())) {
+        if (!(parsed instanceof SignedJWT signed)
+                || !JWSAlgorithm.HS256.equals(signed.getHeader().getAlgorithm())) {
             return new Verification(null, TokenFailure.TOKEN_INVALID);
         }
         try {

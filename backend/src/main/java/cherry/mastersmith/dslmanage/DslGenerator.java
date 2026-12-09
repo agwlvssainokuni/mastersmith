@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dslmanage;
 
 import cherry.mastersmith.dsl.DslLimits;
@@ -49,8 +48,23 @@ public final class DslGenerator {
 
     private static final Set<String> SHORT_OR_LONG_TEXT = Set.of("char", "varchar", "nchar", "nvarchar", "bpchar");
     private static final Set<String> LONG_TEXT = Set.of("tinytext", "text", "mediumtext", "longtext", "clob");
-    private static final Set<String> NUMBERS = Set.of("tinyint", "smallint", "mediumint", "int", "integer", "bigint",
-            "decimal", "numeric", "float", "double", "real", "int2", "int4", "int8", "float4", "float8");
+    private static final Set<String> NUMBERS = Set.of(
+            "tinyint",
+            "smallint",
+            "mediumint",
+            "int",
+            "integer",
+            "bigint",
+            "decimal",
+            "numeric",
+            "float",
+            "double",
+            "real",
+            "int2",
+            "int4",
+            "int8",
+            "float4",
+            "float8");
     private static final Set<String> INTEGERS = Set.of("tinyint", "smallint", "mediumint", "int", "integer", "bigint");
     private static final Pattern UNSIGNED = Pattern.compile("(^|\\s)unsigned(\\s|$)", Pattern.CASE_INSENSITIVE);
     private static final Pattern TINYINT_ONE = Pattern.compile("(?i)tinyint\\(1\\)(\\s.*)?");
@@ -72,8 +86,9 @@ public final class DslGenerator {
     /** 生成する（大きさの上限を超えたら例外）。 */
     public static byte[] generate(SchemaSnapshot snapshot) {
         List<Table> tables = new ArrayList<>(snapshot.tables());
-        tables.sort(Comparator.comparing((Table t) -> t.name().toLowerCase(Locale.ROOT), DslGenerator::compareCodePoints)
-                .thenComparing(Table::name, DslGenerator::compareCodePoints));
+        tables.sort(
+                Comparator.comparing((Table t) -> t.name().toLowerCase(Locale.ROOT), DslGenerator::compareCodePoints)
+                        .thenComparing(Table::name, DslGenerator::compareCodePoints));
         String schema = snapshot.schemaName();
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("version", DslLimits.SUPPORTED_VERSION);
@@ -157,7 +172,8 @@ public final class DslGenerator {
             for (ForeignKey fk : table.foreignKeys()) {
                 var referenced = snapshot.table(fk.referencedTable());
                 if (referenced.isPresent()
-                        && fk.referencedColumns().stream().allMatch(c -> referenced.get().column(c).isPresent())) {
+                        && fk.referencedColumns().stream()
+                                .allMatch(c -> referenced.get().column(c).isPresent())) {
                     fks.add(fk);
                 }
             }
@@ -195,21 +211,27 @@ public final class DslGenerator {
             Map<String, Object> c = new LinkedHashMap<>();
             c.put("label", label(column.comment(), column.name()));
             Long length = column.length() == null || column.length() > Integer.MAX_VALUE ? null : column.length();
-            c.put("dbType", map(
-                    "name", typeName(column),
-                    "length", length,
-                    "precision", precision(column, category, snapshot.product()),
-                    "scale", column.scale(),
-                    "nullable", column.nullable()));
+            c.put(
+                    "dbType",
+                    map(
+                            "name", typeName(column),
+                            "length", length,
+                            "precision", precision(column, category, snapshot.product()),
+                            "scale", column.scale(),
+                            "nullable", column.nullable()));
             c.put("formPart", formPart);
-            c.put("search", map("enabled", operator != null, "operator", operator, "default", null, "collapsed", false));
-            c.put("list", map(
-                    "visible", listed,
-                    "order", listOrder,
-                    "width", null,
-                    "sortable", listed,
-                    "defaultSort", defaultSort,
-                    "format", d.format));
+            c.put(
+                    "search",
+                    map("enabled", operator != null, "operator", operator, "default", null, "collapsed", false));
+            c.put(
+                    "list",
+                    map(
+                            "visible", listed,
+                            "order", listOrder,
+                            "width", null,
+                            "sortable", listed,
+                            "defaultSort", defaultSort,
+                            "format", d.format));
             c.put("detail", map("visible", d.detailVisible));
             List<Object> validations = new ArrayList<>();
             if (!column.nullable() && !column.hasDefault()) {
@@ -219,13 +241,15 @@ public final class DslGenerator {
                 validations.add(map("type", "maxLength", "value", length, "origin", "DB"));
             }
             c.put("validations", validations);
-            c.put("options", fk == null
-                    ? null
-                    : map(
-                            "source", "REFERENCE",
-                            "table", fk.referencedTable(),
-                            "valueColumn", fk.referencedColumns().getFirst(),
-                            "labelColumn", fk.referencedColumns().getFirst()));
+            c.put(
+                    "options",
+                    fk == null
+                            ? null
+                            : map(
+                                    "source", "REFERENCE",
+                                    "table", fk.referencedTable(),
+                                    "valueColumn", fk.referencedColumns().getFirst(),
+                                    "labelColumn", fk.referencedColumns().getFirst()));
             columns.put(column.name(), c);
         }
         body.put("columns", columns);
@@ -260,7 +284,8 @@ public final class DslGenerator {
         if (type.equals("boolean") || type.equals("bool")) {
             return Category.BOOLEAN;
         }
-        if (type.equals("tinyint") && column.columnType() != null
+        if (type.equals("tinyint")
+                && column.columnType() != null
                 && TINYINT_ONE.matcher(column.columnType().strip()).matches()) {
             return Category.BOOLEAN;
         }
@@ -284,7 +309,9 @@ public final class DslGenerator {
 
     static String typeName(Column column) {
         String lower = column.typeName().toLowerCase(Locale.ROOT);
-        if (INTEGERS.contains(lower) && column.columnType() != null && UNSIGNED.matcher(column.columnType()).find()) {
+        if (INTEGERS.contains(lower)
+                && column.columnType() != null
+                && UNSIGNED.matcher(column.columnType()).find()) {
             return column.typeName() + " unsigned";
         }
         return column.typeName();
@@ -296,7 +323,8 @@ public final class DslGenerator {
             Long digits = column.datetimePrecision();
             return digits == null || digits == defaultDigits ? null : digits;
         }
-        if (category == Category.DATE || column.typeName().toLowerCase(Locale.ROOT).startsWith("interval")) {
+        if (category == Category.DATE
+                || column.typeName().toLowerCase(Locale.ROOT).startsWith("interval")) {
             return null;
         }
         return column.precision();
@@ -323,8 +351,11 @@ public final class DslGenerator {
             Represent original = this.representers.get(String.class);
             this.representers.put(String.class, data -> {
                 String value = (String) data;
-                if (value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0 || value.indexOf('\u0085') >= 0
-                        || value.indexOf(' ') >= 0 || value.indexOf(' ') >= 0) {
+                if (value.indexOf('\n') >= 0
+                        || value.indexOf('\r') >= 0
+                        || value.indexOf('\u0085') >= 0
+                        || value.indexOf(' ') >= 0
+                        || value.indexOf(' ') >= 0) {
                     return representScalar(Tag.STR, value, DumperOptions.ScalarStyle.DOUBLE_QUOTED);
                 }
                 Node node = original.representData(data);

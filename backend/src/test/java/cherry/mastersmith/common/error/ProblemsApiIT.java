@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.common.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,8 +57,8 @@ class ProblemsApiIT {
     void returnsJsonByDefault() {
         HttpResponse<String> response = http.get("/api/problems/validation-failed");
         assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.headers().firstValue("Content-Type")).hasValueSatisfying(v -> assertThat(v)
-                .startsWith("application/json"));
+        assertThat(response.headers().firstValue("Content-Type"))
+                .hasValueSatisfying(v -> assertThat(v).startsWith("application/json"));
         assertThat(response.headers().firstValue("Content-Language")).hasValue("ja");
         JsonNode body = mapper.readTree(response.body());
         assertThat(body.propertyNames())
@@ -95,8 +94,7 @@ class ProblemsApiIT {
 
     @Test
     void usesEnglishWhenRequested() {
-        HttpResponse<String> response =
-                http.get("/api/problems/validation-failed", Map.of("Accept-Language", "en"));
+        HttpResponse<String> response = http.get("/api/problems/validation-failed", Map.of("Accept-Language", "en"));
         assertThat(mapper.readTree(response.body()).get("title").asString()).isEqualTo("Validation failed");
         assertThat(response.headers().firstValue("Content-Language")).hasValue("en");
     }

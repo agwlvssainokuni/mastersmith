@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.invitation;
 
 import cherry.mastersmith.audit.AuditEvent;
@@ -211,9 +210,7 @@ public class InvitationService {
                     .log();
         }
         tx.executeWithoutResult(status -> invitations.recordSendResult(
-                issued.invitationId(),
-                issued.hash(),
-                result.sent() ? InvitationRecord.SENT : InvitationRecord.FAILED));
+                issued.invitationId(), issued.hash(), result.sent() ? InvitationRecord.SENT : InvitationRecord.FAILED));
     }
 
     private InvitationView view(long invitationId) {

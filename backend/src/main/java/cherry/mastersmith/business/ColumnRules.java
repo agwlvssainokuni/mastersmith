@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import cherry.mastersmith.business.value.ColumnType;
@@ -108,9 +107,12 @@ public record ColumnRules(
         }
         List<OptionItem> choices = null;
         String formPart = column.formPart();
-        if (("select".equals(formPart) || "radio".equals(formPart)) && column.options() != null
+        if (("select".equals(formPart) || "radio".equals(formPart))
+                && column.options() != null
                 && "FIXED".equals(column.options().source())) {
-            choices = column.options().items() == null ? List.of() : List.copyOf(column.options().items());
+            choices = column.options().items() == null
+                    ? List.of()
+                    : List.copyOf(column.options().items());
         }
         return new ColumnRules(
                 required,

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.permission;
 
 import cherry.mastersmith.common.error.ApiException;
@@ -71,7 +70,10 @@ public class PermissionTreeService {
     private final UserPermissions userPermissions;
 
     public PermissionTreeService(
-            RoleRepository roles, PermissionRepository permissions, AppliedDsl applied, UserPermissions userPermissions) {
+            RoleRepository roles,
+            PermissionRepository permissions,
+            AppliedDsl applied,
+            UserPermissions userPermissions) {
         this.roles = roles;
         this.permissions = permissions;
         this.applied = applied;
@@ -86,7 +88,9 @@ public class PermissionTreeService {
         }
         if (schema == null) {
             for (SchemaDef s : model.schemas().values()) {
-                nodes.add(new DslNode(Target.schema(s.name()), DisplayNames.pick(s.label(), lang, s.name()),
+                nodes.add(new DslNode(
+                        Target.schema(s.name()),
+                        DisplayNames.pick(s.label(), lang, s.name()),
                         !s.tables().isEmpty()));
             }
             return nodes;
@@ -97,7 +101,9 @@ public class PermissionTreeService {
         }
         if (table == null) {
             for (TableDef t : s.tables().values()) {
-                nodes.add(new DslNode(Target.table(schema, t.name()), DisplayNames.pick(t.label(), lang, t.name()),
+                nodes.add(new DslNode(
+                        Target.table(schema, t.name()),
+                        DisplayNames.pick(t.label(), lang, t.name()),
                         !t.columns().isEmpty()));
             }
             return nodes;
@@ -107,8 +113,8 @@ public class PermissionTreeService {
             return nodes;
         }
         for (ColumnDef c : t.columns().values()) {
-            nodes.add(new DslNode(Target.column(schema, table, c.name()), DisplayNames.pick(c.label(), lang, c.name()),
-                    false));
+            nodes.add(new DslNode(
+                    Target.column(schema, table, c.name()), DisplayNames.pick(c.label(), lang, c.name()), false));
         }
         return nodes;
     }
@@ -142,9 +148,17 @@ public class PermissionTreeService {
             Setting s = settings.getOrDefault(t, Setting.EMPTY);
             Effective e = Effective.of(settings, t);
             boolean hasChildren = node.hasChildren() || hasRowsBelow(settings, t);
-            items.add(new PermissionNode(t.schemaName(), t.tableName(), t.columnName(), node.displayName(),
-                    explicit(s, t.isColumn()), effective(e), e.mainFrom(),
-                    !t.isSchema() && !t.isColumn() && e.visible(), true, !t.isColumn() && hasChildren));
+            items.add(new PermissionNode(
+                    t.schemaName(),
+                    t.tableName(),
+                    t.columnName(),
+                    node.displayName(),
+                    explicit(s, t.isColumn()),
+                    effective(e),
+                    e.mainFrom(),
+                    !t.isSchema() && !t.isColumn() && e.visible(),
+                    true,
+                    !t.isColumn() && hasChildren));
         }
         TreeSet<String> leftovers = new TreeSet<>(PermissionTreeService::compareNames);
         for (Target t : settings.keySet()) {
@@ -154,11 +168,21 @@ public class PermissionTreeService {
             }
         }
         for (String name : leftovers) {
-            Target t = schema == null ? Target.schema(name) : table == null ? Target.table(schema, name)
-                    : Target.column(schema, table, name);
+            Target t = schema == null
+                    ? Target.schema(name)
+                    : table == null ? Target.table(schema, name) : Target.column(schema, table, name);
             Setting s = settings.getOrDefault(t, Setting.EMPTY);
-            items.add(new PermissionNode(t.schemaName(), t.tableName(), t.columnName(), name, explicit(s, t.isColumn()),
-                    effective(Effective.DENIED), "DEFAULT", false, false, !t.isColumn() && hasRowsBelow(settings, t)));
+            items.add(new PermissionNode(
+                    t.schemaName(),
+                    t.tableName(),
+                    t.columnName(),
+                    name,
+                    explicit(s, t.isColumn()),
+                    effective(Effective.DENIED),
+                    "DEFAULT",
+                    false,
+                    false,
+                    !t.isColumn() && hasRowsBelow(settings, t)));
         }
         return new PermissionNodes(items);
     }
@@ -190,8 +214,11 @@ public class PermissionTreeService {
             if (t.isSchema() && s.schemaName().equals(t.schemaName()) && s.tableName() != null) {
                 return true;
             }
-            if (!t.isSchema() && !t.isColumn() && s.schemaName().equals(t.schemaName())
-                    && t.tableName().equals(s.tableName()) && s.columnName() != null) {
+            if (!t.isSchema()
+                    && !t.isColumn()
+                    && s.schemaName().equals(t.schemaName())
+                    && t.tableName().equals(s.tableName())
+                    && s.columnName() != null) {
                 return true;
             }
         }
@@ -205,8 +232,14 @@ public class PermissionTreeService {
         for (DslNode node : dslNodes(snapshot.model(), schema, table, lang)) {
             Target t = node.target();
             Effective e = snapshot.effective(t);
-            items.add(new MyPermissionNode(t.schemaName(), t.tableName(), t.columnName(), node.displayName(), effective(e),
-                    !t.isSchema() && !t.isColumn() && e.visible(), !t.isColumn() && node.hasChildren()));
+            items.add(new MyPermissionNode(
+                    t.schemaName(),
+                    t.tableName(),
+                    t.columnName(),
+                    node.displayName(),
+                    effective(e),
+                    !t.isSchema() && !t.isColumn() && e.visible(),
+                    !t.isColumn() && node.hasChildren()));
         }
         return new MyPermissionNodes(snapshot.workRole(), items);
     }

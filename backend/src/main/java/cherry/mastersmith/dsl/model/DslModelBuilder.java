@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dsl.model;
 
 import cherry.mastersmith.dsl.model.DslModel.ColumnDef;
@@ -57,7 +56,9 @@ public final class DslModelBuilder {
     }
 
     static Label label(JsonNode node) {
-        return node == null || node.isNull() ? null : new Label(node.get("ja").asString(), node.get("en").asString());
+        return node == null || node.isNull()
+                ? null
+                : new Label(node.get("ja").asString(), node.get("en").asString());
     }
 
     private static List<MenuItem> menus(JsonNode node) {
@@ -72,7 +73,9 @@ public final class DslModelBuilder {
                     text(item.get("icon")),
                     table == null || table.isNull()
                             ? null
-                            : new TableRef(table.get("schema").asString(), table.get("name").asString()),
+                            : new TableRef(
+                                    table.get("schema").asString(),
+                                    table.get("name").asString()),
                     menus(item.get("items"))));
         }
         return items;
@@ -83,7 +86,9 @@ public final class DslModelBuilder {
         List<ForeignKey> fks = new ArrayList<>();
         for (JsonNode fk : node.get("foreignKeys")) {
             fks.add(new ForeignKey(
-                    strings(fk.get("columns")), fk.get("referencedTable").asString(), strings(fk.get("referencedColumns"))));
+                    strings(fk.get("columns")),
+                    fk.get("referencedTable").asString(),
+                    strings(fk.get("referencedColumns"))));
         }
         Map<String, ColumnDef> columns = new LinkedHashMap<>();
         for (Map.Entry<String, JsonNode> c : node.get("columns").properties()) {
@@ -148,13 +153,15 @@ public final class DslModelBuilder {
         List<LookupSearch> search = new ArrayList<>();
         if (node.get("lookupSearch") != null && node.get("lookupSearch").isArray()) {
             for (JsonNode i : node.get("lookupSearch")) {
-                search.add(new LookupSearch(i.get("column").asString(), i.get("operator").asString()));
+                search.add(new LookupSearch(
+                        i.get("column").asString(), i.get("operator").asString()));
             }
         }
         List<LookupList> listColumns = new ArrayList<>();
         if (node.get("lookupList") != null && node.get("lookupList").isArray()) {
             for (JsonNode i : node.get("lookupList")) {
-                listColumns.add(new LookupList(i.get("column").asString(), i.get("order").asLong()));
+                listColumns.add(new LookupList(
+                        i.get("column").asString(), i.get("order").asLong()));
             }
         }
         return new Options(

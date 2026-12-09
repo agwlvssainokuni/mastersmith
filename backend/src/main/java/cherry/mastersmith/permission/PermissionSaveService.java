@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.permission;
 
 import static cherry.mastersmith.role.RoleAudit.detail;
@@ -60,8 +59,13 @@ public class PermissionSaveService {
     private final RoleAudit audit;
     private final Clock clock;
 
-    public PermissionSaveService(RoleRepository roles, PermissionRepository permissions, AppliedDsl applied,
-            RoleOperations operations, RoleAudit audit, Clock clock) {
+    public PermissionSaveService(
+            RoleRepository roles,
+            PermissionRepository permissions,
+            AppliedDsl applied,
+            RoleOperations operations,
+            RoleAudit audit,
+            Clock clock) {
         this.roles = roles;
         this.permissions = permissions;
         this.applied = applied;
@@ -172,7 +176,8 @@ public class PermissionSaveService {
             }
             boolean inScope = scopeTarget.isSchema()
                     ? t.isSchema() && t.schemaName().equals(scopeTarget.schemaName())
-                    : !t.isSchema() && t.schemaName().equals(scopeTarget.schemaName())
+                    : !t.isSchema()
+                            && t.schemaName().equals(scopeTarget.schemaName())
                             && t.tableName().equals(scopeTarget.tableName());
             if (!inScope || result.containsKey(t)) {
                 throw invalid(prefix, FieldViolation.INVALID_VALUE);
@@ -188,8 +193,8 @@ public class PermissionSaveService {
 
     private Named lockRole(long roleId) {
         return RoleOperations.locked(ProblemCodes.ROLE_BUSY, () -> roles.lockRole(roleId))
-                .orElseThrow(() -> new RoleRejection(entry(AuditFailureReason.ROLE_NOT_FOUND, roleId, null),
-                        ProblemCodes.ROLE_NOT_FOUND));
+                .orElseThrow(() -> new RoleRejection(
+                        entry(AuditFailureReason.ROLE_NOT_FOUND, roleId, null), ProblemCodes.ROLE_NOT_FOUND));
     }
 
     /** 保存する。 */
@@ -199,13 +204,15 @@ public class PermissionSaveService {
             Named role = lockRole(roleId);
             DslModel model = applied.model().orElse(null);
             if (model == null) {
-                throw new RoleRejection(entry(AuditFailureReason.DSL_NOT_APPLIED, roleId, detail("name", role.name())),
+                throw new RoleRejection(
+                        entry(AuditFailureReason.DSL_NOT_APPLIED, roleId, detail("name", role.name())),
                         ProblemCodes.DSL_NOT_APPLIED);
             }
             for (var e : entries.entrySet()) {
                 if (!e.getValue().isEmpty() && !UserPermissions.inDsl(model, e.getKey())) {
-                    throw new RoleRejection(entry(AuditFailureReason.PERMISSION_TARGET_NOT_IN_DSL, roleId,
-                            detail("name", role.name())), ProblemCodes.PERMISSION_TARGET_NOT_IN_DSL);
+                    throw new RoleRejection(
+                            entry(AuditFailureReason.PERMISSION_TARGET_NOT_IN_DSL, roleId, detail("name", role.name())),
+                            ProblemCodes.PERMISSION_TARGET_NOT_IN_DSL);
                 }
             }
             Map<Target, Setting> current = permissions.settings(roleId);
@@ -217,7 +224,8 @@ public class PermissionSaveService {
                 }
             }
             if (changes.isEmpty()) {
-                throw new RoleRejection(entry(AuditFailureReason.NO_CHANGE, roleId, detail("name", role.name())),
+                throw new RoleRejection(
+                        entry(AuditFailureReason.NO_CHANGE, roleId, detail("name", role.name())),
                         ProblemCodes.ROLE_NO_CHANGE);
             }
             for (Change c : changes) {
@@ -273,7 +281,8 @@ public class PermissionSaveService {
                 }
             }
             if (changes.isEmpty()) {
-                throw new RoleRejection(entry(AuditFailureReason.NO_CHANGE, roleId, detail("name", role.name())),
+                throw new RoleRejection(
+                        entry(AuditFailureReason.NO_CHANGE, roleId, detail("name", role.name())),
                         ProblemCodes.ROLE_NO_CHANGE);
             }
             for (Change c : changes) {
@@ -297,8 +306,8 @@ public class PermissionSaveService {
         }
         int n = Math.min(FIRST_CHANGES, list.size());
         while (true) {
-            Map<String, Object> summary = detail("roleName", roleName, "changedCount", changes.size(), "firstChanges",
-                    list.subList(0, n));
+            Map<String, Object> summary =
+                    detail("roleName", roleName, "changedCount", changes.size(), "firstChanges", list.subList(0, n));
             if (audit.json(summary).length() <= DETAIL_MAX || n == 0) {
                 return summary;
             }
@@ -308,9 +317,29 @@ public class PermissionSaveService {
 
     static Map<String, Object> changeJson(Change c) {
         return detail(
-                "target", detail("schemaName", c.target().schemaName(), "tableName", c.target().tableName(),
-                        "columnName", c.target().columnName()),
-                "before", detail("main", c.before().main(), "create", c.before().create(), "delete", c.before().delete()),
-                "after", detail("main", c.after().main(), "create", c.after().create(), "delete", c.after().delete()));
+                "target",
+                        detail(
+                                "schemaName",
+                                c.target().schemaName(),
+                                "tableName",
+                                c.target().tableName(),
+                                "columnName",
+                                c.target().columnName()),
+                "before",
+                        detail(
+                                "main",
+                                c.before().main(),
+                                "create",
+                                c.before().create(),
+                                "delete",
+                                c.before().delete()),
+                "after",
+                        detail(
+                                "main",
+                                c.after().main(),
+                                "create",
+                                c.after().create(),
+                                "delete",
+                                c.after().delete()));
     }
 }

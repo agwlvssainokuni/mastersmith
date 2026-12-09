@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.targetdb;
 
 import java.sql.Connection;
@@ -52,7 +51,9 @@ public final class TargetDbContainers {
 
     public static synchronized PostgreSQLContainer postgres() {
         if (postgres == null) {
-            postgres = new PostgreSQLContainer(POSTGRES_IMAGE).withDatabaseName("app").withUsername("admin")
+            postgres = new PostgreSQLContainer(POSTGRES_IMAGE)
+                    .withDatabaseName("app")
+                    .withUsername("admin")
                     .withPassword("admin-pass");
             postgres.start();
         }
@@ -61,7 +62,9 @@ public final class TargetDbContainers {
 
     public static synchronized MySQLContainer mysql() {
         if (mysql == null) {
-            mysql = new MySQLContainer(MYSQL_IMAGE).withDatabaseName("app").withUsername("admin")
+            mysql = new MySQLContainer(MYSQL_IMAGE)
+                    .withDatabaseName("app")
+                    .withUsername("admin")
                     .withPassword("admin-pass");
             mysql.start();
         }
@@ -70,7 +73,9 @@ public final class TargetDbContainers {
 
     public static synchronized MariaDBContainer mariadb() {
         if (mariadb == null) {
-            mariadb = new MariaDBContainer(MARIADB_IMAGE).withDatabaseName("app").withUsername("admin")
+            mariadb = new MariaDBContainer(MARIADB_IMAGE)
+                    .withDatabaseName("app")
+                    .withUsername("admin")
                     .withPassword("admin-pass");
             mariadb.start();
         }
@@ -93,8 +98,18 @@ public final class TargetDbContainers {
     /** アプリの設定（読み取りと書き込みのアカウントは管理者を使う）。 */
     public static TargetDbProperties properties(String type, JdbcDatabaseContainer<?> container, String schema) {
         String user = container instanceof PostgreSQLContainer ? container.getUsername() : "root";
-        return new TargetDbProperties(type, container.getHost(), Integer.toString(container.getFirstMappedPort()),
-                "app", schema, user, container.getPassword(), null, null, null, null,
+        return new TargetDbProperties(
+                type,
+                container.getHost(),
+                Integer.toString(container.getFirstMappedPort()),
+                "app",
+                schema,
+                user,
+                container.getPassword(),
+                null,
+                null,
+                null,
+                null,
                 new TargetDbProperties.Write(user, container.getPassword(), null));
     }
 }

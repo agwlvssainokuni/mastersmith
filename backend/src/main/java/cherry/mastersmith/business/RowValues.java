@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import cherry.mastersmith.business.value.ColumnType;
@@ -51,8 +50,7 @@ public final class RowValues {
     }
 
     /** 1つのセルを読む。dslDigits は DSL の型の秒の端数の桁（MySQL で使う。無ければ null）。 */
-    public static String read(ResultSet rs, int index, ColumnType columnType, DbProduct product)
-            throws SQLException {
+    public static String read(ResultSet rs, int index, ColumnType columnType, DbProduct product) throws SQLException {
         return read(rs, index, columnType.valueType(), columnType.fractionDigits(), product);
     }
 
@@ -145,7 +143,9 @@ public final class RowValues {
                     LocalDateTime utc;
                     if (product == DbProduct.POSTGRESQL) {
                         OffsetDateTime v = rs.getObject(index, OffsetDateTime.class);
-                        utc = v == null ? null : v.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
+                        utc = v == null
+                                ? null
+                                : v.withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
                     } else {
                         utc = rs.getObject(index, LocalDateTime.class);
                     }
@@ -166,7 +166,9 @@ public final class RowValues {
                 default -> raw;
             };
         } catch (SQLException | RuntimeException e) {
-            if (e instanceof SQLException s && s.getSQLState() != null && s.getSQLState().startsWith("08")) {
+            if (e instanceof SQLException s
+                    && s.getSQLState() != null
+                    && s.getSQLState().startsWith("08")) {
                 throw s;
             }
             return raw;

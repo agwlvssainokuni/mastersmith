@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.targetdb;
 
 import com.zaxxer.hikari.HikariConfig;
@@ -53,8 +52,8 @@ public class TargetConnections implements DisposableBean {
         HikariDataSource ds = readPool();
         Connection c = ds.getConnection();
         try {
-            c.setNetworkTimeout(networkTimeoutExecutor,
-                    (int) settings.timeout(purpose).plusSeconds(5).toMillis());
+            c.setNetworkTimeout(networkTimeoutExecutor, (int)
+                    settings.timeout(purpose).plusSeconds(5).toMillis());
         } catch (SQLException | RuntimeException e) {
             c.close();
             throw e;
@@ -67,8 +66,9 @@ public class TargetConnections implements DisposableBean {
         HikariDataSource ds = writePool();
         Connection c = ds.getConnection();
         try {
-            c.setNetworkTimeout(networkTimeoutExecutor,
-                    (int) settings.timeout(TargetDbSettings.Purpose.WRITE).plusSeconds(5).toMillis());
+            c.setNetworkTimeout(networkTimeoutExecutor, (int) settings.timeout(TargetDbSettings.Purpose.WRITE)
+                    .plusSeconds(5)
+                    .toMillis());
             c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             c.setAutoCommit(false);
         } catch (SQLException | RuntimeException e) {
@@ -96,17 +96,28 @@ public class TargetConnections implements DisposableBean {
 
     private synchronized HikariDataSource readPool() {
         if (read == null) {
-            read = create("mastersmith-target-read", settings.username(), settings.password(),
-                    settings.poolMaximumSize(), true, settings.readSocketTimeout(), readInitSql());
+            read = create(
+                    "mastersmith-target-read",
+                    settings.username(),
+                    settings.password(),
+                    settings.poolMaximumSize(),
+                    true,
+                    settings.readSocketTimeout(),
+                    readInitSql());
         }
         return read;
     }
 
     private synchronized HikariDataSource writePool() {
         if (write == null) {
-            write = create("mastersmith-target-write", settings.writeUsername(), settings.writePassword(),
-                    settings.writePoolMaximumSize(), false,
-                    settings.timeout(TargetDbSettings.Purpose.WRITE).plusSeconds(5), writeInitSql());
+            write = create(
+                    "mastersmith-target-write",
+                    settings.writeUsername(),
+                    settings.writePassword(),
+                    settings.writePoolMaximumSize(),
+                    false,
+                    settings.timeout(TargetDbSettings.Purpose.WRITE).plusSeconds(5),
+                    writeInitSql());
         }
         return write;
     }
@@ -121,8 +132,14 @@ public class TargetConnections implements DisposableBean {
                 : "SET time_zone = '+00:00', sql_mode = CONCAT_WS(',', NULLIF(@@sql_mode, ''), 'STRICT_ALL_TABLES')";
     }
 
-    private HikariDataSource create(String name, String username, String password, int maxSize, boolean readOnly,
-            Duration socketTimeout, String initSql) {
+    private HikariDataSource create(
+            String name,
+            String username,
+            String password,
+            int maxSize,
+            boolean readOnly,
+            Duration socketTimeout,
+            String initSql) {
         HikariConfig config = new HikariConfig();
         config.setPoolName(name);
         config.setJdbcUrl(settings.jdbcUrl());

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.common.error;
 
 import cherry.mastersmith.common.i18n.AcceptLanguageResolver;
@@ -73,7 +72,9 @@ public class ProblemsController {
             body.put("status", type.status());
             body.put("title", type.title().get(language));
             body.put("description", type.description().get(language));
-            body.put("resolution", type.resolution() == null ? null : type.resolution().get(language));
+            body.put(
+                    "resolution",
+                    type.resolution() == null ? null : type.resolution().get(language));
             body.put("language", language.code());
             bytes = jsonMapper.writeValueAsBytes(body);
         }
@@ -153,7 +154,11 @@ public class ProblemsController {
     }
 
     private static void row(StringBuilder sb, String term, String value) {
-        sb.append("<dt>").append(escape(term)).append("</dt><dd>").append(escape(value)).append("</dd>\n");
+        sb.append("<dt>")
+                .append(escape(term))
+                .append("</dt><dd>")
+                .append(escape(value))
+                .append("</dd>\n");
     }
 
     private static String escape(String value) {

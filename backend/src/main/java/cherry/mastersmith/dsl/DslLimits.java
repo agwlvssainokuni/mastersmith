@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dsl;
 
 /** 読み込みの上限（DSL-020）。 */

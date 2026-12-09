@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.invitation;
 
 import cherry.mastersmith.audit.AuditEvent;
@@ -93,7 +92,8 @@ public class RegistrationService {
                 .findByTokenHash(hash)
                 .filter(i -> MessageDigest.isEqual(i.tokenHash(), hash))
                 .orElseThrow(RegistrationService::linkInvalid);
-        if (!invitation.validAt(clock.instant()) || users.findByEmail(invitation.email()).isPresent()) {
+        if (!invitation.validAt(clock.instant())
+                || users.findByEmail(invitation.email()).isPresent()) {
             throw linkInvalid();
         }
         return new Verified(invitation.email(), invitation.language());
@@ -115,9 +115,8 @@ public class RegistrationService {
                 return AuditFailureReason.INVITATION_NOT_FOUND;
             }
             long id = found.get().invitationId();
-            Optional<InvitationRecord> locked = invitations
-                    .lockById(id)
-                    .filter(i -> MessageDigest.isEqual(i.tokenHash(), hash));
+            Optional<InvitationRecord> locked =
+                    invitations.lockById(id).filter(i -> MessageDigest.isEqual(i.tokenHash(), hash));
             if (locked.isEmpty()) {
                 failed(null, AuditFailureReason.INVITATION_NOT_FOUND);
                 return AuditFailureReason.INVITATION_NOT_FOUND;

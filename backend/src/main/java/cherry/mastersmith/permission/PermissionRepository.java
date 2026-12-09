@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.permission;
 
 import cherry.mastersmith.common.persistence.JdbcTimes;
@@ -42,7 +41,10 @@ public class PermissionRepository {
                 .query((rs, n) -> {
                     Boolean create = (Boolean) rs.getObject("create_permission");
                     Boolean delete = (Boolean) rs.getObject("delete_permission");
-                    map.put(Target.fromKeys(rs.getString("schema_name"), rs.getString("table_name"),
+                    map.put(
+                            Target.fromKeys(
+                                    rs.getString("schema_name"),
+                                    rs.getString("table_name"),
                                     rs.getString("column_name")),
                             new Setting(rs.getString("main_permission"), create, delete));
                     return null;
@@ -59,8 +61,15 @@ public class PermissionRepository {
         }
         jdbc.sql("INSERT INTO permission_settings (role_id, schema_name, table_name, column_name, main_permission,"
                         + " create_permission, delete_permission, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-                .params(roleId, target.schemaName(), target.tableKey(), target.columnKey(), setting.main(),
-                        setting.create(), setting.delete(), JdbcTimes.toDb(now))
+                .params(
+                        roleId,
+                        target.schemaName(),
+                        target.tableKey(),
+                        target.columnKey(),
+                        setting.main(),
+                        setting.create(),
+                        setting.delete(),
+                        JdbcTimes.toDb(now))
                 .update();
     }
 
@@ -73,6 +82,8 @@ public class PermissionRepository {
 
     /** ロールの設定をすべて消す。 */
     public void deleteAll(long roleId) {
-        jdbc.sql("DELETE FROM permission_settings WHERE role_id = ?").param(roleId).update();
+        jdbc.sql("DELETE FROM permission_settings WHERE role_id = ?")
+                .param(roleId)
+                .update();
     }
 }

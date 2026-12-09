@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.targetdb;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,10 +21,27 @@ import org.junit.jupiter.api.Test;
 
 class TargetDbSettingsTest {
 
-    static TargetDbProperties props(String type, String host, String port, String database, String connectTimeout,
-            String list, String idle, String writeUser, String writePass) {
-        return new TargetDbProperties(type, host, port, database, "app", "reader", "secret-pass", connectTimeout,
-                new TargetDbProperties.QueryTimeout(null, null, list, null, null, null), null,
+    static TargetDbProperties props(
+            String type,
+            String host,
+            String port,
+            String database,
+            String connectTimeout,
+            String list,
+            String idle,
+            String writeUser,
+            String writePass) {
+        return new TargetDbProperties(
+                type,
+                host,
+                port,
+                database,
+                "app",
+                "reader",
+                "secret-pass",
+                connectTimeout,
+                new TargetDbProperties.QueryTimeout(null, null, list, null, null, null),
+                null,
                 new TargetDbProperties.Pool(null, idle),
                 new TargetDbProperties.Write(writeUser, writePass, null));
     }
@@ -36,8 +52,8 @@ class TargetDbSettingsTest {
 
     @Test
     void notUsedWhenAllBlank() {
-        TargetDbSettings s = TargetDbSettings.evaluate(new TargetDbProperties(" ", null, "", null, null, null, null, null,
-                null, null, null, null));
+        TargetDbSettings s = TargetDbSettings.evaluate(
+                new TargetDbProperties(" ", null, "", null, null, null, null, null, null, null, null, null));
         assertThat(s.state()).isEqualTo(TargetDbSettings.State.NOT_USED);
         assertThat(s.invalidItems()).isEmpty();
     }
@@ -53,14 +69,16 @@ class TargetDbSettingsTest {
 
     @Test
     void reportsInvalidItemsByName() {
-        assertThat(TargetDbSettings.evaluate(ok("oracle")).invalidItems()).containsExactly("mastersmith.target-db.type");
+        assertThat(TargetDbSettings.evaluate(ok("oracle")).invalidItems())
+                .containsExactly("mastersmith.target-db.type");
         for (String port : new String[] {"0", "65536", "abc"}) {
             assertThat(TargetDbSettings.evaluate(props("mysql", "db", port, "app", null, null, null, null, null))
                             .invalidItems())
                     .containsExactly("mastersmith.target-db.port");
         }
-        assertThat(TargetDbSettings.evaluate(props("mysql", "db.example.com:5432", "1", "app", null, null, null, null,
-                        null)).invalidItems())
+        assertThat(TargetDbSettings.evaluate(
+                                props("mysql", "db.example.com:5432", "1", "app", null, null, null, null, null))
+                        .invalidItems())
                 .containsExactly("mastersmith.target-db.host");
         assertThat(TargetDbSettings.evaluate(props("mysql", "db", "1", "app?user=x", null, null, null, null, null))
                         .invalidItems())
@@ -81,18 +99,25 @@ class TargetDbSettingsTest {
         TargetDbSettings none = TargetDbSettings.evaluate(ok("mysql"));
         assertThat(none.writeEnabled()).isFalse();
         assertThat(none.invalidWriteItems()).isEmpty();
-        TargetDbSettings half = TargetDbSettings.evaluate(props("mysql", "db", "1", "app", null, null, null, "w", null));
+        TargetDbSettings half =
+                TargetDbSettings.evaluate(props("mysql", "db", "1", "app", null, null, null, "w", null));
         assertThat(half.writeEnabled()).isFalse();
         assertThat(half.invalidWriteItems()).containsExactly("mastersmith.target-db.write.password");
-        assertThat(TargetDbSettings.evaluate(props("mysql", "db", "1", "app", null, null, null, "w", "p")).writeEnabled())
+        assertThat(TargetDbSettings.evaluate(props("mysql", "db", "1", "app", null, null, null, "w", "p"))
+                        .writeEnabled())
                 .isTrue();
     }
 
     @Test
     void toStringHidesSecrets() {
-        String text = TargetDbSettings.evaluate(props("mysql", "db.example.com", "3306", "app", null, null, null, "w",
-                "write-secret")).toString();
-        assertThat(text).doesNotContain("db.example.com").doesNotContain("secret-pass").doesNotContain("write-secret")
-                .doesNotContain("3306").doesNotContain("reader");
+        String text = TargetDbSettings.evaluate(
+                        props("mysql", "db.example.com", "3306", "app", null, null, null, "w", "write-secret"))
+                .toString();
+        assertThat(text)
+                .doesNotContain("db.example.com")
+                .doesNotContain("secret-pass")
+                .doesNotContain("write-secret")
+                .doesNotContain("3306")
+                .doesNotContain("reader");
     }
 }

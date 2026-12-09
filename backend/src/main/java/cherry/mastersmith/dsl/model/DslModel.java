@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dsl.model;
 
 import java.util.List;
@@ -126,6 +125,8 @@ public record DslModel(int version, List<MenuItem> menus, Map<String, SchemaDef>
     /** テーブルを探す（大文字と小文字を区別する）。 */
     public java.util.Optional<TableDef> table(String schemaName, String tableName) {
         SchemaDef s = schemas.get(schemaName);
-        return s == null ? java.util.Optional.empty() : java.util.Optional.ofNullable(s.tables().get(tableName));
+        return s == null
+                ? java.util.Optional.empty()
+                : java.util.Optional.ofNullable(s.tables().get(tableName));
     }
 }

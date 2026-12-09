@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.permission;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,7 +36,8 @@ class EffectiveTest {
         Map<Target, Setting> none = Map.of();
         assertThat(eff(none, C)).isEqualTo(new Effective("NONE", false, false, "DEFAULT"));
 
-        assertThat(eff(Map.of(S, new Setting("READ", true, null)), T)).isEqualTo(new Effective("READ", true, false, "SCHEMA"));
+        assertThat(eff(Map.of(S, new Setting("READ", true, null)), T))
+                .isEqualTo(new Effective("READ", true, false, "SCHEMA"));
 
         assertThat(eff(Map.of(S, new Setting("READ", null, null), T, new Setting("FULL", null, null)), C))
                 .isEqualTo(new Effective("FULL", false, false, "TABLE"));
@@ -48,7 +48,8 @@ class EffectiveTest {
         assertThat(eff(Map.of(S, new Setting("FULL", null, true), T, new Setting(null, null, false)), T))
                 .isEqualTo(new Effective("FULL", false, false, "SCHEMA"));
 
-        assertThat(eff(Map.of(T, new Setting("READ", null, null)), S)).isEqualTo(new Effective("NONE", false, false, "DEFAULT"));
+        assertThat(eff(Map.of(T, new Setting("READ", null, null)), S))
+                .isEqualTo(new Effective("NONE", false, false, "DEFAULT"));
 
         Map<Target, Setting> m = new HashMap<>();
         m.put(S, new Setting("NONE", null, null));

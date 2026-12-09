@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dslmanage;
 
 import cherry.mastersmith.common.persistence.DbFailures;
@@ -33,7 +32,8 @@ import org.springframework.transaction.TransactionStatus;
 public class DslRepository {
 
     /** プレビュー。 */
-    public record PreviewRow(UUID previewId, byte[] yaml, String dslHash, DslSource source, long placedBy, Instant placedAt) {
+    public record PreviewRow(
+            UUID previewId, byte[] yaml, String dslHash, DslSource source, long placedBy, Instant placedAt) {
         @Override
         public String toString() {
             return "PreviewRow[previewId=" + previewId + "]";
@@ -42,7 +42,12 @@ public class DslRepository {
 
     /** 適用の履歴の版。 */
     public record RevisionRow(
-            long sequenceNo, UUID revisionId, byte[] yaml, String dslHash, DslSource source, long appliedBy,
+            long sequenceNo,
+            UUID revisionId,
+            byte[] yaml,
+            String dslHash,
+            DslSource source,
+            long appliedBy,
             Instant appliedAt) {
         @Override
         public String toString() {
@@ -90,8 +95,14 @@ public class DslRepository {
     }
 
     /** プレビューを置き換える（あれば更新・無ければ挿入。重なりは更新でやり直す。IDB-013）。 */
-    public void placePreview(TransactionStatus status, UUID previewId, byte[] yaml, String hash, DslSource source,
-            long placedBy, Instant placedAt) {
+    public void placePreview(
+            TransactionStatus status,
+            UUID previewId,
+            byte[] yaml,
+            String hash,
+            DslSource source,
+            long placedBy,
+            Instant placedAt) {
         Object[] params = {previewId.toString(), yaml, hash, source.name(), placedBy, JdbcTimes.toDb(placedAt)};
         String update = "UPDATE dsl_previews SET preview_id = CAST(? AS UUID), yaml_bytes = ?, dsl_hash = ?,"
                 + " source = ?, placed_by_user_id = ?, placed_at = ? WHERE preview_slot = 1";
@@ -173,6 +184,9 @@ public class DslRepository {
 
     /** 利用者のメールアドレス（いなければ空）。 */
     public Optional<String> emailOf(long userId) {
-        return jdbc.sql("SELECT email FROM users WHERE user_id = ?").param(userId).query(String.class).optional();
+        return jdbc.sql("SELECT email FROM users WHERE user_id = ?")
+                .param(userId)
+                .query(String.class)
+                .optional();
     }
 }

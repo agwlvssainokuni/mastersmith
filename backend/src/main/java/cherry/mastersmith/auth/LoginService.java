@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.auth;
 
 import cherry.mastersmith.audit.AuditEvent;
@@ -81,7 +80,8 @@ public class LoginService {
     public Optional<SessionTokens> login(String rawEmail, String password) {
         String email = EmailAddresses.normalize(rawEmail);
         Optional<UserRecord> user = users.findByEmail(email);
-        boolean matched = hasher.matches(password, user.map(UserRecord::passwordHash).orElse(null));
+        boolean matched =
+                hasher.matches(password, user.map(UserRecord::passwordHash).orElse(null));
         Instant now = clock.instant();
         return tx.execute(status -> {
             if (user.isEmpty()) {

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dslmanage;
 
 import cherry.mastersmith.dsl.model.DslModel;
@@ -70,7 +69,10 @@ public record DslSummary(
                     if (c.options() != null && "FIXED".equals(c.options().source())) {
                         List<OptionItem> items = c.options().items();
                         for (int i = 0; i < items.size(); i++) {
-                            check(missing, columnPath + ".options.items." + i + ".label", items.get(i).label());
+                            check(
+                                    missing,
+                                    columnPath + ".options.items." + i + ".label",
+                                    items.get(i).label());
                         }
                     }
                 }

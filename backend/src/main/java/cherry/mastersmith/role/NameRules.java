@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.role;
 
 import cherry.mastersmith.common.error.FieldViolation;
@@ -44,7 +43,8 @@ public final class NameRules {
             return FieldViolation.REQUIRED;
         }
         String stripped = normalize(value);
-        if (stripped.codePoints().allMatch(cp -> UserInputRules.isWhiteSpace(cp) || Character.getType(cp) == Character.FORMAT)) {
+        if (stripped.codePoints()
+                .allMatch(cp -> UserInputRules.isWhiteSpace(cp) || Character.getType(cp) == Character.FORMAT)) {
             return FieldViolation.REQUIRED;
         }
         if (stripped.codePointCount(0, stripped.length()) > NAME_MAX) {

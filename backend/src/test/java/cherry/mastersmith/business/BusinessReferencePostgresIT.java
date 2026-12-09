@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,7 +58,8 @@ class BusinessReferencePostgresIT extends ApiTestBase {
 
     @BeforeAll
     static void createTables() {
-        TargetDbContainers.execute(TargetDbContainers.postgres(),
+        TargetDbContainers.execute(
+                TargetDbContainers.postgres(),
                 "DROP SCHEMA IF EXISTS rf CASCADE",
                 "CREATE SCHEMA rf",
                 "CREATE TABLE rf.customer (id int4 PRIMARY KEY, name varchar(40), secret varchar(10))",
@@ -90,8 +90,8 @@ class BusinessReferencePostgresIT extends ApiTestBase {
 
     @BeforeEach
     void setUp() throws Exception {
-        TargetDbContainers.execute(TargetDbContainers.postgres(),
-                "INSERT INTO rf.category VALUES ('OLD', '古い') ON CONFLICT DO NOTHING");
+        TargetDbContainers.execute(
+                TargetDbContainers.postgres(), "INSERT INTO rf.category VALUES ('OLD', '古い') ON CONFLICT DO NOTHING");
         try (InputStream in = getClass().getResourceAsStream("biz-ref-postgresql.yaml")) {
             dsl.apply(new String(in.readAllBytes(), StandardCharsets.UTF_8));
         }
@@ -123,8 +123,11 @@ class BusinessReferencePostgresIT extends ApiTestBase {
     }
 
     private HttpResponse<String> create(String table, Map<String, Object> values) {
-        return call("POST", "/api/tables/rows", token, Map.of("schema", "rf", "table", table, "definitionId",
-                definitionId, "values", values));
+        return call(
+                "POST",
+                "/api/tables/rows",
+                token,
+                Map.of("schema", "rf", "table", table, "definitionId", definitionId, "values", values));
     }
 
     @Test
@@ -132,21 +135,26 @@ class BusinessReferencePostgresIT extends ApiTestBase {
         JsonNode view = json(call("POST", "/api/tables/definition", token, Map.of("schema", "rf", "table", "orders")));
         assertThat(column(view, "customer_id").get("reference").isNull()).isTrue();
         assertThat(column(view, "customer_id").get("formPart").asString()).isEqualTo("text");
-        JsonNode def = json(call("POST", "/api/tables/definition", token, Map.of("schema", "rf", "table", "orders",
-                "purpose", "CREATE")));
+        JsonNode def = json(call(
+                "POST",
+                "/api/tables/definition",
+                token,
+                Map.of("schema", "rf", "table", "orders", "purpose", "CREATE")));
         JsonNode customer = column(def, "customer_id");
         assertThat(customer.get("formPart").asString()).isEqualTo("lookup");
-        assertThat(customer.get("reference").toString()).isEqualTo("{\"kind\":\"LOOKUP\",\"status\":\"AVAILABLE\","
-                + "\"picker\":{\"searchFields\":[{\"column\":\"name\",\"displayName\":{\"ja\":\"Name\",\"en\":\"Name\"},"
-                + "\"operator\":\"CONTAINS\",\"valueType\":\"STRING\"},{\"column\":\"id\",\"displayName\":{\"ja\":\"ID\","
-                + "\"en\":\"ID\"},\"operator\":\"EQUALS\",\"valueType\":\"INTEGER\"}],\"listColumns\":[{\"column\":\"id\","
-                + "\"displayName\":{\"ja\":\"ID\",\"en\":\"ID\"},\"valueType\":\"INTEGER\"},{\"column\":\"name\","
-                + "\"displayName\":{\"ja\":\"Name\",\"en\":\"Name\"},\"valueType\":\"STRING\"}]},"
-                + "\"labelValueType\":\"STRING\"}");
+        assertThat(customer.get("reference").toString())
+                .isEqualTo("{\"kind\":\"LOOKUP\",\"status\":\"AVAILABLE\","
+                        + "\"picker\":{\"searchFields\":[{\"column\":\"name\",\"displayName\":{\"ja\":\"Name\",\"en\":\"Name\"},"
+                        + "\"operator\":\"CONTAINS\",\"valueType\":\"STRING\"},{\"column\":\"id\",\"displayName\":{\"ja\":\"ID\","
+                        + "\"en\":\"ID\"},\"operator\":\"EQUALS\",\"valueType\":\"INTEGER\"}],\"listColumns\":[{\"column\":\"id\","
+                        + "\"displayName\":{\"ja\":\"ID\",\"en\":\"ID\"},\"valueType\":\"INTEGER\"},{\"column\":\"name\","
+                        + "\"displayName\":{\"ja\":\"Name\",\"en\":\"Name\"},\"valueType\":\"STRING\"}]},"
+                        + "\"labelValueType\":\"STRING\"}");
         JsonNode category = column(def, "category").get("reference");
-        assertThat(category.get("options").toString()).isEqualTo("[{\"value\":\"A\",\"label\":\"エー\"},"
-                + "{\"value\":\"B\",\"label\":\"ビー\"},{\"value\":\"OLD\",\"label\":\"古い\"},"
-                + "{\"value\":\"C\",\"label\":null}]");
+        assertThat(category.get("options").toString())
+                .isEqualTo("[{\"value\":\"A\",\"label\":\"エー\"},"
+                        + "{\"value\":\"B\",\"label\":\"ビー\"},{\"value\":\"OLD\",\"label\":\"古い\"},"
+                        + "{\"value\":\"C\",\"label\":null}]");
         assertThat(column(def, "tag").get("reference").get("options").toString())
                 .isEqualTo("[{\"value\":\"x\",\"label\":\"エックス\"},{\"value\":\"y\",\"label\":\"ワイ\"}]");
         assertThat(column(def, "mid_id").get("reference").get("options").size()).isEqualTo(200);
@@ -154,8 +162,11 @@ class BusinessReferencePostgresIT extends ApiTestBase {
                 .isEqualTo("{\"kind\":\"REFERENCE\",\"status\":\"TOO_MANY\"}");
 
         roles.set(roleId, "rf", "category", null, "NONE", null, null);
-        JsonNode denied = json(call("POST", "/api/tables/definition", token, Map.of("schema", "rf", "table",
-                "orders", "purpose", "UPDATE")));
+        JsonNode denied = json(call(
+                "POST",
+                "/api/tables/definition",
+                token,
+                Map.of("schema", "rf", "table", "orders", "purpose", "UPDATE")));
         assertThat(column(denied, "category").get("reference").toString())
                 .isEqualTo("{\"kind\":\"REFERENCE\",\"status\":\"NO_PERMISSION\"}");
     }
@@ -181,42 +192,87 @@ class BusinessReferencePostgresIT extends ApiTestBase {
         JsonNode p3 = json(refRows(page2));
         assertThat(p3.get("rows").size()).isEqualTo(4);
         assertThat(p3.get("hasNext").asBoolean()).isFalse();
-        assertThat(values(json(refRows(Map.of("column", "customer_id", "page", 1, "conditions",
+        assertThat(values(json(refRows(Map.of(
+                        "column",
+                        "customer_id",
+                        "page",
+                        1,
+                        "conditions",
                         List.of(Map.of("column", "name", "value", "%")))))))
                 .containsExactly("7");
-        HttpResponse<String> badId = refRows(Map.of("column", "customer_id", "page", 1, "conditions",
-                List.of(Map.of("column", "id", "value", "abc"))));
+        HttpResponse<String> badId = refRows(Map.of(
+                "column", "customer_id", "page", 1, "conditions", List.of(Map.of("column", "id", "value", "abc"))));
         assertThat(badId.statusCode()).isEqualTo(400);
         assertThat(fieldErrors(badId)).isEqualTo("[{\"field\":\"id\",\"reason\":\"INVALID_VALUE\"}]");
-        assertThat(refRows(Map.of("column", "customer_id", "page", 1, "conditions", List.of(
-                Map.of("column", "secret", "value", "s"), Map.of("column", "id", "value", "abc")))).statusCode())
+        assertThat(refRows(Map.of(
+                                "column",
+                                "customer_id",
+                                "page",
+                                1,
+                                "conditions",
+                                List.of(
+                                        Map.of("column", "secret", "value", "s"),
+                                        Map.of("column", "id", "value", "abc"))))
+                        .statusCode())
                 .isEqualTo(403);
         for (Map<String, Object> bad : List.<Map<String, Object>>of(
-                Map.of("column", "customer_id", "page", 1, "value", "1", "conditions",
+                Map.of(
+                        "column",
+                        "customer_id",
+                        "page",
+                        1,
+                        "value",
+                        "1",
+                        "conditions",
                         List.of(Map.of("column", "name", "value", "c"))),
-                Map.of("column", "customer_id", "page", 0, "conditions", List.of(Map.of("column", "name", "value",
-                        "c"))),
-                Map.of("column", "customer_id", "page", 1, "conditions", List.of(Map.of("column", "name", "value",
-                        ""))),
+                Map.of(
+                        "column",
+                        "customer_id",
+                        "page",
+                        0,
+                        "conditions",
+                        List.of(Map.of("column", "name", "value", "c"))),
+                Map.of(
+                        "column",
+                        "customer_id",
+                        "page",
+                        1,
+                        "conditions",
+                        List.of(Map.of("column", "name", "value", ""))),
                 Map.of("column", "customer_id"))) {
             HttpResponse<String> r = refRows(bad);
             assertThat(r.statusCode()).as(bad.toString()).isEqualTo(400);
             assertThat(json(r).has("fieldErrors")).isFalse();
             assertThat(json(r).has("definitionChanged")).isFalse();
         }
-        assertThat(refRows(Map.of("column", "category", "page", 1, "conditions", List.of(Map.of("column",
-                "label", "value", "x")))).statusCode()).isEqualTo(403);
+        assertThat(refRows(Map.of(
+                                "column",
+                                "category",
+                                "page",
+                                1,
+                                "conditions",
+                                List.of(Map.of("column", "label", "value", "x"))))
+                        .statusCode())
+                .isEqualTo(403);
 
         JsonNode label = json(refRows(Map.of("column", "customer_id", "value", "7")));
-        assertThat(label.toString()).isEqualTo("{\"rows\":[{\"value\":\"7\",\"label\":\"100%\",\"cells\":[]}],"
-                + "\"page\":null,\"hasNext\":false}");
-        assertThat(json(refRows(Map.of("column", "category", "value", "A"))).get("rows").get(0).get("label")
-                .asString()).isEqualTo("エー");
-        assertThat(refRows(Map.of("column", "customer_id", "value", "999")).statusCode()).isEqualTo(403);
-        assertThat(refRows(Map.of("column", "customer_id", "value", "abc")).statusCode()).isEqualTo(403);
+        assertThat(label.toString())
+                .isEqualTo("{\"rows\":[{\"value\":\"7\",\"label\":\"100%\",\"cells\":[]}],"
+                        + "\"page\":null,\"hasNext\":false}");
+        assertThat(json(refRows(Map.of("column", "category", "value", "A")))
+                        .get("rows")
+                        .get(0)
+                        .get("label")
+                        .asString())
+                .isEqualTo("エー");
+        assertThat(refRows(Map.of("column", "customer_id", "value", "999")).statusCode())
+                .isEqualTo(403);
+        assertThat(refRows(Map.of("column", "customer_id", "value", "abc")).statusCode())
+                .isEqualTo(403);
         assertThat(refRows(Map.of("column", "id", "value", "1")).statusCode()).isEqualTo(403);
         roles.set(roleId, "rf", "orders", "customer_id", "READ", null, null);
-        assertThat(refRows(Map.of("column", "customer_id", "value", "7")).statusCode()).isEqualTo(403);
+        assertThat(refRows(Map.of("column", "customer_id", "value", "7")).statusCode())
+                .isEqualTo(403);
     }
 
     @Test
@@ -227,8 +283,9 @@ class BusinessReferencePostgresIT extends ApiTestBase {
 
         HttpResponse<String> missing = create("orders", Map.of("category", "Z", "customer_id", "999"));
         assertThat(json(missing).get("code").asString()).isEqualTo("BUSINESS_REFERENCE_NOT_FOUND");
-        assertThat(fieldErrors(missing)).isEqualTo("[{\"field\":\"customer_id\",\"reason\":\"REFERENCE_NOT_FOUND\"},"
-                + "{\"field\":\"category\",\"reason\":\"REFERENCE_NOT_FOUND\"}]");
+        assertThat(fieldErrors(missing))
+                .isEqualTo("[{\"field\":\"customer_id\",\"reason\":\"REFERENCE_NOT_FOUND\"},"
+                        + "{\"field\":\"category\",\"reason\":\"REFERENCE_NOT_FOUND\"}]");
         HttpResponse<String> lower = create("orders", Map.of("category", "a"));
         assertThat(fieldErrors(lower)).isEqualTo("[{\"field\":\"category\",\"reason\":\"REFERENCE_NOT_FOUND\"}]");
         HttpResponse<String> required = create("orders", Map.of("tag", "y"));
@@ -237,21 +294,60 @@ class BusinessReferencePostgresIT extends ApiTestBase {
         HttpResponse<String> tooMany = create("orders2", Map.of());
         assertThat(fieldErrors(tooMany)).isEqualTo("[{\"field\":\"big_id\",\"reason\":\"NOT_EDITABLE_NOT_NULL\"}]");
         HttpResponse<String> tooManyValue = create("orders2", Map.of("big_id", "1"));
-        assertThat(fieldErrors(tooManyValue))
-                .isEqualTo("[{\"field\":\"big_id\",\"reason\":\"REFERENCE_NOT_FOUND\"}]");
+        assertThat(fieldErrors(tooManyValue)).isEqualTo("[{\"field\":\"big_id\",\"reason\":\"REFERENCE_NOT_FOUND\"}]");
 
         // 前と同じ値の参照は確かめない（参照先から消えていても通る）
-        TargetDbContainers.execute(TargetDbContainers.postgres(), "UPDATE rf.orders SET category = 'OLD' WHERE id = "
-                + id, "DELETE FROM rf.category WHERE code = 'OLD'");
-        HttpResponse<String> same = call("PATCH", "/api/tables/rows", token, Map.of("schema", "rf", "table", "orders",
-                "definitionId", definitionId, "key", Map.of("id", id), "values", Map.of("category", "OLD")));
+        TargetDbContainers.execute(
+                TargetDbContainers.postgres(),
+                "UPDATE rf.orders SET category = 'OLD' WHERE id = " + id,
+                "DELETE FROM rf.category WHERE code = 'OLD'");
+        HttpResponse<String> same = call(
+                "PATCH",
+                "/api/tables/rows",
+                token,
+                Map.of(
+                        "schema",
+                        "rf",
+                        "table",
+                        "orders",
+                        "definitionId",
+                        definitionId,
+                        "key",
+                        Map.of("id", id),
+                        "values",
+                        Map.of("category", "OLD")));
         assertThat(same.statusCode()).as(same.body()).isEqualTo(200);
-        HttpResponse<String> changed = call("PATCH", "/api/tables/rows", token, Map.of("schema", "rf", "table",
-                "orders", "definitionId", definitionId, "key", Map.of("id", id), "values", Map.of("category", "Z")));
+        HttpResponse<String> changed = call(
+                "PATCH",
+                "/api/tables/rows",
+                token,
+                Map.of(
+                        "schema",
+                        "rf",
+                        "table",
+                        "orders",
+                        "definitionId",
+                        definitionId,
+                        "key",
+                        Map.of("id", id),
+                        "values",
+                        Map.of("category", "Z")));
         assertThat(json(changed).get("code").asString()).isEqualTo("BUSINESS_REFERENCE_NOT_FOUND");
-        HttpResponse<String> noRow = call("PATCH", "/api/tables/rows", token, Map.of("schema", "rf", "table",
-                "orders", "definitionId", definitionId, "key", Map.of("id", "99999"), "values",
-                Map.of("category", "Z")));
+        HttpResponse<String> noRow = call(
+                "PATCH",
+                "/api/tables/rows",
+                token,
+                Map.of(
+                        "schema",
+                        "rf",
+                        "table",
+                        "orders",
+                        "definitionId",
+                        definitionId,
+                        "key",
+                        Map.of("id", "99999"),
+                        "values",
+                        Map.of("category", "Z")));
         assertThat(json(noRow).get("code").asString()).isEqualTo("BUSINESS_ROW_NOT_FOUND");
     }
 }

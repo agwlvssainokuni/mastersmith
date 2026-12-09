@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import cherry.mastersmith.business.TableContext.Column;
@@ -121,7 +120,8 @@ public final class WriteValidator {
         }
         String formPart = c.def().formPart();
         if (("checkbox".equals(formPart) || "switch".equals(formPart))
-                && !"true".equals(text) && !"false".equals(text)) {
+                && !"true".equals(text)
+                && !"false".equals(text)) {
             return FieldViolation.of(name, Reasons.INVALID_VALUE);
         }
         if (vt == ValueType.STRING) {
@@ -141,7 +141,8 @@ public final class WriteValidator {
                 case MISMATCH -> {
                     LocalizedText message = r.patternMessage() == null
                             ? null
-                            : LocalizedText.of(r.patternMessage().ja(), r.patternMessage().en());
+                            : LocalizedText.of(
+                                    r.patternMessage().ja(), r.patternMessage().en());
                     return new FieldViolation(name, Reasons.PATTERN_MISMATCH, message);
                 }
                 case TIMEOUT -> {
@@ -157,8 +158,9 @@ public final class WriteValidator {
             return FieldViolation.of(name, parsed.error());
         }
         Object value = parsed.value();
-        if (vt == ValueType.DECIMAL && r.precision() != null && tooManyDigits((BigDecimal) value, r.precision(),
-                r.scale())) {
+        if (vt == ValueType.DECIMAL
+                && r.precision() != null
+                && tooManyDigits((BigDecimal) value, r.precision(), r.scale())) {
             return FieldViolation.of(name, Reasons.TOO_MANY_DIGITS);
         }
         if (vt.numeric()) {

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.targetdb;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,7 +49,9 @@ class SchemaSnapshotReaderIT {
     @Test
     void generatesFromMysql() throws Exception {
         var mysql = TargetDbContainers.mysql();
-        TargetDbContainers.execute(mysql, "CREATE DATABASE IF NOT EXISTS shop",
+        TargetDbContainers.execute(
+                mysql,
+                "CREATE DATABASE IF NOT EXISTS shop",
                 "CREATE TABLE IF NOT EXISTS shop.dept (code VARCHAR(10) NOT NULL COMMENT '部署コード', note VARCHAR(300),"
                         + " PRIMARY KEY (code))",
                 "CREATE TABLE IF NOT EXISTS shop.emp (no INT UNSIGNED NOT NULL, dept_code VARCHAR(10) NOT NULL,"
@@ -74,7 +75,9 @@ class SchemaSnapshotReaderIT {
     @Test
     void generatesFromMariadb() throws Exception {
         var mariadb = TargetDbContainers.mariadb();
-        TargetDbContainers.execute(mariadb, "CREATE DATABASE IF NOT EXISTS shop",
+        TargetDbContainers.execute(
+                mariadb,
+                "CREATE DATABASE IF NOT EXISTS shop",
                 "CREATE TABLE IF NOT EXISTS shop.t (id INT AUTO_INCREMENT PRIMARY KEY, flag BIT(1), flags BIT(8),"
                         + " u TINYINT(1) UNSIGNED, name VARCHAR(20) DEFAULT NULL)");
         DslModel model = generate("mariadb", mariadb, "shop");
@@ -88,7 +91,9 @@ class SchemaSnapshotReaderIT {
     @Test
     void generatesFromPostgresql() throws Exception {
         var pg = TargetDbContainers.postgres();
-        TargetDbContainers.execute(pg, "CREATE SCHEMA IF NOT EXISTS sales",
+        TargetDbContainers.execute(
+                pg,
+                "CREATE SCHEMA IF NOT EXISTS sales",
                 "CREATE TABLE IF NOT EXISTS sales.dept (code varchar(10) PRIMARY KEY, name text NOT NULL)",
                 "COMMENT ON COLUMN sales.dept.code IS '部署コード'",
                 "CREATE TABLE IF NOT EXISTS sales.orders (id serial PRIMARY KEY, dept varchar(10) REFERENCES sales.dept(code),"
@@ -102,7 +107,9 @@ class SchemaSnapshotReaderIT {
         assertThat(orders.get("dept").formPart()).isEqualTo("select");
         assertThat(orders.get("at").dbType().name()).isEqualTo("timestamptz");
         assertThat(orders.get("at").dbType().precision()).isNull();
-        assertThat(orders.get("at").validations()).extracting(DslModel.Validation::type).containsExactly("required");
+        assertThat(orders.get("at").validations())
+                .extracting(DslModel.Validation::type)
+                .containsExactly("required");
         assertThat(orders.get("at3").dbType().precision()).isEqualTo(3L);
         assertThat(orders.get("price").dbType().precision()).isEqualTo(10L);
         assertThat(orders.get("flag").formPart()).isEqualTo("checkbox");
@@ -112,8 +119,8 @@ class SchemaSnapshotReaderIT {
 
     @Test
     void unreachableIsConnectionFailed() {
-        TargetDbProperties p = new TargetDbProperties("postgresql", "127.0.0.1", "1", "app", "s", "u", "p", "500ms",
-                null, null, null, null);
+        TargetDbProperties p = new TargetDbProperties(
+                "postgresql", "127.0.0.1", "1", "app", "s", "u", "p", "500ms", null, null, null, null);
         TargetConnections connections = new TargetConnections(TargetDbSettings.evaluate(p));
         try {
             new SchemaSnapshotReader(connections).read(TargetSchemaSource.Purpose.COMPARE);

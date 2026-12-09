@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.role;
 
 import static cherry.mastersmith.role.RoleAudit.detail;
@@ -37,7 +36,8 @@ public class GroupService {
 
     public record GroupView(long groupId, String name, String createdAt, String updatedAt) {
         static GroupView of(Named n) {
-            return new GroupView(n.id(), n.name(), n.createdAt().toString(), n.updatedAt().toString());
+            return new GroupView(
+                    n.id(), n.name(), n.createdAt().toString(), n.updatedAt().toString());
         }
     }
 
@@ -92,8 +92,14 @@ public class GroupService {
         try {
             return operations.run(actorId, ProblemCodes.GROUP_BUSY, () -> {
                 if (repository.findGroupByKey(key).isPresent()) {
-                    throw new RoleRejection(entry(AuditEventType.GROUP_CREATED, AuditFailureReason.GROUP_NAME_DUPLICATE,
-                            null, null, detail("name", name)), ProblemCodes.GROUP_NAME_DUPLICATE);
+                    throw new RoleRejection(
+                            entry(
+                                    AuditEventType.GROUP_CREATED,
+                                    AuditFailureReason.GROUP_NAME_DUPLICATE,
+                                    null,
+                                    null,
+                                    detail("name", name)),
+                            ProblemCodes.GROUP_NAME_DUPLICATE);
                 }
                 long id = repository.insertGroup(name, key, now);
                 audit.record(actorId, entry(AuditEventType.GROUP_CREATED, null, id, null, detail("name", name)));
@@ -101,8 +107,14 @@ public class GroupService {
             });
         } catch (RuntimeException e) {
             if (DbFailures.isUniqueViolationOf(e, "uk_groups_name_key")) {
-                audit.record(actorId, entry(AuditEventType.GROUP_CREATED, AuditFailureReason.GROUP_NAME_DUPLICATE, null,
-                        null, detail("name", name)));
+                audit.record(
+                        actorId,
+                        entry(
+                                AuditEventType.GROUP_CREATED,
+                                AuditFailureReason.GROUP_NAME_DUPLICATE,
+                                null,
+                                null,
+                                detail("name", name)));
                 throw new ApiException(ProblemCodes.GROUP_NAME_DUPLICATE);
             }
             throw e;
@@ -112,7 +124,8 @@ public class GroupService {
     private Named lockGroup(long groupId, AuditEventType type, Long userId) {
         return RoleOperations.locked(ProblemCodes.GROUP_BUSY, () -> repository.lockGroup(groupId))
                 .orElseThrow(() -> new RoleRejection(
-                        entry(type, AuditFailureReason.GROUP_NOT_FOUND, groupId, userId, null), ProblemCodes.GROUP_NOT_FOUND));
+                        entry(type, AuditFailureReason.GROUP_NOT_FOUND, groupId, userId, null),
+                        ProblemCodes.GROUP_NOT_FOUND));
     }
 
     public void rename(long actorId, long groupId, String name) {
@@ -122,23 +135,47 @@ public class GroupService {
             operations.run(actorId, ProblemCodes.GROUP_BUSY, () -> {
                 Named group = lockGroup(groupId, AuditEventType.GROUP_RENAMED, null);
                 if (group.name().equals(name)) {
-                    throw new RoleRejection(entry(AuditEventType.GROUP_RENAMED, AuditFailureReason.NO_CHANGE, groupId,
-                            null, detail("name", group.name())), ProblemCodes.GROUP_NO_CHANGE);
+                    throw new RoleRejection(
+                            entry(
+                                    AuditEventType.GROUP_RENAMED,
+                                    AuditFailureReason.NO_CHANGE,
+                                    groupId,
+                                    null,
+                                    detail("name", group.name())),
+                            ProblemCodes.GROUP_NO_CHANGE);
                 }
                 var other = repository.findGroupByKey(key);
                 if (other.isPresent() && other.get().id() != groupId) {
-                    throw new RoleRejection(entry(AuditEventType.GROUP_RENAMED, AuditFailureReason.GROUP_NAME_DUPLICATE,
-                            groupId, null, detail("before", group.name(), "after", name)), ProblemCodes.GROUP_NAME_DUPLICATE);
+                    throw new RoleRejection(
+                            entry(
+                                    AuditEventType.GROUP_RENAMED,
+                                    AuditFailureReason.GROUP_NAME_DUPLICATE,
+                                    groupId,
+                                    null,
+                                    detail("before", group.name(), "after", name)),
+                            ProblemCodes.GROUP_NAME_DUPLICATE);
                 }
                 repository.renameGroup(groupId, name, key, now);
-                audit.record(actorId, entry(AuditEventType.GROUP_RENAMED, null, groupId, null,
-                        detail("before", group.name(), "after", name)));
+                audit.record(
+                        actorId,
+                        entry(
+                                AuditEventType.GROUP_RENAMED,
+                                null,
+                                groupId,
+                                null,
+                                detail("before", group.name(), "after", name)));
                 return null;
             });
         } catch (RuntimeException e) {
             if (DbFailures.isUniqueViolationOf(e, "uk_groups_name_key")) {
-                audit.record(actorId, entry(AuditEventType.GROUP_RENAMED, AuditFailureReason.GROUP_NAME_DUPLICATE, groupId,
-                        null, detail("after", name)));
+                audit.record(
+                        actorId,
+                        entry(
+                                AuditEventType.GROUP_RENAMED,
+                                AuditFailureReason.GROUP_NAME_DUPLICATE,
+                                groupId,
+                                null,
+                                detail("after", name)));
                 throw new ApiException(ProblemCodes.GROUP_NAME_DUPLICATE);
             }
             throw e;
@@ -152,13 +189,18 @@ public class GroupService {
             long roles = repository.countGroupRoles(groupId);
             if (members > 0 || roles > 0) {
                 throw new RoleRejection(
-                        entry(AuditEventType.GROUP_DELETED, AuditFailureReason.GROUP_IN_USE, groupId, null,
+                        entry(
+                                AuditEventType.GROUP_DELETED,
+                                AuditFailureReason.GROUP_IN_USE,
+                                groupId,
+                                null,
                                 detail("name", group.name(), "members", members, "assignedRoles", roles)),
                         ProblemCodes.GROUP_IN_USE,
                         Map.of("members", members, "assignedRoles", roles));
             }
             repository.deleteGroup(groupId);
-            audit.record(actorId, entry(AuditEventType.GROUP_DELETED, null, groupId, null, detail("name", group.name())));
+            audit.record(
+                    actorId, entry(AuditEventType.GROUP_DELETED, null, groupId, null, detail("name", group.name())));
             return null;
         });
     }
@@ -169,16 +211,34 @@ public class GroupService {
             operations.run(actorId, ProblemCodes.GROUP_BUSY, () -> {
                 Named group = lockGroup(groupId, AuditEventType.GROUP_MEMBER_ADDED, userId);
                 if (!repository.userExists(userId)) {
-                    throw new RoleRejection(entry(AuditEventType.GROUP_MEMBER_ADDED, AuditFailureReason.USER_NOT_FOUND,
-                            groupId, userId, null), ProblemCodes.USER_NOT_FOUND);
+                    throw new RoleRejection(
+                            entry(
+                                    AuditEventType.GROUP_MEMBER_ADDED,
+                                    AuditFailureReason.USER_NOT_FOUND,
+                                    groupId,
+                                    userId,
+                                    null),
+                            ProblemCodes.USER_NOT_FOUND);
                 }
                 if (repository.isMember(groupId, userId)) {
-                    throw new RoleRejection(entry(AuditEventType.GROUP_MEMBER_ADDED, AuditFailureReason.NO_CHANGE,
-                            groupId, userId, detail("groupName", group.name())), ProblemCodes.GROUP_NO_CHANGE);
+                    throw new RoleRejection(
+                            entry(
+                                    AuditEventType.GROUP_MEMBER_ADDED,
+                                    AuditFailureReason.NO_CHANGE,
+                                    groupId,
+                                    userId,
+                                    detail("groupName", group.name())),
+                            ProblemCodes.GROUP_NO_CHANGE);
                 }
                 repository.addMember(groupId, userId, now);
-                audit.record(actorId, entry(AuditEventType.GROUP_MEMBER_ADDED, null, groupId, userId,
-                        detail("groupName", group.name())));
+                audit.record(
+                        actorId,
+                        entry(
+                                AuditEventType.GROUP_MEMBER_ADDED,
+                                null,
+                                groupId,
+                                userId,
+                                detail("groupName", group.name())));
                 return null;
             });
         } catch (RuntimeException e) {
@@ -193,11 +253,23 @@ public class GroupService {
         operations.run(actorId, ProblemCodes.GROUP_BUSY, () -> {
             Named group = lockGroup(groupId, AuditEventType.GROUP_MEMBER_REMOVED, userId);
             if (repository.removeMember(groupId, userId) == 0) {
-                throw new RoleRejection(entry(AuditEventType.GROUP_MEMBER_REMOVED, AuditFailureReason.NO_CHANGE, groupId,
-                        userId, detail("groupName", group.name())), ProblemCodes.GROUP_NO_CHANGE);
+                throw new RoleRejection(
+                        entry(
+                                AuditEventType.GROUP_MEMBER_REMOVED,
+                                AuditFailureReason.NO_CHANGE,
+                                groupId,
+                                userId,
+                                detail("groupName", group.name())),
+                        ProblemCodes.GROUP_NO_CHANGE);
             }
-            audit.record(actorId, entry(AuditEventType.GROUP_MEMBER_REMOVED, null, groupId, userId,
-                    detail("groupName", group.name())));
+            audit.record(
+                    actorId,
+                    entry(
+                            AuditEventType.GROUP_MEMBER_REMOVED,
+                            null,
+                            groupId,
+                            userId,
+                            detail("groupName", group.name())));
             return null;
         });
     }

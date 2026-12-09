@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 /** 対象DB の想定外の失敗（500）。ドライバーの例外の文言を持ち回らない（BIZ-081）。 */

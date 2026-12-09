@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.auth;
 
 import cherry.mastersmith.user.UserRecord;
@@ -28,8 +27,7 @@ public class SessionIssuer {
     private final AccessTokenService accessTokens;
     private final AuthSettings settings;
 
-    public SessionIssuer(
-            RefreshTokenRepository refreshTokens, AccessTokenService accessTokens, AuthSettings settings) {
+    public SessionIssuer(RefreshTokenRepository refreshTokens, AccessTokenService accessTokens, AuthSettings settings) {
         this.refreshTokens = refreshTokens;
         this.accessTokens = accessTokens;
         this.settings = settings;

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.auth;
 
 import cherry.mastersmith.common.security.AuthenticatedUser;
@@ -51,8 +50,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
 
-    private static final Pattern BEARER = Pattern.compile("^Bearer (?<token>[A-Za-z0-9-._~+/]+=*)$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern BEARER_PREFIX = Pattern.compile("^Bearer\\b.*", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern BEARER =
+            Pattern.compile("^Bearer (?<token>[A-Za-z0-9-._~+/]+=*)$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern BEARER_PREFIX =
+            Pattern.compile("^Bearer\\b.*", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
     private final AccessTokenService tokens;
     private final UserRepository users;

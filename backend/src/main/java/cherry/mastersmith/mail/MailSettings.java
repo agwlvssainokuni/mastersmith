@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.mail;
 
 import cherry.mastersmith.user.EmailAddresses;
@@ -91,8 +90,8 @@ public final class MailSettings {
         Map<String, String> props = mail.getProperties();
         Encryption encryption = encryption(mail, props);
         if (hostAbsent && fromAbsent) {
-            return new MailSettings(State.NOT_CONFIGURED, encryption, List.of(), null, null, null, null, null, null,
-                    new Properties());
+            return new MailSettings(
+                    State.NOT_CONFIGURED, encryption, List.of(), null, null, null, null, null, null, new Properties());
         }
         Set<String> invalid = new LinkedHashSet<>();
         if (host == null || host.isBlank()) {
@@ -136,8 +135,17 @@ public final class MailSettings {
             invalid.add("spring.mail.username");
         }
         if (!invalid.isEmpty()) {
-            return new MailSettings(State.INVALID, encryption, new ArrayList<>(invalid), null, null, null, null, null,
-                    null, new Properties());
+            return new MailSettings(
+                    State.INVALID,
+                    encryption,
+                    new ArrayList<>(invalid),
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    new Properties());
         }
         Properties javaMail = new Properties();
         props.forEach(javaMail::setProperty);
@@ -153,8 +161,17 @@ public final class MailSettings {
             javaMail.setProperty("mail.smtps.ssl.enable", "true");
         }
         String effectiveName = fromName == null || fromName.isEmpty() ? DEFAULT_FROM_NAME : fromName;
-        return new MailSettings(State.CONFIGURED, encryption, List.of(), host, port, hasUser ? mail.getUsername() : null,
-                hasPassword ? mail.getPassword() : null, from, effectiveName, javaMail);
+        return new MailSettings(
+                State.CONFIGURED,
+                encryption,
+                List.of(),
+                host,
+                port,
+                hasUser ? mail.getUsername() : null,
+                hasPassword ? mail.getPassword() : null,
+                from,
+                effectiveName,
+                javaMail);
     }
 
     private static Encryption encryption(MailProperties mail, Map<String, String> props) {

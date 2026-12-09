@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.config;
 
 import cherry.mastersmith.common.error.ProblemResponder;
@@ -95,8 +94,8 @@ public class SecurityConfig {
                         .referrerPolicy(r -> r.policy(ReferrerPolicy.SAME_ORIGIN)))
                 .exceptionHandling(e -> e.authenticationEntryPoint(entryPoint).accessDeniedHandler(accessDeniedHandler))
                 .authorizeHttpRequests(a -> a.requestMatchers(path(p -> p.equals("/actuator/health")
-                                        || p.equals("/api/problems")
-                                        || p.startsWith("/api/problems/")))
+                                || p.equals("/api/problems")
+                                || p.startsWith("/api/problems/")))
                         .permitAll()
                         .requestMatchers(path(p -> p.equals("/api/auth/login")
                                 || p.equals("/api/auth/session")
@@ -104,8 +103,9 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers(path(AppPaths::isAdminArea))
                         .hasRole(ADMIN_ROLE)
-                        .requestMatchers(method("POST", p -> p.equals("/api/registration/verify")
-                                || p.equals("/api/registration/complete")))
+                        .requestMatchers(method(
+                                "POST",
+                                p -> p.equals("/api/registration/verify") || p.equals("/api/registration/complete")))
                         .permitAll()
                         .requestMatchers(method("GET", p -> p.equals("/api/appearance")))
                         .permitAll()

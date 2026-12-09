@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import cherry.mastersmith.audit.AuditEvent;
@@ -77,8 +76,12 @@ public class BusinessWriteService {
     private final AuditRecorder audit;
     private final ReferenceService references;
 
-    public BusinessWriteService(TableContexts contexts, TargetConnections connections, TargetDbSettings settings,
-            AuditRecorder audit, ReferenceService references) {
+    public BusinessWriteService(
+            TableContexts contexts,
+            TargetConnections connections,
+            TargetDbSettings settings,
+            AuditRecorder audit,
+            ReferenceService references) {
         this.contexts = contexts;
         this.connections = connections;
         this.settings = settings;
@@ -89,20 +92,27 @@ public class BusinessWriteService {
     // ---- 判定の順（BIZ-041） ----
 
     private TableContext begin(long userId, JsonNode body) {
-        TableContext ctx = contexts.resolve(userId, RequestValues.name(body, "schema"),
-                RequestValues.name(body, "table"));
+        TableContext ctx =
+                contexts.resolve(userId, RequestValues.name(body, "schema"), RequestValues.name(body, "table"));
         if (!ctx.definitionId().matches(body.get("definitionId"))) {
             throw BusinessErrors.of(ProblemCodes.BUSINESS_DEFINITION_CHANGED);
         }
         return ctx;
     }
 
-    private void record(long userId, TableContext ctx, Op op, AuditResult result, AuditFailureReason reason,
-            String detail, String path) {
+    private void record(
+            long userId,
+            TableContext ctx,
+            Op op,
+            AuditResult result,
+            AuditFailureReason reason,
+            String detail,
+            String path) {
         audit.record(AuditEvent.builder(op.event, result)
                 .actorUserId(userId)
                 .failureReason(reason)
-                .businessTarget(ctx.schemaName(), ctx.table().name(), ctx.definitionId().workRoleId())
+                .businessTarget(
+                        ctx.schemaName(), ctx.table().name(), ctx.definitionId().workRoleId())
                 .requestPath(path)
                 .detail(detail));
     }
@@ -136,15 +146,30 @@ public class BusinessWriteService {
     }
 
     /** 保存前の参照の確かめ（⑩）。拒否は監査に残す。 */
-    private void checkReferences(long userId, TableContext ctx, Op op, Map<Column, Object> values,
-            Map<Column, Object> key, Map<String, FieldViolation> deferred, String detail, String path) {
+    private void checkReferences(
+            long userId,
+            TableContext ctx,
+            Op op,
+            Map<Column, Object> values,
+            Map<Column, Object> key,
+            Map<String, FieldViolation> deferred,
+            String detail,
+            String path) {
         try {
             references.checkBeforeWrite(ctx, op == Op.CREATE, values, key, deferred);
         } catch (ApiException e) {
             AuditFailureReason reason = reasonOf(e.code());
             if (reason != null) {
-                record(userId, ctx, op, e.code().equals(ProblemCodes.BUSINESS_TARGET_DB_TIMEOUT)
-                        ? AuditResult.UNKNOWN : AuditResult.FAILURE, reason, detail, path);
+                record(
+                        userId,
+                        ctx,
+                        op,
+                        e.code().equals(ProblemCodes.BUSINESS_TARGET_DB_TIMEOUT)
+                                ? AuditResult.UNKNOWN
+                                : AuditResult.FAILURE,
+                        reason,
+                        detail,
+                        path);
             }
             throw e;
         }
@@ -177,8 +202,8 @@ public class BusinessWriteService {
             throw BusinessErrors.of(ProblemCodes.BUSINESS_WRITE_NOT_CONFIGURED);
         }
         List<FieldViolation> violations = new ArrayList<>();
-        Map<Column, Object> values = new WriteValidator(ctx, WriteValidator.Mode.CREATE)
-                .values(body.get("values"), violations);
+        Map<Column, Object> values =
+                new WriteValidator(ctx, WriteValidator.Mode.CREATE).values(body.get("values"), violations);
         // 必須の参照項目の空の誤りは ⑩ まで保留する（BIZ-075 の 3）
         java.util.Set<String> emptyRequired = ReferenceService.emptyRequiredReferences(ctx, body.get("values"));
         Map<String, FieldViolation> deferred = new LinkedHashMap<>();
@@ -229,8 +254,8 @@ public class BusinessWriteService {
         }
         List<FieldViolation> violations = new ArrayList<>();
         Map<Column, Object> key = RequestValues.key(ctx, body.get("key"), violations);
-        Map<Column, Object> values = new WriteValidator(ctx, WriteValidator.Mode.UPDATE)
-                .values(body.get("values"), violations);
+        Map<Column, Object> values =
+                new WriteValidator(ctx, WriteValidator.Mode.UPDATE).values(body.get("values"), violations);
         if (!violations.isEmpty()) {
             throw BusinessErrors.validation(violations, false);
         }
@@ -286,7 +311,8 @@ public class BusinessWriteService {
     }
 
     private int timeout() {
-        return (int) Math.max(1, settings.timeout(TargetDbSettings.Purpose.WRITE).getSeconds());
+        return (int)
+                Math.max(1, settings.timeout(TargetDbSettings.Purpose.WRITE).getSeconds());
     }
 
     /** 主キーの条件（WHERE の後ろ）と、その値を params に足す。 */
@@ -317,8 +343,14 @@ public class BusinessWriteService {
     }
 
     /** 列ごとに「同じ値の行があるか」を1文で確かめ、当たった列を返す（BIZ-049）。 */
-    private List<Column> duplicates(Connection c, SqlDialect d, String table, List<Column> columns,
-            Map<Column, Object> values, Map<Column, Object> self) throws SQLException {
+    private List<Column> duplicates(
+            Connection c,
+            SqlDialect d,
+            String table,
+            List<Column> columns,
+            Map<Column, Object> values,
+            Map<Column, Object> self)
+            throws SQLException {
         if (columns.isEmpty()) {
             return List.of();
         }
@@ -422,8 +454,11 @@ public class BusinessWriteService {
                 List<Column> hits = duplicates(c, d, table, unique, values, key);
                 if (!hits.isEmpty()) {
                     rollbackQuietly(c);
-                    return failed(ProblemCodes.BUSINESS_DUPLICATE_VALUE, hits.stream()
-                            .map(h -> FieldViolation.of(h.name(), Reasons.DUPLICATE)).toList());
+                    return failed(
+                            ProblemCodes.BUSINESS_DUPLICATE_VALUE,
+                            hits.stream()
+                                    .map(h -> FieldViolation.of(h.name(), Reasons.DUPLICATE))
+                                    .toList());
                 }
             }
             stage = "WRITE";
@@ -472,11 +507,11 @@ public class BusinessWriteService {
                 }
                 warn(stage, TargetDbErrors.classifyWrite(e).name(), e);
                 connections.evict(c);
-                return new Executed(null, BusinessErrors.of(ProblemCodes.BUSINESS_TARGET_DB_TIMEOUT),
-                        AuditResult.UNKNOWN);
+                return new Executed(
+                        null, BusinessErrors.of(ProblemCodes.BUSINESS_TARGET_DB_TIMEOUT), AuditResult.UNKNOWN);
             }
-            return new Executed(createdKey == null || createdKey.isEmpty() ? null : createdKey, null,
-                    AuditResult.SUCCESS);
+            return new Executed(
+                    createdKey == null || createdKey.isEmpty() ? null : createdKey, null, AuditResult.SUCCESS);
         } catch (SQLException | RuntimeException e) {
             return stageFailure(c, stage, e);
         } finally {
@@ -510,8 +545,16 @@ public class BusinessWriteService {
     }
 
     /** 書き込みの文の失敗（BIZ-051）。 */
-    private Executed writeFailure(Connection c, SqlDialect d, TableContext ctx, Op op, String table,
-            Map<Column, Object> values, Map<Column, Object> key, Savepoint savepoint, SQLException e) {
+    private Executed writeFailure(
+            Connection c,
+            SqlDialect d,
+            TableContext ctx,
+            Op op,
+            String table,
+            Map<Column, Object> values,
+            Map<Column, Object> key,
+            Savepoint savepoint,
+            SQLException e) {
         TargetDbErrors.Kind kind = TargetDbErrors.classifyWrite(e);
         String stage = "ROLLBACK_TO_SAVEPOINT";
         try {
@@ -528,7 +571,8 @@ public class BusinessWriteService {
                     List<Column> hits = duplicates(c, d, table, candidates, values, key);
                     rollbackQuietly(c);
                     String field = hits.size() == 1 ? hits.get(0).name() : "";
-                    return failed(ProblemCodes.BUSINESS_DUPLICATE_VALUE,
+                    return failed(
+                            ProblemCodes.BUSINESS_DUPLICATE_VALUE,
                             List.of(FieldViolation.of(field, Reasons.DUPLICATE)));
                 }
                 case FOREIGN_KEY -> {
@@ -541,20 +585,25 @@ public class BusinessWriteService {
                     List<String> missing = missingReferences(c, d, ctx, values);
                     rollbackQuietly(c);
                     String field = missing.size() == 1 ? missing.get(0) : "";
-                    return failed(ProblemCodes.BUSINESS_REFERENCE_NOT_FOUND,
+                    return failed(
+                            ProblemCodes.BUSINESS_REFERENCE_NOT_FOUND,
                             List.of(FieldViolation.of(field, Reasons.REFERENCE_NOT_FOUND)));
                 }
                 case NOT_NULL -> {
                     warn("WRITE", kind.name(), e);
                     rollbackQuietly(c);
                     if (op == Op.CREATE) {
-                        return failed(ProblemCodes.BUSINESS_SAVE_REJECTED,
+                        return failed(
+                                ProblemCodes.BUSINESS_SAVE_REJECTED,
                                 List.of(FieldViolation.of("", Reasons.NOT_EDITABLE_NOT_NULL)));
                     }
-                    List<String> nulls = values.entrySet().stream().filter(v -> v.getValue() == null)
-                            .map(v -> v.getKey().name()).toList();
-                    return failed(ProblemCodes.BUSINESS_SAVE_REJECTED, List.of(FieldViolation.of(
-                            nulls.size() == 1 ? nulls.get(0) : "", Reasons.NOT_NULL)));
+                    List<String> nulls = values.entrySet().stream()
+                            .filter(v -> v.getValue() == null)
+                            .map(v -> v.getKey().name())
+                            .toList();
+                    return failed(
+                            ProblemCodes.BUSINESS_SAVE_REJECTED,
+                            List.of(FieldViolation.of(nulls.size() == 1 ? nulls.get(0) : "", Reasons.NOT_NULL)));
                 }
                 case REJECTED -> {
                     warn("WRITE", kind.name(), e);
@@ -589,8 +638,14 @@ public class BusinessWriteService {
     }
 
     /** INSERT と作った行の主キー（BIZ-046）。分からなければ createdKey を空にする。 */
-    private int insert(Connection c, SqlDialect d, TableContext ctx, String table, Map<Column, Object> values,
-            Map<String, String> createdKey) throws SQLException {
+    private int insert(
+            Connection c,
+            SqlDialect d,
+            TableContext ctx,
+            String table,
+            Map<Column, Object> values,
+            Map<String, String> createdKey)
+            throws SQLException {
         List<Object[]> params = new ArrayList<>();
         List<String> cols = new ArrayList<>();
         for (Map.Entry<Column, Object> e : values.entrySet()) {
@@ -609,7 +664,8 @@ public class BusinessWriteService {
         Map<String, Object> sentByName = new LinkedHashMap<>();
         values.forEach((k, v) -> sentByName.put(k.name(), v));
         List<String> pk = ctx.table().primaryKey();
-        List<String> unsent = pk.stream().filter(p -> !sentByName.containsKey(p)).toList();
+        List<String> unsent =
+                pk.stream().filter(p -> !sentByName.containsKey(p)).toList();
         boolean postgres = d.product() == DbProduct.POSTGRESQL;
         PreparedStatement ps;
         if (!unsent.isEmpty() && postgres) {
@@ -642,9 +698,8 @@ public class BusinessWriteService {
                 return count;
             }
             for (String name : pk) {
-                String value = sentByName.containsKey(name)
-                        ? ValueCodec.format(sentByName.get(name))
-                        : generated.get(name);
+                String value =
+                        sentByName.containsKey(name) ? ValueCodec.format(sentByName.get(name)) : generated.get(name);
                 if (value == null) {
                     createdKey.clear();
                     return count;

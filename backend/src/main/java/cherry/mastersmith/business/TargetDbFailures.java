@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import cherry.mastersmith.common.error.ApiException;
@@ -52,8 +51,12 @@ public final class TargetDbFailures {
     }
 
     /** 読み取りの失敗を応答に写す。時間切れ・断絶の接続はプールへ戻さない。 */
-    public static RuntimeException read(String purpose, Throwable e, Connection connection,
-            TargetConnections connections, boolean definitionChanged) {
+    public static RuntimeException read(
+            String purpose,
+            Throwable e,
+            Connection connection,
+            TargetConnections connections,
+            boolean definitionChanged) {
         if (e instanceof RowValues.UnreadableValueException) {
             warn(purpose, "UNREADABLE_VALUE", e);
             return BusinessErrors.of(ProblemCodes.BUSINESS_TARGET_DB_MISMATCH);

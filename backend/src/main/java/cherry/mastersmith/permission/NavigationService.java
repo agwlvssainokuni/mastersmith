@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.permission;
 
 import cherry.mastersmith.dsl.model.DslModel;
@@ -30,7 +29,12 @@ public class NavigationService {
     public record TableKey(String schemaName, String tableName) {}
 
     public record NavNode(
-            String id, Map<String, String> label, String icon, TableKey table, String tableKind, boolean navigable,
+            String id,
+            Map<String, String> label,
+            String icon,
+            TableKey table,
+            String tableKind,
+            boolean navigable,
             List<NavNode> items) {}
 
     public record Navigation(List<NavNode> items, String emptyReason) {}
@@ -53,7 +57,8 @@ public class NavigationService {
         return new Navigation(items, items.isEmpty() ? "NOTHING_VISIBLE" : null);
     }
 
-    private List<NavNode> build(List<MenuItem> menus, String prefix, UserPermissions.Snapshot snapshot, DslModel model) {
+    private List<NavNode> build(
+            List<MenuItem> menus, String prefix, UserPermissions.Snapshot snapshot, DslModel model) {
         List<NavNode> nodes = new ArrayList<>();
         for (int i = 0; i < menus.size(); i++) {
             MenuItem item = menus.get(i);
@@ -72,7 +77,13 @@ public class NavigationService {
             label.put("en", item.label().en());
             String icon = icons.resolve(item.icon());
             if (visible) {
-                nodes.add(new NavNode(id, label, icon, new TableKey(item.table().schema(), item.table().name()), kind, true,
+                nodes.add(new NavNode(
+                        id,
+                        label,
+                        icon,
+                        new TableKey(item.table().schema(), item.table().name()),
+                        kind,
+                        true,
                         children));
             } else if (!children.isEmpty()) {
                 nodes.add(new NavNode(id, label, icon, null, null, false, children));

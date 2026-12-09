@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.audit;
 
 import cherry.mastersmith.common.text.CodePoints;
@@ -180,7 +179,8 @@ public class AuditRecorder {
 
     private static void logFailure(AuditEvent e, Throwable failure) {
         LoggingEventBuilder event = log.atError().setMessage(FAILURE_MESSAGE);
-        event.addKeyValue("auditEventType", e.eventType() == null ? null : e.eventType().name());
+        event.addKeyValue(
+                "auditEventType", e.eventType() == null ? null : e.eventType().name());
         event.addKeyValue("result", e.result() == null ? null : e.result().name());
         addIfPresent(event, "failureReason", e.failureReason());
         addIfPresent(event, "enteredEmail", e.enteredEmail());

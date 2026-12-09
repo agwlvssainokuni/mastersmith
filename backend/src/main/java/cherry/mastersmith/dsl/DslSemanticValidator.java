@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dsl;
 
 import java.math.BigDecimal;
@@ -44,8 +43,12 @@ public final class DslSemanticValidator {
             String schemaPointer = DslPointers.child("/schemas", s.getKey());
             JsonNode tables = s.getValue().get("tables");
             for (Map.Entry<String, JsonNode> t : tables.properties()) {
-                table(t.getKey(), t.getValue(), DslPointers.child(DslPointers.child(schemaPointer, "tables"), t.getKey()),
-                        tables, errors);
+                table(
+                        t.getKey(),
+                        t.getValue(),
+                        DslPointers.child(DslPointers.child(schemaPointer, "tables"), t.getKey()),
+                        tables,
+                        errors);
             }
         }
         return errors;
@@ -72,7 +75,9 @@ public final class DslSemanticValidator {
                 String name = table.get("name").asString();
                 JsonNode s = schemas.get(schema);
                 if (s == null || s.get("tables").get(name) == null) {
-                    errors.add(error(DslPointers.child(itemPointer, "table"), "dsl.semantic.menu.unknownTable",
+                    errors.add(error(
+                            DslPointers.child(itemPointer, "table"),
+                            "dsl.semantic.menu.unknownTable",
                             DslLimits.arg(schema + "." + name)));
                 }
             }
@@ -111,18 +116,29 @@ public final class DslSemanticValidator {
             String fkPointer = DslPointers.child(DslPointers.child(pointer, "foreignKeys"), i);
             JsonNode cols = fk.get("columns");
             for (int j = 0; j < cols.size(); j++) {
-                column(name, columns, cols.get(j), DslPointers.child(DslPointers.child(fkPointer, "columns"), j), errors);
+                column(
+                        name,
+                        columns,
+                        cols.get(j),
+                        DslPointers.child(DslPointers.child(fkPointer, "columns"), j),
+                        errors);
             }
             String referenced = fk.get("referencedTable").asString();
             JsonNode referencedTable = tables.get(referenced);
             if (referencedTable == null) {
-                errors.add(error(DslPointers.child(fkPointer, "referencedTable"), "dsl.semantic.reference.unknownTable",
+                errors.add(error(
+                        DslPointers.child(fkPointer, "referencedTable"),
+                        "dsl.semantic.reference.unknownTable",
                         DslLimits.arg(referenced)));
             } else {
                 JsonNode refCols = fk.get("referencedColumns");
                 for (int j = 0; j < refCols.size(); j++) {
-                    column(referenced, referencedTable.get("columns"), refCols.get(j),
-                            DslPointers.child(DslPointers.child(fkPointer, "referencedColumns"), j), errors);
+                    column(
+                            referenced,
+                            referencedTable.get("columns"),
+                            refCols.get(j),
+                            DslPointers.child(DslPointers.child(fkPointer, "referencedColumns"), j),
+                            errors);
                 }
             }
         }
@@ -132,8 +148,10 @@ public final class DslSemanticValidator {
             JsonNode col = c.getValue();
             JsonNode order = col.get("list").get("order");
             if (present(order) && order.isIntegralNumber() && !orders.add(order.asLong())) {
-                errors.add(error(DslPointers.child(DslPointers.child(columnPointer, "list"), "order"),
-                        "dsl.semantic.list.duplicateOrder", Long.toString(order.asLong())));
+                errors.add(error(
+                        DslPointers.child(DslPointers.child(columnPointer, "list"), "order"),
+                        "dsl.semantic.list.duplicateOrder",
+                        Long.toString(order.asLong())));
             }
             options(col, columnPointer, tables, errors);
             validations(col.get("validations"), DslPointers.child(columnPointer, "validations"), errors);
@@ -145,7 +163,10 @@ public final class DslSemanticValidator {
             return;
         }
         if (columns == null || columns.get(name.asString()) == null) {
-            errors.add(error(pointer, "dsl.semantic.reference.unknownColumn", DslLimits.arg(table),
+            errors.add(error(
+                    pointer,
+                    "dsl.semantic.reference.unknownColumn",
+                    DslLimits.arg(table),
                     DslLimits.arg(name.asString())));
         }
     }
@@ -161,8 +182,11 @@ public final class DslSemanticValidator {
         };
         String optionsPointer = DslPointers.child(columnPointer, "options");
         if (!ok) {
-            errors.add(error(present(options) ? optionsPointer : DslPointers.child(columnPointer, "formPart"),
-                    "dsl.semantic.options.mismatch", formPart, source == null ? "none" : source));
+            errors.add(error(
+                    present(options) ? optionsPointer : DslPointers.child(columnPointer, "formPart"),
+                    "dsl.semantic.options.mismatch",
+                    formPart,
+                    source == null ? "none" : source));
         }
         if (source == null) {
             return;
@@ -173,8 +197,11 @@ public final class DslSemanticValidator {
             for (int i = 0; present(items) && i < items.size(); i++) {
                 String value = items.get(i).get("value").asString();
                 if (!values.add(value)) {
-                    errors.add(error(DslPointers.child(DslPointers.child(DslPointers.child(optionsPointer, "items"), i),
-                            "value"), "dsl.semantic.options.duplicateValue", DslLimits.arg(value)));
+                    errors.add(error(
+                            DslPointers.child(
+                                    DslPointers.child(DslPointers.child(optionsPointer, "items"), i), "value"),
+                            "dsl.semantic.options.duplicateValue",
+                            DslLimits.arg(value)));
                 }
             }
             return;
@@ -182,26 +209,47 @@ public final class DslSemanticValidator {
         String table = options.get("table").asString();
         JsonNode target = tables.get(table);
         if (target == null) {
-            errors.add(error(DslPointers.child(optionsPointer, "table"), "dsl.semantic.reference.unknownTable",
+            errors.add(error(
+                    DslPointers.child(optionsPointer, "table"),
+                    "dsl.semantic.reference.unknownTable",
                     DslLimits.arg(table)));
             return;
         }
         JsonNode targetColumns = target.get("columns");
-        column(table, targetColumns, options.get("valueColumn"), DslPointers.child(optionsPointer, "valueColumn"), errors);
+        column(
+                table,
+                targetColumns,
+                options.get("valueColumn"),
+                DslPointers.child(optionsPointer, "valueColumn"),
+                errors);
         if (present(options.get("labelColumn"))) {
-            column(table, targetColumns, options.get("labelColumn"), DslPointers.child(optionsPointer, "labelColumn"),
+            column(
+                    table,
+                    targetColumns,
+                    options.get("labelColumn"),
+                    DslPointers.child(optionsPointer, "labelColumn"),
                     errors);
         }
         if ("LOOKUP".equals(source)) {
             JsonNode search = options.get("lookupSearch");
             for (int i = 0; i < search.size(); i++) {
-                column(table, targetColumns, search.get(i).get("column"), DslPointers.child(
-                        DslPointers.child(DslPointers.child(optionsPointer, "lookupSearch"), i), "column"), errors);
+                column(
+                        table,
+                        targetColumns,
+                        search.get(i).get("column"),
+                        DslPointers.child(
+                                DslPointers.child(DslPointers.child(optionsPointer, "lookupSearch"), i), "column"),
+                        errors);
             }
             JsonNode list = options.get("lookupList");
             for (int i = 0; i < list.size(); i++) {
-                column(table, targetColumns, list.get(i).get("column"), DslPointers.child(
-                        DslPointers.child(DslPointers.child(optionsPointer, "lookupList"), i), "column"), errors);
+                column(
+                        table,
+                        targetColumns,
+                        list.get(i).get("column"),
+                        DslPointers.child(
+                                DslPointers.child(DslPointers.child(optionsPointer, "lookupList"), i), "column"),
+                        errors);
             }
         }
     }
@@ -223,7 +271,9 @@ public final class DslSemanticValidator {
                     String pattern = v.get("value").asString();
                     String valuePointer = DslPointers.child(DslPointers.child(pointer, i), "value");
                     if (pattern.codePointCount(0, pattern.length()) > DslLimits.MAX_PATTERN_CODE_POINTS) {
-                        errors.add(error(valuePointer, "dsl.semantic.validation.patternTooLong",
+                        errors.add(error(
+                                valuePointer,
+                                "dsl.semantic.validation.patternTooLong",
                                 Integer.toString(DslLimits.MAX_PATTERN_CODE_POINTS)));
                     } else if (!PatternChecker.compiles(pattern)) {
                         errors.add(error(valuePointer, "dsl.semantic.validation.invalidPattern"));
@@ -235,19 +285,32 @@ public final class DslSemanticValidator {
             }
         }
         compare(validations, pointer, minIndex, maxIndex, "dsl.semantic.validation.minGreaterThanMax", errors);
-        compare(validations, pointer, minLengthIndex, maxLengthIndex,
-                "dsl.semantic.validation.minLengthGreaterThanMaxLength", errors);
+        compare(
+                validations,
+                pointer,
+                minLengthIndex,
+                maxLengthIndex,
+                "dsl.semantic.validation.minLengthGreaterThanMaxLength",
+                errors);
     }
 
     private static void compare(
-            JsonNode validations, String pointer, Integer lowIndex, Integer highIndex, String key, List<DslError> errors) {
+            JsonNode validations,
+            String pointer,
+            Integer lowIndex,
+            Integer highIndex,
+            String key,
+            List<DslError> errors) {
         if (lowIndex == null || highIndex == null) {
             return;
         }
         BigDecimal low = validations.get(lowIndex).get("value").decimalValue();
         BigDecimal high = validations.get(highIndex).get("value").decimalValue();
         if (low.compareTo(high) > 0) {
-            errors.add(error(DslPointers.child(pointer, Math.max(lowIndex, highIndex)), key, low.toPlainString(),
+            errors.add(error(
+                    DslPointers.child(pointer, Math.max(lowIndex, highIndex)),
+                    key,
+                    low.toPlainString(),
                     high.toPlainString()));
         }
     }

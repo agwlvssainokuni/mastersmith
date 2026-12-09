@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business.value;
 
 import java.math.BigDecimal;
@@ -77,37 +76,44 @@ public final class ValueCodec {
                     }
                     yield Parsed.ok(v);
                 }
-                case DECIMAL -> DECIMAL.matcher(text).matches()
-                        ? Parsed.ok(new BigDecimal(text.endsWith(".") ? text + "0" : text))
-                        : Parsed.fail(Parsed.INVALID);
-                case BOOLEAN -> "true".equals(text) ? Parsed.ok(Boolean.TRUE)
-                        : "false".equals(text) ? Parsed.ok(Boolean.FALSE) : Parsed.fail(Parsed.INVALID);
-                case DATE -> DATE.matcher(text).matches() ? Parsed.ok(LocalDate.parse(text)) : Parsed.fail(Parsed.INVALID);
-                case DATETIME -> LOCAL_DATETIME.matcher(text).matches()
-                        ? Parsed.ok(LocalDateTime.parse(text))
-                        : Parsed.fail(Parsed.INVALID);
+                case DECIMAL ->
+                    DECIMAL.matcher(text).matches()
+                            ? Parsed.ok(new BigDecimal(text.endsWith(".") ? text + "0" : text))
+                            : Parsed.fail(Parsed.INVALID);
+                case BOOLEAN ->
+                    "true".equals(text)
+                            ? Parsed.ok(Boolean.TRUE)
+                            : "false".equals(text) ? Parsed.ok(Boolean.FALSE) : Parsed.fail(Parsed.INVALID);
+                case DATE ->
+                    DATE.matcher(text).matches() ? Parsed.ok(LocalDate.parse(text)) : Parsed.fail(Parsed.INVALID);
+                case DATETIME ->
+                    LOCAL_DATETIME.matcher(text).matches()
+                            ? Parsed.ok(LocalDateTime.parse(text))
+                            : Parsed.fail(Parsed.INVALID);
                 case DATETIME_TZ -> {
                     if (OFFSET.matcher(text).find()) {
                         String local = text.replaceFirst("(Z|z|[+-][0-9]{2}:[0-9]{2})$", "");
                         if (!LOCAL_DATETIME.matcher(local).matches()) {
                             yield Parsed.fail(Parsed.INVALID);
                         }
-                        yield Parsed.ok(OffsetDateTime.parse(local + text.substring(local.length()).toUpperCase())
+                        yield Parsed.ok(OffsetDateTime.parse(
+                                        local + text.substring(local.length()).toUpperCase())
                                 .withOffsetSameInstant(ZoneOffset.UTC));
                     }
                     yield LOCAL_DATETIME.matcher(text).matches()
                             ? Parsed.ok(LocalDateTime.parse(text).atOffset(ZoneOffset.UTC))
                             : Parsed.fail(Parsed.INVALID);
                 }
-                case TIME -> LOCAL_TIME.matcher(text).matches() ? Parsed.ok(LocalTime.parse(text))
-                        : Parsed.fail(Parsed.INVALID);
+                case TIME ->
+                    LOCAL_TIME.matcher(text).matches() ? Parsed.ok(LocalTime.parse(text)) : Parsed.fail(Parsed.INVALID);
                 case TIME_TZ -> {
                     if (OFFSET.matcher(text).find()) {
                         String local = text.replaceFirst("(Z|z|[+-][0-9]{2}:[0-9]{2})$", "");
                         if (!LOCAL_TIME.matcher(local).matches()) {
                             yield Parsed.fail(Parsed.INVALID);
                         }
-                        yield Parsed.ok(OffsetTime.parse(local + text.substring(local.length()).toUpperCase()));
+                        yield Parsed.ok(OffsetTime.parse(
+                                local + text.substring(local.length()).toUpperCase()));
                     }
                     yield LOCAL_TIME.matcher(text).matches()
                             ? Parsed.ok(LocalTime.parse(text).atOffset(ZoneOffset.UTC))
@@ -169,8 +175,14 @@ public final class ValueCodec {
 
     /** 日時を桁をそろえて文字にする（digits が null なら値の桁のまま）。 */
     public static String formatLocal(LocalDateTime value, Integer digits) {
-        String base = String.format("%04d-%02d-%02dT%02d:%02d:%02d", value.getYear(), value.getMonthValue(),
-                value.getDayOfMonth(), value.getHour(), value.getMinute(), value.getSecond());
+        String base = String.format(
+                "%04d-%02d-%02dT%02d:%02d:%02d",
+                value.getYear(),
+                value.getMonthValue(),
+                value.getDayOfMonth(),
+                value.getHour(),
+                value.getMinute(),
+                value.getSecond());
         return base + fraction(value.getNano(), digits);
     }
 

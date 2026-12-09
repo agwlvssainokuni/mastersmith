@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.support;
 
 import cherry.mastersmith.auth.LoginAttemptRepository;
@@ -45,7 +44,8 @@ public class TestUsers {
 
     /** 重ならないメールアドレス。 */
     public static String uniqueEmail(String prefix) {
-        return (prefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com").toLowerCase(java.util.Locale.ROOT);
+        return (prefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com")
+                .toLowerCase(java.util.Locale.ROOT);
     }
 
     @Transactional
@@ -57,11 +57,15 @@ public class TestUsers {
 
     @Transactional
     public void setSuspended(long userId, boolean suspended) {
-        jdbc.sql("UPDATE users SET suspended = ? WHERE user_id = ?").params(suspended, userId).update();
+        jdbc.sql("UPDATE users SET suspended = ? WHERE user_id = ?")
+                .params(suspended, userId)
+                .update();
     }
 
     @Transactional
     public void setAdmin(long userId, boolean admin) {
-        jdbc.sql("UPDATE users SET admin_flag = ? WHERE user_id = ?").params(admin, userId).update();
+        jdbc.sql("UPDATE users SET admin_flag = ? WHERE user_id = ?")
+                .params(admin, userId)
+                .update();
     }
 }

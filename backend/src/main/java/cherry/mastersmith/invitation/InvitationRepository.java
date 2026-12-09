@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.invitation;
 
 import cherry.mastersmith.common.persistence.JdbcTimes;
@@ -72,11 +71,11 @@ public class InvitationRepository {
     }
 
     public Optional<InvitationRecord> lockById(long invitationId) {
-        return rowLocks.withLockTimeout(() -> jdbc.sql(
-                        "SELECT " + COLUMNS + " FROM invitations WHERE invitation_id = ? FOR UPDATE")
-                .param(invitationId)
-                .query(InvitationRepository::map)
-                .optional());
+        return rowLocks.withLockTimeout(
+                () -> jdbc.sql("SELECT " + COLUMNS + " FROM invitations WHERE invitation_id = ? FOR UPDATE")
+                        .param(invitationId)
+                        .query(InvitationRepository::map)
+                        .optional());
     }
 
     public Optional<InvitationRecord> lockPendingByEmail(String email) {
@@ -94,8 +93,8 @@ public class InvitationRepository {
                 .optional();
     }
 
-    public long insert(String email, String language, byte[] tokenHash, long invitedBy, Instant invitedAt,
-            Instant expiresAt) {
+    public long insert(
+            String email, String language, byte[] tokenHash, long invitedBy, Instant invitedAt, Instant expiresAt) {
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.sql("INSERT INTO invitations (email, language, token_hash, invited_by_user_id, invited_at, expires_at,"
                         + " send_result, state) VALUES (?, ?, ?, ?, ?, ?, 'PENDING', 'PENDING')")
@@ -155,7 +154,7 @@ public class InvitationRepository {
     /** 一覧の並びでの位置（1 始まり）。 */
     public long positionOf(InvitationRecord invitation) {
         return jdbc.sql("SELECT COUNT(*) FROM invitations WHERE state = 'PENDING' AND (invited_at > ?"
-                        + " OR (invited_at = ? AND invitation_id > ?))")
+                                + " OR (invited_at = ? AND invitation_id > ?))")
                         .params(
                                 JdbcTimes.toDb(invitation.invitedAt()),
                                 JdbcTimes.toDb(invitation.invitedAt()),

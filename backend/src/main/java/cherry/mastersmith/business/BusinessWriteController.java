@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import cherry.mastersmith.common.security.AuthenticatedUser;
@@ -43,20 +42,20 @@ public class BusinessWriteController {
 
     @PostMapping(path = "/api/tables/rows", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String, Object> create(@AuthenticationPrincipal AuthenticatedUser me, @RequestBody JsonNode body,
-            HttpServletRequest request) {
+    public Map<String, Object> create(
+            @AuthenticationPrincipal AuthenticatedUser me, @RequestBody JsonNode body, HttpServletRequest request) {
         return service.create(me.userId(), JsonBody.of(body).node(), AppPaths.pathWithinApplication(request));
     }
 
     @PatchMapping(path = "/api/tables/rows", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public Map<String, Object> update(@AuthenticationPrincipal AuthenticatedUser me, @RequestBody JsonNode body,
-            HttpServletRequest request) {
+    public Map<String, Object> update(
+            @AuthenticationPrincipal AuthenticatedUser me, @RequestBody JsonNode body, HttpServletRequest request) {
         return service.update(me.userId(), JsonBody.of(body).node(), AppPaths.pathWithinApplication(request));
     }
 
     @PostMapping(path = "/api/tables/rows/delete", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public Map<String, Object> delete(@AuthenticationPrincipal AuthenticatedUser me, @RequestBody JsonNode body,
-            HttpServletRequest request) {
+    public Map<String, Object> delete(
+            @AuthenticationPrincipal AuthenticatedUser me, @RequestBody JsonNode body, HttpServletRequest request) {
         return service.delete(me.userId(), JsonBody.of(body).node(), AppPaths.pathWithinApplication(request));
     }
 }

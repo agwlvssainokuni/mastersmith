@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,7 +76,13 @@ class BusinessReadPostgresIT extends ApiTestBase {
                         + " (7, '" + "y".repeat(101) + "')"));
         StringBuilder more = new StringBuilder("INSERT INTO biz.items (id, name, price) VALUES ");
         for (int i = 10; i < 28; i++) {
-            more.append(i == 10 ? "" : ", ").append("(").append(i).append(", 'n").append(i).append("', ").append(i)
+            more.append(i == 10 ? "" : ", ")
+                    .append("(")
+                    .append(i)
+                    .append(", 'n")
+                    .append(i)
+                    .append("', ")
+                    .append(i)
                     .append(")");
         }
         sql.add(more.toString());
@@ -140,7 +145,8 @@ class BusinessReadPostgresIT extends ApiTestBase {
         assertThat(def.toString()).doesNotContain("secret").doesNotContain("SECRET");
         assertThat(def.get("definitionChanged").asBoolean()).isFalse();
         assertThat(def.get("definitionId").get("workRoleId").asLong()).isEqualTo(roleId);
-        assertThat(def.get("operations").toString()).isEqualTo("[\"LIST\",\"DETAIL\",\"CREATE\",\"UPDATE\",\"DELETE\"]");
+        assertThat(def.get("operations").toString())
+                .isEqualTo("[\"LIST\",\"DETAIL\",\"CREATE\",\"UPDATE\",\"DELETE\"]");
         assertThat(def.get("restrictionReason").isNull()).isTrue();
         assertThat(def.get("writeConfigured").asBoolean()).isTrue();
         assertThat(def.get("primaryKeyColumns").toString()).isEqualTo("[\"id\"]");
@@ -164,13 +170,30 @@ class BusinessReadPostgresIT extends ApiTestBase {
         assertThat(meta.get("editableOnCreate").asBoolean()).isFalse();
         assertThat(def.get("listColumns").get(6).get("masked").asBoolean()).isTrue();
         List<String> search = new ArrayList<>();
-        def.get("searchFields").forEach(f -> search.add(f.get("column").asString() + ":" + f.get("operator").asString()));
-        assertThat(search).containsExactly("id:EQUALS", "name:CONTAINS", "price:RANGE", "at:RANGE", "flag:CHOICE",
-                "status:CHOICE", "tt:EQUALS", "uid:EQUALS");
-        assertThat(def.get("searchFields").get(1).get("defaultValue").asString()).isEqualTo("初め");
+        def.get("searchFields")
+                .forEach(f -> search.add(
+                        f.get("column").asString() + ":" + f.get("operator").asString()));
+        assertThat(search)
+                .containsExactly(
+                        "id:EQUALS",
+                        "name:CONTAINS",
+                        "price:RANGE",
+                        "at:RANGE",
+                        "flag:CHOICE",
+                        "status:CHOICE",
+                        "tt:EQUALS",
+                        "uid:EQUALS");
+        assertThat(def.get("searchFields").get(1).get("defaultValue").asString())
+                .isEqualTo("初め");
         assertThat(def.get("searchFields").get(2).get("collapsed").asBoolean()).isTrue();
         assertThat(def.get("searchFields").get(5).get("options").size()).isEqualTo(2);
-        assertThat(def.get("searchFields").get(4).get("options").get(0).get("value").asString()).isEqualTo("true");
+        assertThat(def.get("searchFields")
+                        .get(4)
+                        .get("options")
+                        .get(0)
+                        .get("value")
+                        .asString())
+                .isEqualTo("true");
         assertThat(def.get("sortableColumns").toString())
                 .isEqualTo("[\"id\",\"name\",\"price\",\"at\",\"flag\",\"tt\"]");
         assertThat(def.get("defaultSort").toString()).isEqualTo("[{\"column\":\"at\",\"direction\":\"DESC\"}]");
@@ -182,11 +205,13 @@ class BusinessReadPostgresIT extends ApiTestBase {
         Map<String, Object> other = new LinkedHashMap<>();
         other.put("dslHash", def.get("definitionId").get("dslHash").asString());
         other.put("workRoleId", roleId + 1);
-        assertThat(ok("/api/tables/definition", req("items", "definitionId", other)).get("definitionChanged")
+        assertThat(ok("/api/tables/definition", req("items", "definitionId", other))
+                        .get("definitionChanged")
                         .asBoolean())
                 .isTrue();
         other.put("workRoleId", roleId);
-        assertThat(ok("/api/tables/definition", req("items", "definitionId", other)).get("definitionChanged")
+        assertThat(ok("/api/tables/definition", req("items", "definitionId", other))
+                        .get("definitionChanged")
                         .asBoolean())
                 .isFalse();
 
@@ -202,20 +227,25 @@ class BusinessReadPostgresIT extends ApiTestBase {
     @Test
     void tableChecks() {
         assertThat(code(post("/api/tables/definition", req("no_such")))).isEqualTo("BUSINESS_TABLE_NOT_FOUND");
-        assertThat(code(post("/api/tables/rows/search", Map.of("table", "items")))).isEqualTo("BUSINESS_TABLE_NOT_FOUND");
+        assertThat(code(post("/api/tables/rows/search", Map.of("table", "items"))))
+                .isEqualTo("BUSINESS_TABLE_NOT_FOUND");
         roles.set(roleId, "biz", "dup", null, "NONE", null, null);
         assertThat(code(post("/api/tables/rows/search", req("dup")))).isEqualTo("ACCESS_DENIED");
-        assertThat(call("POST", "/api/tables/rows/search", null, req("items")).statusCode()).isEqualTo(401);
+        assertThat(call("POST", "/api/tables/rows/search", null, req("items")).statusCode())
+                .isEqualTo(401);
         HttpResponse<String> ghost = post("/api/tables/rows/search", req("ghost"));
         assertThat(code(ghost)).isEqualTo("BUSINESS_TARGET_DB_MISMATCH");
-        assertThat(code(post("/api/tables/rows/get", req("v_items", "key", "bad")))).isEqualTo(
-                "BUSINESS_ROW_OPERATION_NOT_ALLOWED");
+        assertThat(code(post("/api/tables/rows/get", req("v_items", "key", "bad"))))
+                .isEqualTo("BUSINESS_ROW_OPERATION_NOT_ALLOWED");
     }
 
     private List<String> names(JsonNode res) {
         List<String> names = new ArrayList<>();
-        res.get("items").forEach(i -> names.add(i.get("values").get("name").isNull() ? "NULL"
-                : i.get("values").get("name").asString()));
+        res.get("items")
+                .forEach(i -> names.add(
+                        i.get("values").get("name").isNull()
+                                ? "NULL"
+                                : i.get("values").get("name").asString()));
         return names;
     }
 
@@ -227,19 +257,21 @@ class BusinessReadPostgresIT extends ApiTestBase {
 
     @Test
     void searchPagesAndValues() {
-        JsonNode p2 = ok("/api/tables/rows/search", req("items", "page", 2, "size", 20,
-                "sort", Map.of("column", "id")));
+        JsonNode p2 =
+                ok("/api/tables/rows/search", req("items", "page", 2, "size", 20, "sort", Map.of("column", "id")));
         assertThat(p2.get("total").asLong()).isEqualTo(25);
         assertThat(p2.get("items").size()).isEqualTo(5);
         assertThat(ids(p2)).containsExactly("23", "24", "25", "26", "27");
         JsonNode p3 = ok("/api/tables/rows/search", req("items", "page", 3, "size", 20));
         assertThat(p3.get("items").size()).isZero();
         assertThat(p3.get("total").asLong()).isEqualTo(25);
-        assertThat(ok("/api/tables/rows/search", req("items", "page", 2.0, "size", 50.0)).get("size").asInt())
+        assertThat(ok("/api/tables/rows/search", req("items", "page", 2.0, "size", 50.0))
+                        .get("size")
+                        .asInt())
                 .isEqualTo(50);
 
-        JsonNode first = ok("/api/tables/rows/search", req("items", "conditions", List.of(Map.of("column", "id",
-                "value", "1"))));
+        JsonNode first = ok(
+                "/api/tables/rows/search", req("items", "conditions", List.of(Map.of("column", "id", "value", "1"))));
         JsonNode row = first.get("items").get(0);
         assertThat(row.get("key").toString()).isEqualTo("{\"id\":\"1\"}");
         JsonNode v = row.get("values");
@@ -252,52 +284,107 @@ class BusinessReadPostgresIT extends ApiTestBase {
         assertThat(v.has("note")).isFalse();
         assertThat(first.toString()).doesNotContain("SECRET").doesNotContain("PW-VALUE");
 
-        JsonNode longRow = ok("/api/tables/rows/search", req("items", "conditions", List.of(Map.of("column", "id",
-                "value", "7")))).get("items").get(0);
+        JsonNode longRow = ok(
+                        "/api/tables/rows/search",
+                        req("items", "conditions", List.of(Map.of("column", "id", "value", "7"))))
+                .get("items")
+                .get(0);
         assertThat(longRow.get("values").get("name").asString()).hasSize(100);
         assertThat(longRow.get("truncatedColumns").toString()).isEqualTo("[\"name\"]");
     }
 
     @Test
     void searchConditions() {
-        assertThat(names(ok("/api/tables/rows/search", req("items", "conditions",
-                        List.of(Map.of("column", "name", "value", "50%"))))))
+        assertThat(names(ok(
+                        "/api/tables/rows/search",
+                        req("items", "conditions", List.of(Map.of("column", "name", "value", "50%"))))))
                 .containsExactly("50%off");
-        assertThat(names(ok("/api/tables/rows/search", req("items", "conditions",
-                        List.of(Map.of("column", "name", "value", "a_b"))))))
+        assertThat(names(ok(
+                        "/api/tables/rows/search",
+                        req("items", "conditions", List.of(Map.of("column", "name", "value", "a_b"))))))
                 .containsExactly("a_b");
-        assertThat(names(ok("/api/tables/rows/search", req("items", "conditions",
-                        List.of(Map.of("column", "name", "value", "!"))))))
+        assertThat(names(ok(
+                        "/api/tables/rows/search",
+                        req("items", "conditions", List.of(Map.of("column", "name", "value", "!"))))))
                 .containsExactly("hey!");
-        assertThat(ok("/api/tables/rows/search", req("items", "conditions",
-                        List.of(Map.of("column", "price", "from", "10", "to", "20")))).get("total").asLong())
+        assertThat(ok(
+                                "/api/tables/rows/search",
+                                req(
+                                        "items",
+                                        "conditions",
+                                        List.of(Map.of("column", "price", "from", "10", "to", "20"))))
+                        .get("total")
+                        .asLong())
                 .isEqualTo(11);
-        assertThat(ok("/api/tables/rows/search", req("items", "conditions",
-                        List.of(Map.of("column", "price", "from", "20")))).get("total").asLong())
+        assertThat(ok(
+                                "/api/tables/rows/search",
+                                req("items", "conditions", List.of(Map.of("column", "price", "from", "20"))))
+                        .get("total")
+                        .asLong())
                 .isEqualTo(8);
-        assertThat(ok("/api/tables/rows/search", req("items", "conditions",
-                        List.of(Map.of("column", "status", "values", List.of("", "NEW"))))).get("total").asLong())
+        assertThat(ok(
+                                "/api/tables/rows/search",
+                                req(
+                                        "items",
+                                        "conditions",
+                                        List.of(Map.of("column", "status", "values", List.of("", "NEW")))))
+                        .get("total")
+                        .asLong())
                 .isEqualTo(1);
-        assertThat(ok("/api/tables/rows/search", req("items", "conditions",
-                        List.of(Map.of("column", "at", "from", "2026-01-01T09:00:00+09:00",
-                                "to", "2026-01-01T00:00:00Z")))).get("total").asLong())
+        assertThat(ok(
+                                "/api/tables/rows/search",
+                                req(
+                                        "items",
+                                        "conditions",
+                                        List.of(Map.of(
+                                                "column",
+                                                "at",
+                                                "from",
+                                                "2026-01-01T09:00:00+09:00",
+                                                "to",
+                                                "2026-01-01T00:00:00Z"))))
+                        .get("total")
+                        .asLong())
                 .isEqualTo(1);
-        assertThat(ok("/api/tables/rows/search", req("items", "conditions",
-                        List.of(Map.of("column", "tt", "value", "04:15:00Z")))).get("total").asLong())
+        assertThat(ok(
+                                "/api/tables/rows/search",
+                                req("items", "conditions", List.of(Map.of("column", "tt", "value", "04:15:00Z"))))
+                        .get("total")
+                        .asLong())
                 .isEqualTo(1);
-        assertThat(ok("/api/tables/rows/search", req("items", "conditions",
-                        List.of(Map.of("column", "uid", "value", "a3bb189e-8bf9-3888-9912-ace4e6543002"))))
-                        .get("total").asLong())
+        assertThat(ok(
+                                "/api/tables/rows/search",
+                                req(
+                                        "items",
+                                        "conditions",
+                                        List.of(Map.of(
+                                                "column", "uid", "value", "a3bb189e-8bf9-3888-9912-ace4e6543002"))))
+                        .get("total")
+                        .asLong())
                 .isEqualTo(1);
-        assertThat(ok("/api/tables/rows/search", req("items", "conditions",
-                        List.of(Map.of("column", "flag", "values", List.of("true"))))).get("total").asLong())
+        assertThat(ok(
+                                "/api/tables/rows/search",
+                                req(
+                                        "items",
+                                        "conditions",
+                                        List.of(Map.of("column", "flag", "values", List.of("true")))))
+                        .get("total")
+                        .asLong())
                 .isEqualTo(1);
-        assertThat(ok("/api/tables/rows/search", req("items", "conditions",
-                        List.of(Map.of("column", "name", "value", "")))).get("total").asLong())
+        assertThat(ok(
+                                "/api/tables/rows/search",
+                                req("items", "conditions", List.of(Map.of("column", "name", "value", ""))))
+                        .get("total")
+                        .asLong())
                 .isEqualTo(25);
         // 名前と値は SQL として解釈されない
-        assertThat(ok("/api/tables/rows/search", req("items", "conditions",
-                        List.of(Map.of("column", "name", "value", "'; DROP TABLE biz.items; --")))).get("total")
+        assertThat(ok(
+                                "/api/tables/rows/search",
+                                req(
+                                        "items",
+                                        "conditions",
+                                        List.of(Map.of("column", "name", "value", "'; DROP TABLE biz.items; --"))))
+                        .get("total")
                         .asLong())
                 .isZero();
         assertThat(code(post("/api/tables/rows/search", Map.of("schema", "biz", "table", "items\"; --"))))
@@ -306,31 +393,47 @@ class BusinessReadPostgresIT extends ApiTestBase {
 
     @Test
     void searchErrors() {
-        HttpResponse<String> r = post("/api/tables/rows/search", req("items", "conditions", List.of(
-                Map.of("column", "price", "from", "20", "to", "10"),
-                Map.of("column", "status", "values", List.of("X")),
-                Map.of("column", "no_such", "value", "1"),
-                Map.of("column", "secret", "value", "1"),
-                Map.of("column", "id", "value", "1a"),
-                Map.of("column", "name", "value", "z".repeat(1_001)),
-                Map.of("column", "price", "from", "1"))));
+        HttpResponse<String> r = post(
+                "/api/tables/rows/search",
+                req(
+                        "items",
+                        "conditions",
+                        List.of(
+                                Map.of("column", "price", "from", "20", "to", "10"),
+                                Map.of("column", "status", "values", List.of("X")),
+                                Map.of("column", "no_such", "value", "1"),
+                                Map.of("column", "secret", "value", "1"),
+                                Map.of("column", "id", "value", "1a"),
+                                Map.of("column", "name", "value", "z".repeat(1_001)),
+                                Map.of("column", "price", "from", "1"))));
         assertThat(r.statusCode()).isEqualTo(400);
-        assertThat(fieldErrors(r)).isEqualTo("[{\"field\":\"price\",\"reason\":\"RANGE_REVERSED\"},"
-                + "{\"field\":\"status\",\"reason\":\"NOT_A_CHOICE\"},{\"field\":\"\",\"reason\":\"NOT_ALLOWED\"},"
-                + "{\"field\":\"\",\"reason\":\"NOT_ALLOWED\"},{\"field\":\"id\",\"reason\":\"INVALID_VALUE\"},"
-                + "{\"field\":\"name\",\"reason\":\"INVALID_VALUE\"},{\"field\":\"price\",\"reason\":\"NOT_ALLOWED\"}]");
+        assertThat(fieldErrors(r))
+                .isEqualTo(
+                        "[{\"field\":\"price\",\"reason\":\"RANGE_REVERSED\"},"
+                                + "{\"field\":\"status\",\"reason\":\"NOT_A_CHOICE\"},{\"field\":\"\",\"reason\":\"NOT_ALLOWED\"},"
+                                + "{\"field\":\"\",\"reason\":\"NOT_ALLOWED\"},{\"field\":\"id\",\"reason\":\"INVALID_VALUE\"},"
+                                + "{\"field\":\"name\",\"reason\":\"INVALID_VALUE\"},{\"field\":\"price\",\"reason\":\"NOT_ALLOWED\"}]");
         assertThat(json(r).get("definitionChanged").asBoolean()).isFalse();
-        assertThat(ok("/api/tables/rows/search", req("items", "conditions", List.of(Map.of("column", "name",
-                "value", "z".repeat(1_000))))).get("total").asLong()).isZero();
+        assertThat(ok(
+                                "/api/tables/rows/search",
+                                req(
+                                        "items",
+                                        "conditions",
+                                        List.of(Map.of("column", "name", "value", "z".repeat(1_000)))))
+                        .get("total")
+                        .asLong())
+                .isZero();
         for (Object[] ps : new Object[][] {{1_000_001, 20}, {0, 20}, {1.5, 20}, {1, 10}, {1, 30}, {1, 101}}) {
             HttpResponse<String> bad = post("/api/tables/rows/search", req("items", "page", ps[0], "size", ps[1]));
             assertThat(bad.statusCode()).as(ps[0] + "/" + ps[1]).isEqualTo(400);
             assertThat(json(bad).has("fieldErrors")).isFalse();
         }
-        assertThat(post("/api/tables/rows/search", req("items", "page", 1_000_000, "size", 100)).statusCode())
+        assertThat(post("/api/tables/rows/search", req("items", "page", 1_000_000, "size", 100))
+                        .statusCode())
                 .isEqualTo(200);
-        assertThat(fieldErrors(post("/api/tables/rows/search", req("items", "sort", Map.of("column", "name",
-                        "direction", "desc")))))
+        assertThat(fieldErrors(post(
+                        "/api/tables/rows/search",
+                        req("items", "sort", Map.of("column", "name", "direction", "desc")))))
                 .isEqualTo("[{\"field\":\"name\",\"reason\":\"INVALID_VALUE\"}]");
         assertThat(fieldErrors(post("/api/tables/rows/search", req("items", "sort", Map.of("column", "pw")))))
                 .isEqualTo("[{\"field\":\"pw\",\"reason\":\"NOT_ALLOWED\"}]");
@@ -340,8 +443,9 @@ class BusinessReadPostgresIT extends ApiTestBase {
 
     @Test
     void sorting() {
-        JsonNode desc = ok("/api/tables/rows/search", req("items", "size", 100, "sort",
-                Map.of("column", "name", "direction", "DESC")));
+        JsonNode desc = ok(
+                "/api/tables/rows/search",
+                req("items", "size", 100, "sort", Map.of("column", "name", "direction", "DESC")));
         List<String> names = names(desc);
         assertThat(names.get(0)).isEqualTo("NULL");
         assertThat(names.get(1)).startsWith("yyy");

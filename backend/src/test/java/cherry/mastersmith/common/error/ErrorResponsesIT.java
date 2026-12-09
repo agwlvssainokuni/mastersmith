@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.common.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -101,8 +100,9 @@ class ErrorResponsesIT {
 
     @Test
     void nonNormalizedPathsAreRejectedFirst() {
-        for (String path : new String[] {"/api/admin/..;/secret", "/api/admin/./check", "/api//admin/check",
-            "/api/admin;x/check"}) {
+        for (String path :
+                new String[] {"/api/admin/..;/secret", "/api/admin/./check", "/api//admin/check", "/api/admin;x/check"
+                }) {
             HttpResponse<String> response = http.get(path);
             assertThat(response.statusCode()).as(path).isEqualTo(400);
             JsonNode body = json(response);
@@ -130,7 +130,8 @@ class ErrorResponsesIT {
 
     @Test
     void sessionCookieIsNeverCreated() {
-        assertThat(http.get("/api/me/preferences").headers().firstValue("Set-Cookie")).isEmpty();
+        assertThat(http.get("/api/me/preferences").headers().firstValue("Set-Cookie"))
+                .isEmpty();
         assertThat(http.get("/login").headers().firstValue("Set-Cookie")).isEmpty();
         assertThat(http.get("/login").body()).contains("test index");
     }

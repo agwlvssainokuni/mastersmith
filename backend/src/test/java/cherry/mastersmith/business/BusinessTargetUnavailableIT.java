@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -70,12 +69,13 @@ class BusinessTargetUnavailableIT {
             assertThat(def.statusCode()).isEqualTo(200);
             assertThat(json(def).get("writeConfigured").asBoolean()).isFalse();
             assertThat(json(def).get("operations").toString()).isEqualTo("[\"LIST\",\"DETAIL\"]");
-            HttpResponse<String> list = post("/api/tables/rows/search", Map.of("schema", "sales", "table",
-                    "dept_mst"));
+            HttpResponse<String> list = post("/api/tables/rows/search", Map.of("schema", "sales", "table", "dept_mst"));
             assertThat(list.statusCode()).isEqualTo(503);
             assertThat(json(list).get("code").asString()).isEqualTo("BUSINESS_TARGET_DB_UNAVAILABLE");
-            assertThat(post("/api/tables/rows/get", Map.of("schema", "sales", "table", "dept_mst", "key",
-                            Map.of("dept_code", "A"))).statusCode())
+            assertThat(post(
+                                    "/api/tables/rows/get",
+                                    Map.of("schema", "sales", "table", "dept_mst", "key", Map.of("dept_code", "A")))
+                            .statusCode())
                     .isEqualTo(503);
         }
 
@@ -83,19 +83,35 @@ class BusinessTargetUnavailableIT {
         void writeNotConfigured() {
             var def = json(post("/api/tables/definition", Map.of("schema", "sales", "table", "dept_mst")))
                     .get("definitionId");
-            Map<String, Object> id = Map.of("dslHash", def.get("dslHash").asString(), "workRoleId",
+            Map<String, Object> id = Map.of(
+                    "dslHash",
+                    def.get("dslHash").asString(),
+                    "workRoleId",
                     def.get("workRoleId").asLong());
-            HttpResponse<String> r = post("/api/tables/rows", Map.of("schema", "sales", "table", "dept_mst",
-                    "definitionId", id, "values", Map.of("dept_code", "x".repeat(50))));
+            HttpResponse<String> r = post(
+                    "/api/tables/rows",
+                    Map.of(
+                            "schema",
+                            "sales",
+                            "table",
+                            "dept_mst",
+                            "definitionId",
+                            id,
+                            "values",
+                            Map.of("dept_code", "x".repeat(50))));
             assertThat(json(r).get("code").asString()).isEqualTo("BUSINESS_WRITE_NOT_CONFIGURED");
             String email = TestUsers.uniqueEmail("nocreate");
             long other = users.create(email, false);
             long role = roles.roleFor(other);
             roles.set(role, "sales", null, null, "FULL", false, false);
-            String otherToken = AuthHttp.loginOk(http, email, TestUsers.PASSWORD).accessToken();
+            String otherToken =
+                    AuthHttp.loginOk(http, email, TestUsers.PASSWORD).accessToken();
             Map<String, Object> otherId = Map.of("dslHash", def.get("dslHash").asString(), "workRoleId", role);
-            HttpResponse<String> denied = call("POST", "/api/tables/rows", otherToken, Map.of("schema", "sales",
-                    "table", "dept_mst", "definitionId", otherId, "values", Map.of()));
+            HttpResponse<String> denied = call(
+                    "POST",
+                    "/api/tables/rows",
+                    otherToken,
+                    Map.of("schema", "sales", "table", "dept_mst", "definitionId", otherId, "values", Map.of()));
             assertThat(json(denied).get("code").asString()).isEqualTo("ACCESS_DENIED");
         }
 
@@ -103,7 +119,8 @@ class BusinessTargetUnavailableIT {
         void bodyLimit() {
             String big = "{\"schema\":\"sales\",\"table\":\"dept_mst\",\"pad\":\"" + "x".repeat(65_536) + "\"}";
             assertThat(post("/api/tables/rows/search", big).statusCode()).isEqualTo(413);
-            assertThat(call("POST", "/api/tables/rows/search", null, big).statusCode()).isEqualTo(401);
+            assertThat(call("POST", "/api/tables/rows/search", null, big).statusCode())
+                    .isEqualTo(401);
             String exact = "{\"schema\":\"sales\",\"table\":\"dept_mst\",\"pad\":\"";
             exact = exact + "x".repeat(65_536 - exact.length() - 2) + "\"}";
             assertThat(exact.length()).isEqualTo(65_536);
@@ -113,22 +130,22 @@ class BusinessTargetUnavailableIT {
 
     @Nested
     @WebIntegrationTest
-    @TestPropertySource(properties = {
-        "mastersmith.target-db.type=postgresql",
-        "mastersmith.target-db.host=127.0.0.1",
-        "mastersmith.target-db.port=1",
-        "mastersmith.target-db.database=app",
-        "mastersmith.target-db.schema=sales",
-        "mastersmith.target-db.username=USER-SECRET-123",
-        "mastersmith.target-db.password=PASS-SECRET-456",
-        "mastersmith.target-db.connect-timeout=500ms",
-    })
+    @TestPropertySource(
+            properties = {
+                "mastersmith.target-db.type=postgresql",
+                "mastersmith.target-db.host=127.0.0.1",
+                "mastersmith.target-db.port=1",
+                "mastersmith.target-db.database=app",
+                "mastersmith.target-db.schema=sales",
+                "mastersmith.target-db.username=USER-SECRET-123",
+                "mastersmith.target-db.password=PASS-SECRET-456",
+                "mastersmith.target-db.connect-timeout=500ms",
+            })
     class Unreachable extends Base {
 
         @Test
         void unavailableWithoutLeakingCredentials() {
-            HttpResponse<String> list = post("/api/tables/rows/search", Map.of("schema", "sales", "table",
-                    "dept_mst"));
+            HttpResponse<String> list = post("/api/tables/rows/search", Map.of("schema", "sales", "table", "dept_mst"));
             assertThat(list.statusCode()).isEqualTo(503);
             assertThat(json(list).get("code").asString()).isEqualTo("BUSINESS_TARGET_DB_UNAVAILABLE");
             assertThat(list.body()).doesNotContain("SECRET").doesNotContain("127.0.0.1");

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business.value;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,14 +37,18 @@ class ValueConversionTest {
         assertThat(type(DbProduct.MYSQL, "int(10) unsigned", null)).isEqualTo(ValueType.INTEGER);
         assertThat(type(DbProduct.MYSQL, "timestamp", null)).isEqualTo(ValueType.DATETIME_TZ);
         assertThat(type(DbProduct.POSTGRESQL, "timestamp", null)).isEqualTo(ValueType.DATETIME);
-        assertThat(type(DbProduct.POSTGRESQL, "timestamp(3) with time zone", null)).isEqualTo(ValueType.DATETIME_TZ);
+        assertThat(type(DbProduct.POSTGRESQL, "timestamp(3) with time zone", null))
+                .isEqualTo(ValueType.DATETIME_TZ);
         assertThat(type(DbProduct.POSTGRESQL, "timetz", null)).isEqualTo(ValueType.TIME_TZ);
         assertThat(type(DbProduct.POSTGRESQL, "character varying(20)", null)).isEqualTo(ValueType.STRING);
         assertThat(type(DbProduct.POSTGRESQL, "uuid", null)).isEqualTo(ValueType.OTHER);
         assertThat(type(null, "timestamp", null)).isEqualTo(ValueType.OTHER);
         assertThat(type(null, "varchar(10)", null)).isEqualTo(ValueType.STRING);
-        assertThat(ColumnType.of("json", "text", null, null, DbProduct.POSTGRESQL).equalityUsable()).isFalse();
-        assertThat(ColumnType.of("timestamp(3)", "datetime", null, null, DbProduct.POSTGRESQL).fractionDigits())
+        assertThat(ColumnType.of("json", "text", null, null, DbProduct.POSTGRESQL)
+                        .equalityUsable())
+                .isFalse();
+        assertThat(ColumnType.of("timestamp(3)", "datetime", null, null, DbProduct.POSTGRESQL)
+                        .fractionDigits())
                 .isEqualTo(3);
     }
 
@@ -61,10 +64,15 @@ class ValueConversionTest {
         assertThat(parse(DbProduct.MYSQL, "tinyint", "-128").ok()).isTrue();
         assertThat(parse(DbProduct.MYSQL, "tinyint", "-129").error()).isEqualTo("OUT_OF_RANGE");
         assertThat(parse(DbProduct.POSTGRESQL, "int4", "2147483648").error()).isEqualTo("OUT_OF_RANGE");
-        assertThat(parse(DbProduct.POSTGRESQL, "int8", "9223372036854775807").ok()).isTrue();
-        assertThat(parse(DbProduct.POSTGRESQL, "int8", "9223372036854775808").error()).isEqualTo("OUT_OF_RANGE");
-        assertThat(parse(DbProduct.MYSQL, "bigint unsigned", "18446744073709551616").error()).isEqualTo("OUT_OF_RANGE");
-        assertThat(parse(DbProduct.MYSQL, "int", "99999999999999999999").error()).isEqualTo("OUT_OF_RANGE");
+        assertThat(parse(DbProduct.POSTGRESQL, "int8", "9223372036854775807").ok())
+                .isTrue();
+        assertThat(parse(DbProduct.POSTGRESQL, "int8", "9223372036854775808").error())
+                .isEqualTo("OUT_OF_RANGE");
+        assertThat(parse(DbProduct.MYSQL, "bigint unsigned", "18446744073709551616")
+                        .error())
+                .isEqualTo("OUT_OF_RANGE");
+        assertThat(parse(DbProduct.MYSQL, "int", "99999999999999999999").error())
+                .isEqualTo("OUT_OF_RANGE");
         assertThat(parse(DbProduct.MYSQL, "int", "12.0").error()).isEqualTo("INVALID_VALUE");
         assertThat(parse(DbProduct.MYSQL, "int", "1a").error()).isEqualTo("INVALID_VALUE");
     }
@@ -76,16 +84,23 @@ class ValueConversionTest {
         assertThat(parse(DbProduct.MYSQL, "decimal(5,2)", ".5").ok()).isTrue();
         assertThat(parse(DbProduct.POSTGRESQL, "boolean", "TRUE").error()).isEqualTo("INVALID_VALUE");
         assertThat(parse(DbProduct.POSTGRESQL, "boolean", "true").value()).isEqualTo(true);
-        assertThat(parse(DbProduct.POSTGRESQL, "timestamptz", "2026-01-01T09:00:00+09:00").value())
+        assertThat(parse(DbProduct.POSTGRESQL, "timestamptz", "2026-01-01T09:00:00+09:00")
+                        .value())
                 .isEqualTo(OffsetDateTime.parse("2026-01-01T00:00:00Z"));
-        assertThat(parse(DbProduct.POSTGRESQL, "timestamptz", "2026-01-01T09:00:00").value())
+        assertThat(parse(DbProduct.POSTGRESQL, "timestamptz", "2026-01-01T09:00:00")
+                        .value())
                 .isEqualTo(OffsetDateTime.parse("2026-01-01T09:00:00Z"));
         assertThat(parse(DbProduct.POSTGRESQL, "date", "2026-02-30").error()).isEqualTo("INVALID_VALUE");
-        assertThat(parse(DbProduct.POSTGRESQL, "timestamp", "2026-01-01T10:00").ok()).isTrue();
-        assertThat(ValueCodec.format(parse(DbProduct.POSTGRESQL, "timetz", "10:00:00+05:45").value()))
+        assertThat(parse(DbProduct.POSTGRESQL, "timestamp", "2026-01-01T10:00").ok())
+                .isTrue();
+        assertThat(ValueCodec.format(
+                        parse(DbProduct.POSTGRESQL, "timetz", "10:00:00+05:45").value()))
                 .isEqualTo("10:00:00+05:45");
-        assertThat(ValueCodec.format(parse(DbProduct.POSTGRESQL, "timetz", "10:00").value())).isEqualTo("10:00:00+00:00");
-        assertThat(ValueCodec.fractionDigits(parse(DbProduct.POSTGRESQL, "timestamp", "2026-01-01T00:00:00.1230").value()))
+        assertThat(ValueCodec.format(
+                        parse(DbProduct.POSTGRESQL, "timetz", "10:00").value()))
+                .isEqualTo("10:00:00+00:00");
+        assertThat(ValueCodec.fractionDigits(parse(DbProduct.POSTGRESQL, "timestamp", "2026-01-01T00:00:00.1230")
+                        .value()))
                 .isEqualTo(3);
         assertThat(ValueCodec.formatLocal(java.time.LocalDateTime.parse("2026-03-08T02:30:00.12"), 3))
                 .isEqualTo("2026-03-08T02:30:00.120");

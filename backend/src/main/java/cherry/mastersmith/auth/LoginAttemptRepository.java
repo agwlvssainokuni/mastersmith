@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.auth;
 
 import cherry.mastersmith.common.persistence.JdbcTimes;
@@ -57,7 +56,9 @@ public class LoginAttemptRepository {
                         + " FROM login_attempt_states WHERE subject_id = ? FOR UPDATE")
                 .param(subjectId)
                 .query((rs, n) -> new LoginAttemptState(
-                        rs.getLong("subject_id"), rs.getInt("consecutive_failures"), JdbcTimes.fromDb(rs, "locked_until")))
+                        rs.getLong("subject_id"),
+                        rs.getInt("consecutive_failures"),
+                        JdbcTimes.fromDb(rs, "locked_until")))
                 .optional());
     }
 
@@ -68,7 +69,9 @@ public class LoginAttemptRepository {
                                 + " WHERE subject_id < 0 ORDER BY subject_id FETCH FIRST 1 ROWS ONLY"
                                 + " FOR UPDATE SKIP LOCKED")
                 .query((rs, n) -> new LoginAttemptState(
-                        rs.getLong("subject_id"), rs.getInt("consecutive_failures"), JdbcTimes.fromDb(rs, "locked_until")))
+                        rs.getLong("subject_id"),
+                        rs.getInt("consecutive_failures"),
+                        JdbcTimes.fromDb(rs, "locked_until")))
                 .optional());
         if (free.isPresent()) {
             return free.get();

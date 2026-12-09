@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.mail;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,11 +38,13 @@ class MailSettingsTest {
 
     @Test
     void configuredWithHostPortAndFrom() {
-        MailSettings s = MailSettings.evaluate(mail("mailpit", 1025), new AppMailProperties("noreply@example.com", null));
+        MailSettings s =
+                MailSettings.evaluate(mail("mailpit", 1025), new AppMailProperties("noreply@example.com", null));
         assertThat(s.state()).isEqualTo(MailSettings.State.CONFIGURED);
         assertThat(s.encryption()).isEqualTo(MailSettings.Encryption.NONE);
         assertThat(s.fromName()).isEqualTo("MasterSmith");
-        assertThat(s.javaMailProperties().getProperty("mail.smtp.connectiontimeout")).isEqualTo("3000");
+        assertThat(s.javaMailProperties().getProperty("mail.smtp.connectiontimeout"))
+                .isEqualTo("3000");
     }
 
     @Test
@@ -61,7 +62,8 @@ class MailSettingsTest {
         assertThat(MailSettings.evaluate(mail("mailpit", 1025), new AppMailProperties("NoReply@example.com", null))
                         .invalidSettings())
                 .containsExactly("mastersmith.mail.from");
-        assertThat(MailSettings.evaluate(mail("mailpit", 1025), new AppMailProperties(null, null)).invalidSettings())
+        assertThat(MailSettings.evaluate(mail("mailpit", 1025), new AppMailProperties(null, null))
+                        .invalidSettings())
                 .containsExactly("mastersmith.mail.from");
         assertThat(MailSettings.evaluate(mail("mailpit", 70000), from).invalidSettings())
                 .containsExactly("spring.mail.port");
@@ -87,7 +89,8 @@ class MailSettingsTest {
         MailSettings s = MailSettings.evaluate(starttls, from);
         assertThat(s.state()).isEqualTo(MailSettings.State.CONFIGURED);
         assertThat(s.encryption()).isEqualTo(MailSettings.Encryption.STARTTLS);
-        assertThat(s.javaMailProperties().getProperty("mail.smtp.ssl.checkserveridentity")).isEqualTo("true");
+        assertThat(s.javaMailProperties().getProperty("mail.smtp.ssl.checkserveridentity"))
+                .isEqualTo("true");
 
         MailProperties enableOnly = mail("smtp.example.com", 587);
         enableOnly.getProperties().put("mail.smtp.starttls.enable", "true");

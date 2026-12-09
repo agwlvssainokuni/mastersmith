@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -88,7 +87,8 @@ class PlatformRoutingIT {
             assertThat(response.headers().firstValue("X-Content-Type-Options")).hasValue("nosniff");
             assertThat(response.headers().firstValue("X-Frame-Options")).hasValue("DENY");
             assertThat(response.headers().firstValue("Referrer-Policy")).hasValue("same-origin");
-            assertThat(response.headers().firstValue("Strict-Transport-Security")).isEmpty();
+            assertThat(response.headers().firstValue("Strict-Transport-Security"))
+                    .isEmpty();
             assertThat(response.headers().firstValue("Set-Cookie")).isEmpty();
         }
     }

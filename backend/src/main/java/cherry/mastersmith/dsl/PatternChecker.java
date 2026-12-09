@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dsl;
 
 import java.util.concurrent.ArrayBlockingQueue;
@@ -35,8 +34,8 @@ public final class PatternChecker {
 
     private static final Logger log = LoggerFactory.getLogger(PatternChecker.class);
 
-    private static final ThreadPoolExecutor EXECUTOR = new ThreadPoolExecutor(
-            2, 2, 60, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16), r -> {
+    private static final ThreadPoolExecutor EXECUTOR =
+            new ThreadPoolExecutor(2, 2, 60, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16), r -> {
                 Thread t = new Thread(r, "dsl-pattern-check");
                 t.setDaemon(true);
                 return t;

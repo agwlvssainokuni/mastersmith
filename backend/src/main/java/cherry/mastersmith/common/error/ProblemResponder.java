@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.common.error;
 
 import cherry.mastersmith.common.i18n.AcceptLanguageResolver;
@@ -126,7 +125,8 @@ public class ProblemResponder {
             }
             return trimmed.substring(0, end);
         }
-        String scheme = request.getScheme() == null ? "http" : request.getScheme().toLowerCase(Locale.ROOT);
+        String scheme =
+                request.getScheme() == null ? "http" : request.getScheme().toLowerCase(Locale.ROOT);
         String host = request.getServerName();
         if (host != null && host.contains(":") && !host.startsWith("[")) {
             host = "[" + host + "]";

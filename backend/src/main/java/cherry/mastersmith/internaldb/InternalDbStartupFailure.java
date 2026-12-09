@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.internaldb;
 
 import java.sql.SQLException;
@@ -79,8 +78,9 @@ public final class InternalDbStartupFailure {
     /** 例外の連なりから分類して ERROR を1件出し、起動を止める例外を返す。 */
     public static InternalDbStartupException report(Throwable failure) {
         Classification c = classify(failure);
-        LoggingEventBuilder event =
-                log.atError().setMessage(MESSAGE).addKeyValue("failureKind", c.kind().name());
+        LoggingEventBuilder event = log.atError()
+                .setMessage(MESSAGE)
+                .addKeyValue("failureKind", c.kind().name());
         event.addKeyValue("exceptionTypes", exceptionTypes(failure));
         if (c.sqlState() != null) {
             event.addKeyValue("sqlState", c.sqlState());

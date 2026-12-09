@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dslmanage;
 
 import cherry.mastersmith.common.error.ApiException;
@@ -173,7 +172,8 @@ public class DslController {
             throws IOException {
         DisplayLanguage lang = language(request.getHeader(HttpHeaders.ACCEPT_LANGUAGE));
         List<Map<String, Object>> errors = new ArrayList<>();
-        for (DslError error : e.errors().subList(0, Math.min(ERRORS_LIMIT, e.errors().size()))) {
+        for (DslError error :
+                e.errors().subList(0, Math.min(ERRORS_LIMIT, e.errors().size()))) {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("kind", error.kind().name());
             item.put("line", error.line());

@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.permission;
 
 import static cherry.mastersmith.role.RoleAudit.detail;
@@ -45,7 +44,11 @@ public class WorkRoleService {
     private final Clock clock;
     private final TransactionTemplate tx;
 
-    public WorkRoleService(WorkRoleResolver resolver, RoleAudit audit, JdbcClient jdbc, Clock clock,
+    public WorkRoleService(
+            WorkRoleResolver resolver,
+            RoleAudit audit,
+            JdbcClient jdbc,
+            Clock clock,
             PlatformTransactionManager transactionManager) {
         this.resolver = resolver;
         this.audit = audit;
@@ -63,8 +66,15 @@ public class WorkRoleService {
         WorkRoleResolver.Resolution r = resolver.resolve(userId);
         var target = r.roles().stream().filter(x -> x.roleId() == roleId).findFirst();
         if (target.isEmpty()) {
-            audit.record(userId, new RoleAudit.Entry(AuditEventType.WORK_ROLE_SWITCHED, AuditFailureReason.ROLE_NOT_ASSIGNED,
-                    roleId, null, userId, null));
+            audit.record(
+                    userId,
+                    new RoleAudit.Entry(
+                            AuditEventType.WORK_ROLE_SWITCHED,
+                            AuditFailureReason.ROLE_NOT_ASSIGNED,
+                            roleId,
+                            null,
+                            userId,
+                            null));
             throw new ApiException(ProblemCodes.ROLE_NOT_ASSIGNED);
         }
         if (r.stored() != null && r.stored() == roleId) {
@@ -91,11 +101,23 @@ public class WorkRoleService {
                     }
                 }
                 WorkRoleResolver.RoleRef from = r.current();
-                audit.record(userId, new RoleAudit.Entry(AuditEventType.WORK_ROLE_SWITCHED, null, roleId, null, userId,
-                        detail("fromRoleId", from == null ? null : from.roleId(),
-                                "fromRoleName", from == null ? null : from.name(),
-                                "toRoleName", target.get().name(),
-                                "storedBeforeRoleId", r.stored())));
+                audit.record(
+                        userId,
+                        new RoleAudit.Entry(
+                                AuditEventType.WORK_ROLE_SWITCHED,
+                                null,
+                                roleId,
+                                null,
+                                userId,
+                                detail(
+                                        "fromRoleId",
+                                        from == null ? null : from.roleId(),
+                                        "fromRoleName",
+                                        from == null ? null : from.name(),
+                                        "toRoleName",
+                                        target.get().name(),
+                                        "storedBeforeRoleId",
+                                        r.stored())));
             });
         } catch (RuntimeException e) {
             if (DbFailures.isLockFailure(e) || DbFailures.isUniqueViolation(e)) {

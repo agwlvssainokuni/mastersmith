@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.roletransfer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,7 +66,9 @@ class RoleTransferIT extends ApiTestBase {
 
     @Test
     void exportCheckAndApply() {
-        long r1 = json(call("POST", "/api/admin/roles", admin, Map.of("name", "営業"))).get("roleId").asLong();
+        long r1 = json(call("POST", "/api/admin/roles", admin, Map.of("name", "営業")))
+                .get("roleId")
+                .asLong();
         call("POST", "/api/admin/roles", admin, Map.of("name", "true"));
         Map<String, Object> scope = new HashMap<>();
         scope.put("schemaName", "sales");
@@ -83,13 +84,16 @@ class RoleTransferIT extends ApiTestBase {
         HttpResponse<String> exported = call("GET", "/api/admin/role-transfer/export", admin, null);
         assertThat(exported.headers().firstValue("Content-Disposition"))
                 .hasValue("attachment; filename=\"role-permissions.yaml\"");
-        assertThat(exported.body()).isEqualTo("version: 1\nroles:\n  営業:\n    schemas:\n      sales:\n"
-                + "        main: READ\n        create: false\n  \"true\": {}\n");
+        assertThat(exported.body())
+                .isEqualTo("version: 1\nroles:\n  営業:\n    schemas:\n      sales:\n"
+                        + "        main: READ\n        create: false\n  \"true\": {}\n");
 
         JsonNode same = json(yaml("/api/admin/role-transfer/check", exported.body(), null));
         assertThat(same.get("roles").get(0).get("action").asString()).isEqualTo("REPLACE");
         assertThat(same.get("untouchedRoles").size()).isZero();
-        HttpResponse<String> noChange = yaml("/api/admin/role-transfer/apply", exported.body(),
+        HttpResponse<String> noChange = yaml(
+                "/api/admin/role-transfer/apply",
+                exported.body(),
                 same.get("fingerprint").asString());
         assertThat(json(noChange).get("code").asString()).isEqualTo("ROLE_NO_CHANGE");
 
@@ -106,10 +110,12 @@ class RoleTransferIT extends ApiTestBase {
         assertThat(replaced.get("changed").asInt()).isEqualTo(1);
         assertThat(check.get("untouchedRoles").toString()).isEqualTo("[\"true\"]");
 
-        HttpResponse<String> applied = yaml("/api/admin/role-transfer/apply", file, check.get("fingerprint").asString());
+        HttpResponse<String> applied = yaml(
+                "/api/admin/role-transfer/apply", file, check.get("fingerprint").asString());
         assertThat(applied.statusCode()).isEqualTo(200);
         assertThat(applied.body()).isEqualTo("{\"created\":1,\"replaced\":1}");
-        HttpResponse<String> stale = yaml("/api/admin/role-transfer/apply", file, check.get("fingerprint").asString());
+        HttpResponse<String> stale = yaml(
+                "/api/admin/role-transfer/apply", file, check.get("fingerprint").asString());
         assertThat(json(stale).get("code").asString()).isEqualTo("ROLE_TRANSFER_STALE");
         Map<String, Object> audit = jdbc.sql("SELECT * FROM audit_events WHERE event_type = 'ROLE_TRANSFER_APPLIED'"
                         + " ORDER BY audit_event_id DESC FETCH FIRST 1 ROWS ONLY")
@@ -129,12 +135,20 @@ class RoleTransferIT extends ApiTestBase {
         assertThat(invalid.statusCode()).isEqualTo(400);
         assertThat(json(invalid).get("code").asString()).isEqualTo("ROLE_TRANSFER_INVALID");
         assertThat(json(invalid).get("errors").get(0).get("reason").asString()).isEqualTo("UNSUPPORTED_VERSION");
-        assertThat(http.send("POST", "/api/admin/role-transfer/check", "{}",
-                        Map.of("Authorization", "Bearer " + admin, "Content-Type", "application/json")).statusCode())
+        assertThat(http.send(
+                                "POST",
+                                "/api/admin/role-transfer/check",
+                                "{}",
+                                Map.of("Authorization", "Bearer " + admin, "Content-Type", "application/json"))
+                        .statusCode())
                 .isEqualTo(415);
-        assertThat(yaml("/api/admin/role-transfer/check", "x".repeat(5_242_881), null).statusCode()).isEqualTo(413);
+        assertThat(yaml("/api/admin/role-transfer/check", "x".repeat(5_242_881), null)
+                        .statusCode())
+                .isEqualTo(413);
         dsl.clear();
-        assertThat(json(yaml("/api/admin/role-transfer/check", "version: 1\nroles: {}\n", null)).get("code").asString())
+        assertThat(json(yaml("/api/admin/role-transfer/check", "version: 1\nroles: {}\n", null))
+                        .get("code")
+                        .asString())
                 .isEqualTo("DSL_NOT_APPLIED");
     }
 }

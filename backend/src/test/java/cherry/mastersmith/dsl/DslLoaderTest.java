@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dsl;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -151,7 +150,8 @@ class DslLoaderTest {
     @Test
     void versionChecks() {
         assertThat(only(load("version: 1\n")).args()).containsExactly("1", "2");
-        assertThat(DslMessages.message(only(load("version: 1\n")), DisplayLanguage.JA)).startsWith("書式の版 1 は使えません");
+        assertThat(DslMessages.message(only(load("version: 1\n")), DisplayLanguage.JA))
+                .startsWith("書式の版 1 は使えません");
         assertThat(only(load("version: 2.0\n")).args()).containsExactly("2.0", "2");
         assertThat(only(load("version: \"2\"\n")).args()).containsExactly("2", "2");
         DslError missing = only(load("menus: []\n"));
@@ -164,32 +164,38 @@ class DslLoaderTest {
 
     @Test
     void syntaxErrorsWithPositions() {
-        String text = sample().replace("        label: { ja: 部署, en: dept_mst }\n        view: false\n",
-                "        view: \"no\"\n");
+        String text = sample().replace(
+                        "        label: { ja: 部署, en: dept_mst }\n        view: false\n", "        view: \"no\"\n");
         DslLoadResult r = load(text);
         assertThat(r.errors()).extracting(DslError::key).containsExactly("dsl.syntax.required", "dsl.syntax.type");
         assertThat(r.errors()).allSatisfy(e -> {
             assertThat(e.line()).isNotNull();
             assertThat(e.path()).startsWith("schemas.sales.tables.dept_mst");
         });
-        String secrets = sample().replace("    label: { ja: 販売, en: Sales }\n",
-                "    label: { ja: 販売, en: Sales }\n    url: jdbc:mysql://db.example.com/x\n    password: dummy-value\n");
+        String secrets = sample().replace(
+                        "    label: { ja: 販売, en: Sales }\n",
+                        "    label: { ja: 販売, en: Sales }\n    url: jdbc:mysql://db.example.com/x\n    password: dummy-value\n");
         List<DslError> errors = load(secrets).errors();
-        assertThat(errors).extracting(DslError::key).containsExactly("dsl.syntax.unknownProperty",
-                "dsl.syntax.unknownProperty");
-        assertThat(errors.toString() + errors.stream().map(e -> String.join(",", e.args())).toList())
-                .doesNotContain("db.example.com").doesNotContain("dummy-value");
+        assertThat(errors)
+                .extracting(DslError::key)
+                .containsExactly("dsl.syntax.unknownProperty", "dsl.syntax.unknownProperty");
+        assertThat(errors.toString()
+                        + errors.stream().map(e -> String.join(",", e.args())).toList())
+                .doesNotContain("db.example.com")
+                .doesNotContain("dummy-value");
     }
 
     @Test
     void searchListAndValidationSyntax() {
         String base = sample();
-        String noOperator = base.replace("search: { enabled: true, operator: EQUALS, default: null, collapsed: false }",
+        String noOperator = base.replace(
+                "search: { enabled: true, operator: EQUALS, default: null, collapsed: false }",
                 "search: { enabled: true, collapsed: false }");
         DslError e = only(load(noOperator));
         assertThat(e.key()).isEqualTo("dsl.syntax.required");
         assertThat(e.args()).containsExactly("operator");
-        String nullOperator = base.replace("search: { enabled: true, operator: EQUALS, default: null, collapsed: false }",
+        String nullOperator = base.replace(
+                "search: { enabled: true, operator: EQUALS, default: null, collapsed: false }",
                 "search: { enabled: true, operator: null, collapsed: false }");
         assertThat(only(load(nullOperator)).key()).isEqualTo("dsl.syntax.enum");
         String orderZero = base.replace(
@@ -198,16 +204,19 @@ class DslLoaderTest {
         DslError z = only(load(orderZero));
         assertThat(z.key()).isEqualTo("dsl.syntax.minimum");
         assertThat(z.args()).containsExactly("1", "0");
-        String requiredValue = base.replace("- { type: required, origin: DB }\n              - { type: maxLength",
+        String requiredValue = base.replace(
+                "- { type: required, origin: DB }\n              - { type: maxLength",
                 "- { type: required, value: 1, origin: DB }\n              - { type: maxLength");
         DslError not = only(load(requiredValue));
         assertThat(not.key()).isEqualTo("dsl.syntax.invalid");
         assertThat(not.args()).containsExactly("not");
-        String minString = base.replace("{ type: min, value: 1, origin: MANUAL }", "{ type: min, value: \"a\", origin: MANUAL }");
+        String minString =
+                base.replace("{ type: min, value: 1, origin: MANUAL }", "{ type: min, value: \"a\", origin: MANUAL }");
         DslError type = only(load(minString));
         assertThat(type.key()).isEqualTo("dsl.syntax.type");
         assertThat(type.args()).containsExactly("number", "a");
-        String formOn = base.replace("formPart: number\n            search: { enabled: true, operator: EQUALS, collapsed: false }\n            list: { visible: true, order: 1, sortable: true, defaultSort",
+        String formOn = base.replace(
+                "formPart: number\n            search: { enabled: true, operator: EQUALS, collapsed: false }\n            list: { visible: true, order: 1, sortable: true, defaultSort",
                 "formPart: on\n            search: { enabled: true, operator: EQUALS, collapsed: false }\n            list: { visible: true, order: 1, sortable: true, defaultSort");
         DslError on = only(load(formOn));
         assertThat(on.key()).isEqualTo("dsl.syntax.enum");
@@ -217,7 +226,8 @@ class DslLoaderTest {
     @Test
     void semanticErrors() {
         String base = sample();
-        String unknownMenu = base.replace("table: { schema: sales, name: emp_view }", "table: { schema: sales, name: nothing }");
+        String unknownMenu =
+                base.replace("table: { schema: sales, name: emp_view }", "table: { schema: sales, name: nothing }");
         DslError m = only(load(unknownMenu));
         assertThat(m.key()).isEqualTo("dsl.semantic.menu.unknownTable");
         assertThat(m.args()).containsExactly("sales.nothing");
@@ -227,19 +237,22 @@ class DslLoaderTest {
         DslError p = only(load(pk));
         assertThat(p.key()).isEqualTo("dsl.semantic.reference.unknownColumn");
         assertThat(p.path()).isEqualTo("schemas.sales.tables.dept_mst.primaryKey.0");
-        String order = base.replace("list: { visible: true, order: 2, sortable: true }\n            detail: { visible: true }\n            validations:\n              - { type: required, origin: DB }\n          kind:",
+        String order = base.replace(
+                "list: { visible: true, order: 2, sortable: true }\n            detail: { visible: true }\n            validations:\n              - { type: required, origin: DB }\n          kind:",
                 "list: { visible: true, order: 1, sortable: true }\n            detail: { visible: true }\n            validations:\n              - { type: required, origin: DB }\n          kind:");
         DslError o = only(load(order));
         assertThat(o.key()).isEqualTo("dsl.semantic.list.duplicateOrder");
         assertThat(o.path()).isEqualTo("schemas.sales.tables.dept_mst.columns.dept_name.list.order");
-        String minMax = base.replace("{ type: min, value: 1, origin: MANUAL }", "{ type: min, value: 100000, origin: MANUAL }");
+        String minMax =
+                base.replace("{ type: min, value: 1, origin: MANUAL }", "{ type: min, value: 100000, origin: MANUAL }");
         DslError mm = only(load(minMax));
         assertThat(mm.key()).isEqualTo("dsl.semantic.validation.minGreaterThanMax");
         assertThat(mm.args()).containsExactly("100000", "99999");
         assertThat(mm.path()).endsWith("validations.2");
         String pattern = base.replace("\"^[A-Z0-9]+$\"", "\"[a-\"");
         assertThat(only(load(pattern)).key()).isEqualTo("dsl.semantic.validation.invalidPattern");
-        String mismatch = base.replace("formPart: select\n            search: { enabled: true, operator: CHOICE, collapsed: true }",
+        String mismatch = base.replace(
+                "formPart: select\n            search: { enabled: true, operator: CHOICE, collapsed: true }",
                 "formPart: text\n            search: { enabled: true, operator: CHOICE, collapsed: true }");
         DslError mi = only(load(mismatch));
         assertThat(mi.key()).isEqualTo("dsl.semantic.options.mismatch");
@@ -262,8 +275,11 @@ class DslLoaderTest {
                 + "            list: {visible: false, sortable: false}\n            detail: {visible: true}\n"
                 + "            validations: []\n";
         List<DslError> errors = load(deep).errors();
-        assertThat(errors).extracting(DslError::path).containsExactly(
-                "menus.0.items.0.items.0.items.0.items.0.items.0", "menus.0.items.0.items.0.items.0.items.0.items.1");
+        assertThat(errors)
+                .extracting(DslError::path)
+                .containsExactly(
+                        "menus.0.items.0.items.0.items.0.items.0.items.0",
+                        "menus.0.items.0.items.0.items.0.items.0.items.1");
         DslLoadResult startup = LOADER.loadAtStartup(deep.getBytes(StandardCharsets.UTF_8));
         assertThat(startup.ok()).isTrue();
         assertThat(startup.model().menus()).isEmpty();

@@ -13,10 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 import org.springframework.boot.gradle.plugin.SpringBootPlugin
 
 plugins {
+    alias(libs.plugins.spotless)
     java
     war
     alias(libs.plugins.spring.boot)
@@ -185,4 +185,20 @@ val integrationTest by tasks.registering(Test::class) {
         includeTestsMatching("*IT")
     }
     shouldRunAfter(tasks.test)
+}
+
+// ---- フォーマット（palantir-java-format・インデント 4・1行 120 文字）とライセンスヘッダー（PLT-090 の 1 の段） ----
+spotless {
+    java {
+        target("src/**/*.java")
+        palantirJavaFormat(libs.versions.palantir.java.format.get()).style("PALANTIR")
+        licenseHeaderFile(rootProject.file("config/license-header-java.txt"))
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+    kotlinGradle {
+        target("*.gradle.kts", "../*.gradle.kts")
+        licenseHeaderFile(rootProject.file("config/license-header-java.txt"), "(plugins|import|rootProject|dependencyResolutionManagement|pluginManagement)")
+    }
 }

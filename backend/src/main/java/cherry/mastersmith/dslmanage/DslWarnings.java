@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dslmanage;
 
 import cherry.mastersmith.common.i18n.DisplayLanguage;
@@ -40,15 +39,27 @@ public final class DslWarnings {
     public static List<Warning> unavailable(TargetDbException.Reason reason, DisplayLanguage lang) {
         boolean en = lang == DisplayLanguage.EN;
         return switch (reason) {
-            case UNCONFIGURED -> List.of(new Warning("TARGET_UNCONFIGURED", null, en
-                    ? "The DSL could not be compared because the target database is not configured."
-                    : "対象DB の接続先が設定されていないため、照合できませんでした。"));
-            case TIMEOUT -> List.of(new Warning("TARGET_UNAVAILABLE", null, en
-                    ? "The DSL could not be compared because the target database did not respond in time."
-                    : "対象DB が時間内に応答しなかったため、照合できませんでした。"));
-            case CONNECTION_FAILED -> List.of(new Warning("TARGET_UNAVAILABLE", null, en
-                    ? "The DSL could not be compared because the target database could not be connected."
-                    : "対象DB に接続できなかったため、照合できませんでした。"));
+            case UNCONFIGURED ->
+                List.of(new Warning(
+                        "TARGET_UNCONFIGURED",
+                        null,
+                        en
+                                ? "The DSL could not be compared because the target database is not configured."
+                                : "対象DB の接続先が設定されていないため、照合できませんでした。"));
+            case TIMEOUT ->
+                List.of(new Warning(
+                        "TARGET_UNAVAILABLE",
+                        null,
+                        en
+                                ? "The DSL could not be compared because the target database did not respond in time."
+                                : "対象DB が時間内に応答しなかったため、照合できませんでした。"));
+            case CONNECTION_FAILED ->
+                List.of(new Warning(
+                        "TARGET_UNAVAILABLE",
+                        null,
+                        en
+                                ? "The DSL could not be compared because the target database could not be connected."
+                                : "対象DB に接続できなかったため、照合できませんでした。"));
         };
     }
 
@@ -59,44 +70,62 @@ public final class DslWarnings {
         for (SchemaDef s : model.schemas().values()) {
             String schemaPath = "schemas." + s.name();
             if (!s.name().equals(snapshot.schemaName())) {
-                warnings.add(new Warning("SCHEMA_MISMATCH", schemaPath, en
-                        ? "The tables could not be compared because the DSL schema \"" + s.name()
-                                + "\" differs from the schema configured for the target database."
-                        : "DSL のスキーマ「" + s.name() + "」は対象DB の設定のスキーマと違うため、テーブルを照合できませんでした。"));
+                warnings.add(new Warning(
+                        "SCHEMA_MISMATCH",
+                        schemaPath,
+                        en
+                                ? "The tables could not be compared because the DSL schema \"" + s.name()
+                                        + "\" differs from the schema configured for the target database."
+                                : "DSL のスキーマ「" + s.name() + "」は対象DB の設定のスキーマと違うため、テーブルを照合できませんでした。"));
                 continue;
             }
             for (TableDef t : s.tables().values()) {
                 String tablePath = schemaPath + ".tables." + t.name();
                 var table = snapshot.table(t.name());
                 if (table.isEmpty()) {
-                    warnings.add(new Warning("TABLE_MISSING", tablePath, en
-                            ? "The table \"" + t.name() + "\" does not exist in the target database."
-                            : "対象DB にテーブル「" + t.name() + "」がありません。"));
+                    warnings.add(new Warning(
+                            "TABLE_MISSING",
+                            tablePath,
+                            en
+                                    ? "The table \"" + t.name() + "\" does not exist in the target database."
+                                    : "対象DB にテーブル「" + t.name() + "」がありません。"));
                     continue;
                 }
                 for (ColumnDef c : t.columns().values()) {
                     String columnPath = tablePath + ".columns." + c.name();
                     var column = table.get().column(c.name());
                     if (column.isEmpty()) {
-                        warnings.add(new Warning("COLUMN_MISSING", columnPath, en
-                                ? "The column \"" + c.name() + "\" does not exist in the table \"" + t.name()
-                                        + "\" of the target database."
-                                : "対象DB のテーブル「" + t.name() + "」にカラム「" + c.name() + "」がありません。"));
+                        warnings.add(new Warning(
+                                "COLUMN_MISSING",
+                                columnPath,
+                                en
+                                        ? "The column \"" + c.name() + "\" does not exist in the table \"" + t.name()
+                                                + "\" of the target database."
+                                        : "対象DB のテーブル「" + t.name() + "」にカラム「" + c.name() + "」がありません。"));
                         continue;
                     }
                     if (!sameType(c.dbType(), column.get())) {
-                        String dsl = describe(c.dbType().name(), c.dbType().length(), c.dbType().precision(),
+                        String dsl = describe(
+                                c.dbType().name(),
+                                c.dbType().length(),
+                                c.dbType().precision(),
                                 c.dbType().scale());
                         Long len = column.get().length();
-                        String db = describe(column.get().typeName(),
+                        String db = describe(
+                                column.get().typeName(),
                                 len == null || len > Integer.MAX_VALUE ? null : len,
-                                targetPrecision(column.get()), column.get().scale());
-                        warnings.add(new Warning("TYPE_MISMATCH", columnPath, en
-                                ? "The type of the column \"" + t.name() + "." + c.name()
-                                        + "\" differs from the target database (DSL: " + dsl + ", target database: "
-                                        + db + ")."
-                                : "カラム「" + t.name() + "." + c.name() + "」の型が対象DB と違います（DSL: " + dsl
-                                        + "、対象DB: " + db + "）。"));
+                                targetPrecision(column.get()),
+                                column.get().scale());
+                        warnings.add(new Warning(
+                                "TYPE_MISMATCH",
+                                columnPath,
+                                en
+                                        ? "The type of the column \"" + t.name() + "." + c.name()
+                                                + "\" differs from the target database (DSL: " + dsl
+                                                + ", target database: "
+                                                + db + ")."
+                                        : "カラム「" + t.name() + "." + c.name() + "」の型が対象DB と違います（DSL: " + dsl + "、対象DB: "
+                                                + db + "）。"));
                     }
                 }
             }

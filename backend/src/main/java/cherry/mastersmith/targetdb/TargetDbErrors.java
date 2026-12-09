@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.targetdb;
 
 import java.net.SocketTimeoutException;
@@ -45,8 +44,8 @@ public final class TargetDbErrors {
     private static final Set<String> MISSING = Set.of("42P01", "42703", "42S02", "42S22");
     private static final Set<Integer> MISSING_CODES = Set.of(1146, 1054);
     private static final Set<String> VALUE_TYPE = Set.of("22P02", "22003", "22007", "22008", "42883", "22001", "22018");
-    private static final Set<String> REJECTED = Set.of("22001", "22003", "23514", "22008", "22021", "55000", "22P02",
-            "22007", "22018");
+    private static final Set<String> REJECTED =
+            Set.of("22001", "22003", "23514", "22008", "22021", "55000", "22P02", "22007", "22018");
     private static final Set<Integer> REJECTED_CODES = Set.of(1406, 1264, 3819, 4025, 1292, 1366, 1471);
     private static final Set<String> CONFLICT = Set.of("40001", "40P01", "55P03");
     private static final Set<Integer> CONFLICT_CODES = Set.of(1213, 1205);
@@ -75,7 +74,9 @@ public final class TargetDbErrors {
 
     public static boolean isDisconnect(Throwable t) {
         for (Throwable c = t; c != null; c = c.getCause()) {
-            if (c instanceof SQLException s && s.getSQLState() != null && s.getSQLState().startsWith("08")) {
+            if (c instanceof SQLException s
+                    && s.getSQLState() != null
+                    && s.getSQLState().startsWith("08")) {
                 return true;
             }
             if (c instanceof java.io.IOException) {

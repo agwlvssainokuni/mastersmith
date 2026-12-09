@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.support;
 
 import cherry.mastersmith.dsl.DslLoader;
@@ -49,7 +48,10 @@ public class TestDsl {
         byte[] bytes = yaml.getBytes(StandardCharsets.UTF_8);
         jdbc.sql("INSERT INTO dsl_applied_revisions (revision_id, yaml_bytes, dsl_hash, source, applied_by_user_id,"
                         + " applied_at) VALUES (CAST(? AS UUID), ?, ?, 'UPLOAD', 1, ?)")
-                .params(UUID.randomUUID().toString(), bytes, DslLoader.hash(bytes),
+                .params(
+                        UUID.randomUUID().toString(),
+                        bytes,
+                        DslLoader.hash(bytes),
                         java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC).plusYears(1))
                 .update();
         loader.reload();

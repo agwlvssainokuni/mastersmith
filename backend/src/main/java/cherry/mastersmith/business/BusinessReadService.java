@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import cherry.mastersmith.business.TableContext.Column;
@@ -66,8 +65,7 @@ public class BusinessReadService {
     // ---- 定義 ----
 
     /** 定義の API（BIZ-018・BIZ-019）。reference は参照の項目を作る（7e で差し込む。無ければ null）。 */
-    public Map<String, Object> definition(long userId, JsonNode body,
-            ReferenceDefinitions referenceDefinitions) {
+    public Map<String, Object> definition(long userId, JsonNode body, ReferenceDefinitions referenceDefinitions) {
         JsonNode purposeNode = body.get("purpose");
         String purpose;
         if (purposeNode == null || purposeNode.isMissingNode() || purposeNode.isNull()) {
@@ -77,8 +75,8 @@ public class BusinessReadService {
         } else {
             throw BusinessErrors.validation(List.of(), false);
         }
-        TableContext ctx = contexts.resolve(userId, RequestValues.name(body, "schema"),
-                RequestValues.name(body, "table"));
+        TableContext ctx =
+                contexts.resolve(userId, RequestValues.name(body, "schema"), RequestValues.name(body, "table"));
         DefinitionId current = ctx.definitionId();
         Function<Column, Object> reference = referenceDefinitions == null || "VIEW".equals(purpose)
                 ? c -> null
@@ -106,8 +104,12 @@ public class BusinessReadService {
             detail.add(DefinitionViews.column(ctx, c, purpose, reference));
         }
         res.put("detailColumns", detail);
-        res.put("searchFields", ctx.searchFields().stream().map(DefinitionViews::searchField).toList());
-        res.put("sortableColumns", ctx.sortableColumns().stream().map(Column::name).toList());
+        res.put(
+                "searchFields",
+                ctx.searchFields().stream().map(DefinitionViews::searchField).toList());
+        res.put(
+                "sortableColumns",
+                ctx.sortableColumns().stream().map(Column::name).toList());
         List<Map<String, Object>> defaultSort = new ArrayList<>();
         for (SortKey k : ctx.defaultSort()) {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -145,8 +147,8 @@ public class BusinessReadService {
     }
 
     public Map<String, Object> search(long userId, JsonNode body) {
-        TableContext ctx = contexts.resolve(userId, RequestValues.name(body, "schema"),
-                RequestValues.name(body, "table"));
+        TableContext ctx =
+                contexts.resolve(userId, RequestValues.name(body, "schema"), RequestValues.name(body, "table"));
         DefinitionId current = ctx.definitionId();
         boolean changed = current.changedFrom(body.get("definitionId"));
         List<FieldViolation> violations = new ArrayList<>();
@@ -424,8 +426,10 @@ public class BusinessReadService {
                     }
                 }
                 case "CHOICE" -> {
-                    parts.add(expr + " IN (" + String.join(", ", java.util.Collections.nCopies(c.values().size(), "?"))
-                            + ")");
+                    parts.add(expr + " IN ("
+                            + String.join(
+                                    ", ",
+                                    java.util.Collections.nCopies(c.values().size(), "?")) + ")");
                     for (Object v : c.values()) {
                         params.add(new Object[] {vt, d.compareValue(vt, v)});
                     }
@@ -474,8 +478,13 @@ public class BusinessReadService {
             return c.type().valueType();
         }
         ColumnDef def = ctx.table().columns().get(name);
-        return ColumnType.of(def.dbType().name(), def.formPart(), def.dbType().length(), def.dbType().precision(),
-                settings.product()).valueType();
+        return ColumnType.of(
+                        def.dbType().name(),
+                        def.formPart(),
+                        def.dbType().length(),
+                        def.dbType().precision(),
+                        settings.product())
+                .valueType();
     }
 
     private List<String> orderTerms(SqlDialect d, TableContext ctx, String alias, List<SortKey> sort) {
@@ -499,8 +508,12 @@ public class BusinessReadService {
         }
         for (String pk : ctx.table().primaryKey()) {
             ColumnDef def = ctx.table().columns().get(pk);
-            ColumnType t = ColumnType.of(def.dbType().name(), def.formPart(), def.dbType().length(),
-                    def.dbType().precision(), settings.product());
+            ColumnType t = ColumnType.of(
+                    def.dbType().name(),
+                    def.formPart(),
+                    def.dbType().length(),
+                    def.dbType().precision(),
+                    settings.product());
             if (t.valueType() == ValueType.BINARY || !t.equalityUsable()) {
                 return false;
             }
@@ -508,8 +521,17 @@ public class BusinessReadService {
         return true;
     }
 
-    private List<Map<String, Object>> readPage(SqlDialect d, Connection c, TableContext ctx, String table,
-            String where, List<Object[]> params, List<SortKey> sort, int size, long offset, int timeout)
+    private List<Map<String, Object>> readPage(
+            SqlDialect d,
+            Connection c,
+            TableContext ctx,
+            String table,
+            String where,
+            List<Object[]> params,
+            List<SortKey> sort,
+            int size,
+            long offset,
+            int timeout)
             throws SQLException {
         List<Column> key = ctx.detailAllowed() ? ctx.primaryKey() : List.of();
         List<Column> shown = ctx.listColumns();
@@ -530,8 +552,8 @@ public class BusinessReadService {
                     + " ORDER BY " + String.join(", ", orderTerms(d, ctx, "o", sort));
         } else {
             List<String> terms = orderTerms(d, ctx, null, sort);
-            sql = "SELECT " + select + " FROM " + table + where + (terms.isEmpty() ? "" : " ORDER BY "
-                    + String.join(", ", terms)) + " LIMIT ? OFFSET ?";
+            sql = "SELECT " + select + " FROM " + table + where
+                    + (terms.isEmpty() ? "" : " ORDER BY " + String.join(", ", terms)) + " LIMIT ? OFFSET ?";
         }
         List<Map<String, Object>> items = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement(sql)) {
@@ -549,8 +571,9 @@ public class BusinessReadService {
         return items;
     }
 
-    private Map<String, Object> row(ResultSet rs, Selection sel, List<Column> key, List<Column> shown, int limit,
-            boolean listShape) throws SQLException {
+    private Map<String, Object> row(
+            ResultSet rs, Selection sel, List<Column> key, List<Column> shown, int limit, boolean listShape)
+            throws SQLException {
         Map<String, String> raw = new LinkedHashMap<>();
         for (int i = 0; i < sel.columns().size(); i++) {
             Column c = sel.columns().get(i);
@@ -592,8 +615,8 @@ public class BusinessReadService {
     // ---- 詳細 ----
 
     public Map<String, Object> get(long userId, JsonNode body) {
-        TableContext ctx = contexts.resolve(userId, RequestValues.name(body, "schema"),
-                RequestValues.name(body, "table"));
+        TableContext ctx =
+                contexts.resolve(userId, RequestValues.name(body, "schema"), RequestValues.name(body, "table"));
         DefinitionId current = ctx.definitionId();
         boolean changed = current.changedFrom(body.get("definitionId"));
         if (!ctx.detailAllowed()) {

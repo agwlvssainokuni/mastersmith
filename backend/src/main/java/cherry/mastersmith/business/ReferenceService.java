@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import cherry.mastersmith.business.TableContext.Column;
@@ -68,8 +67,14 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
     }
 
     /** 参照先の材料（BIZ-068 の 2 まで）。status が NO_PERMISSION なら table などは null のことがある。 */
-    record RefTarget(String kind, Status status, TableContext table, Column value, Column label,
-            List<SearchField> search, List<Column> list) {
+    record RefTarget(
+            String kind,
+            Status status,
+            TableContext table,
+            Column value,
+            Column label,
+            List<SearchField> search,
+            List<Column> list) {
 
         boolean labelReadable() {
             return label != null && label.valueReadable();
@@ -110,8 +115,8 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
         if (!eff.visible()) {
             return denied(kind);
         }
-        TableContext ref = new TableContext(ctx.snapshot(), ctx.schemaName(), def, eff, ctx.product(),
-                ctx.writeConfigured());
+        TableContext ref =
+                new TableContext(ctx.snapshot(), ctx.schemaName(), def, eff, ctx.product(), ctx.writeConfigured());
         Column value = ref.readable().get(o.valueColumn());
         Column label = ref.readable().get(o.labelColumn());
         if (value == null || !value.valueReadable() || label == null) {
@@ -120,8 +125,8 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
         List<SearchField> search = new ArrayList<>();
         List<Column> list = new ArrayList<>();
         if ("LOOKUP".equals(kind)) {
-            for (DslModel.LookupSearch s : o.lookupSearch() == null ? List.<DslModel.LookupSearch>of()
-                    : o.lookupSearch()) {
+            for (DslModel.LookupSearch s :
+                    o.lookupSearch() == null ? List.<DslModel.LookupSearch>of() : o.lookupSearch()) {
                 Column c = ref.readable().get(s.column());
                 if (c == null || !c.valueReadable()) {
                     continue;
@@ -185,8 +190,8 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
                 if (!settings.usable()) {
                     throw TargetDbFailures.unconfigured("REFERENCE");
                 }
-                budget = new ReadBudget(settings.referenceReadTotal(),
-                        settings.timeout(TargetDbSettings.Purpose.REFERENCE));
+                budget = new ReadBudget(
+                        settings.referenceReadTotal(), settings.timeout(TargetDbSettings.Purpose.REFERENCE));
                 connection = connections.borrowRead(TargetDbSettings.Purpose.REFERENCE);
             }
             return connection;
@@ -229,8 +234,15 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
     }
 
     /** 参照先の行を読む。conditions は WHERE に足す条件、params はその値。 */
-    private List<RefRow> read(Session session, RefTarget t, List<String> conditions, List<Object[]> params,
-            boolean withCells, int limit, long offset) throws SQLException {
+    private List<RefRow> read(
+            Session session,
+            RefTarget t,
+            List<String> conditions,
+            List<Object[]> params,
+            boolean withCells,
+            int limit,
+            long offset)
+            throws SQLException {
         SqlDialect d = new SqlDialect(settings.product());
         ValueType vt = t.value().type().valueType();
         List<String> selects = new ArrayList<>();
@@ -241,7 +253,8 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
         }
         List<Column> cells = withCells ? t.list() : List.of();
         for (Column c : cells) {
-            selects.add(c.valueReadable() ? d.selectExpr(null, c.name(), c.type().valueType()) : "NULL");
+            selects.add(
+                    c.valueReadable() ? d.selectExpr(null, c.name(), c.type().valueType()) : "NULL");
         }
         List<String> where = new ArrayList<>();
         where.add(d.quote(t.value().name()) + " IS NOT NULL");
@@ -277,9 +290,8 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
                     }
                     List<String> cellValues = new ArrayList<>();
                     for (Column cell : cells) {
-                        String v = cell.valueReadable()
-                                ? RowValues.read(rs, col, cell.type(), settings.product())
-                                : null;
+                        String v =
+                                cell.valueReadable() ? RowValues.read(rs, col, cell.type(), settings.product()) : null;
                         col++;
                         cellValues.add(truncate(v));
                     }
@@ -339,7 +351,10 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
                     continue;
                 }
                 if ("REFERENCE".equals(kind)) {
-                    List<String> cacheKey = List.of(t.table().table().name(), t.value().name(), t.label().name());
+                    List<String> cacheKey = List.of(
+                            t.table().table().name(),
+                            t.value().name(),
+                            t.label().name());
                     List<RefRow> rows;
                     if (cache.containsKey(cacheKey)) {
                         rows = cache.get(cacheKey);
@@ -559,8 +574,14 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
         try (Session session = new Session()) {
             List<RefRow> rows;
             try {
-                rows = read(session, t, List.of(d.compareExpr(null, t.value().name(), vt) + " = ?"),
-                        List.<Object[]>of(new Object[] {vt, d.compareValue(vt, parsed.value())}), false, 1, 0);
+                rows = read(
+                        session,
+                        t,
+                        List.of(d.compareExpr(null, t.value().name(), vt) + " = ?"),
+                        List.<Object[]>of(new Object[] {vt, d.compareValue(vt, parsed.value())}),
+                        false,
+                        1,
+                        0);
             } catch (SQLException | RuntimeException e) {
                 throw failure(e, session.connection, false);
             }
@@ -587,14 +608,15 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
     }
 
     /** ⑨ で他の誤りがあるときの 400 の誤り（参照先を読めない必須の参照項目の保留した誤りは落とす）。 */
-    List<FieldViolation> dropDeferredWithoutPermission(TableContext ctx, List<FieldViolation> violations,
-            Set<String> deferred) {
+    List<FieldViolation> dropDeferredWithoutPermission(
+            TableContext ctx, List<FieldViolation> violations, Set<String> deferred) {
         Map<String, Status> statuses = new HashMap<>();
         List<FieldViolation> kept = new ArrayList<>();
         for (FieldViolation v : violations) {
             if (deferred.contains(v.field())) {
                 Column c = ctx.readable().get(v.field());
-                Status s = statuses.computeIfAbsent(v.field(), k -> resolve(ctx, c).status());
+                Status s =
+                        statuses.computeIfAbsent(v.field(), k -> resolve(ctx, c).status());
                 if (s == Status.NO_PERMISSION) {
                     continue;
                 }
@@ -607,9 +629,15 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
     /**
      * 保存前の参照の確かめ。deferred は ⑨ で保留した必須の参照項目の誤り（作成だけ）。拒否・失敗は業務の例外で返す。
      */
-    void checkBeforeWrite(TableContext ctx, boolean create, Map<Column, Object> values, Map<Column, Object> key,
+    void checkBeforeWrite(
+            TableContext ctx,
+            boolean create,
+            Map<Column, Object> values,
+            Map<Column, Object> key,
             Map<String, FieldViolation> deferred) {
-        List<Column> refs = ctx.readable().values().stream().filter(ReferenceService::isReference).toList();
+        List<Column> refs = ctx.readable().values().stream()
+                .filter(ReferenceService::isReference)
+                .toList();
         if (refs.isEmpty()) {
             return;
         }
@@ -631,13 +659,17 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
                     if (value == null && !required) {
                         continue;
                     }
-                    if (!create && before.containsKey(c.name()) && before.get(c.name()) != null
+                    if (!create
+                            && before.containsKey(c.name())
+                            && before.get(c.name()) != null
                             && before.get(c.name()).equals(TypedValues.normalize(value))) {
                         continue;
                     }
                     RefTarget t = resolve(ctx, c);
                     Status status = t.status();
-                    if (required && status == Status.AVAILABLE && "REFERENCE".equals(t.kind())
+                    if (required
+                            && status == Status.AVAILABLE
+                            && "REFERENCE".equals(t.kind())
                             && options(session, t) == null) {
                         status = Status.TOO_MANY;
                     }
@@ -669,8 +701,8 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
     }
 
     /** 更新前の行の参照のカラムの値（型つきの比べる鍵）。0 行 404・2 行以上 409。 */
-    private Map<String, Object> previousRow(Session session, TableContext ctx, List<Column> refs,
-            Map<Column, Object> key) throws SQLException {
+    private Map<String, Object> previousRow(
+            Session session, TableContext ctx, List<Column> refs, Map<Column, Object> key) throws SQLException {
         SqlDialect d = new SqlDialect(settings.product());
         List<String> selects = new ArrayList<>();
         for (Column c : refs) {
@@ -680,8 +712,8 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
         for (Column c : key.keySet()) {
             conds.add(d.compareExpr(null, c.name(), c.type().valueType()) + " = ?");
         }
-        String sql = "SELECT " + String.join(", ", selects) + " FROM " + d.table(ctx.schemaName(), ctx.table().name())
-                + " WHERE " + String.join(" AND ", conds) + " LIMIT 2";
+        String sql = "SELECT " + String.join(", ", selects) + " FROM "
+                + d.table(ctx.schemaName(), ctx.table().name()) + " WHERE " + String.join(" AND ", conds) + " LIMIT 2";
         Connection c = session.connection();
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setQueryTimeout(session.timeout());
@@ -722,8 +754,13 @@ public class ReferenceService implements BusinessReadService.ReferenceDefinition
         }
         SqlDialect d = new SqlDialect(settings.product());
         ValueType vt = t.value().type().valueType();
-        List<RefRow> rows = read(session, t, List.of(d.compareExpr(null, t.value().name(), vt) + " = ?"),
-                List.<Object[]>of(new Object[] {vt, d.compareValue(vt, parsed.value())}), false, OPTION_LIMIT + 1,
+        List<RefRow> rows = read(
+                session,
+                t,
+                List.of(d.compareExpr(null, t.value().name(), vt) + " = ?"),
+                List.<Object[]>of(new Object[] {vt, d.compareValue(vt, parsed.value())}),
+                false,
+                OPTION_LIMIT + 1,
                 0);
         Object wanted = TypedValues.normalize(parsed.value());
         for (RefRow row : rows.subList(0, Math.min(OPTION_LIMIT, rows.size()))) {

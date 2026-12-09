@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.permission;
 
 import cherry.mastersmith.common.error.ApiException;
@@ -44,7 +43,10 @@ public class PermissionController {
     private final WorkRoleService workRoles;
     private final NavigationService navigation;
 
-    public PermissionController(PermissionTreeService trees, PermissionSaveService saves, WorkRoleService workRoles,
+    public PermissionController(
+            PermissionTreeService trees,
+            PermissionSaveService saves,
+            WorkRoleService workRoles,
             NavigationService navigation) {
         this.trees = trees;
         this.saves = saves;
@@ -61,7 +63,8 @@ public class PermissionController {
 
     @GetMapping("/api/admin/roles/{roleId}/permissions/schemas")
     public PermissionTreeService.PermissionNodes adminSchemas(
-            @PathVariable long roleId, @RequestHeader(name = HttpHeaders.ACCEPT_LANGUAGE, required = false) String lang) {
+            @PathVariable long roleId,
+            @RequestHeader(name = HttpHeaders.ACCEPT_LANGUAGE, required = false) String lang) {
         return trees.adminTree(roleId, null, null, AcceptLanguageResolver.resolve(lang));
     }
 
@@ -88,7 +91,10 @@ public class PermissionController {
     @PutMapping(path = "/api/admin/roles/{roleId}/permissions", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> save(
             @AuthenticationPrincipal AuthenticatedUser me, @PathVariable long roleId, @RequestBody JsonNode request) {
-        saves.save(me.userId(), roleId, PermissionSaveService.parseSave(JsonBody.of(request).node()));
+        saves.save(
+                me.userId(),
+                roleId,
+                PermissionSaveService.parseSave(JsonBody.of(request).node()));
         return ResponseEntity.noContent().build();
     }
 

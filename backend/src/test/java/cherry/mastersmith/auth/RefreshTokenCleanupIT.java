@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,7 +45,10 @@ class RefreshTokenCleanupIT {
     private void insert(long userId, Instant expiresAt, int n) {
         for (int i = 0; i < n; i++) {
             jdbc.sql("INSERT INTO refresh_tokens (user_id, token_hash, issued_at, expires_at) VALUES (?, ?, ?, ?)")
-                    .params(userId, RefreshTokens.hash(RefreshTokens.newValue()), JdbcTimes.toDb(expiresAt),
+                    .params(
+                            userId,
+                            RefreshTokens.hash(RefreshTokens.newValue()),
+                            JdbcTimes.toDb(expiresAt),
                             JdbcTimes.toDb(expiresAt))
                     .update();
         }
@@ -62,7 +64,9 @@ class RefreshTokenCleanupIT {
         insert(userId, now.minus(Duration.ofDays(6)), 3);
         insert(userId, now.plus(Duration.ofHours(1)), 2);
         assertThat(cleanup.run()).isEqualTo(2500);
-        Long left = jdbc.sql("SELECT COUNT(*) FROM refresh_tokens").query(Long.class).single();
+        Long left = jdbc.sql("SELECT COUNT(*) FROM refresh_tokens")
+                .query(Long.class)
+                .single();
         assertThat(left).isEqualTo(5);
     }
 }

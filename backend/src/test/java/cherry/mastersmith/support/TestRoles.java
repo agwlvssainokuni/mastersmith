@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.support;
 
 import java.time.OffsetDateTime;
@@ -42,7 +41,10 @@ public class TestRoles {
         jdbc.sql("INSERT INTO roles (name, name_key, created_at, updated_at) VALUES (?, ?, ?, ?)")
                 .params(name, name.toLowerCase(), now(), now())
                 .update();
-        long roleId = jdbc.sql("SELECT role_id FROM roles WHERE name = ?").param(name).query(Long.class).single();
+        long roleId = jdbc.sql("SELECT role_id FROM roles WHERE name = ?")
+                .param(name)
+                .query(Long.class)
+                .single();
         jdbc.sql("INSERT INTO user_role_assignments (role_id, user_id, assigned_at) VALUES (?, ?, ?)")
                 .params(roleId, userId, now())
                 .update();
@@ -50,12 +52,19 @@ public class TestRoles {
     }
 
     /** 権限を設定する（table・column は無ければ null）。 */
-    public void set(long roleId, String schema, String table, String column, String main, Boolean create,
-            Boolean delete) {
+    public void set(
+            long roleId, String schema, String table, String column, String main, Boolean create, Boolean delete) {
         jdbc.sql("INSERT INTO permission_settings (role_id, schema_name, table_name, column_name, main_permission,"
                         + " create_permission, delete_permission, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-                .params(roleId, schema, table == null ? "" : table, column == null ? "" : column, main, create,
-                        delete, now())
+                .params(
+                        roleId,
+                        schema,
+                        table == null ? "" : table,
+                        column == null ? "" : column,
+                        main,
+                        create,
+                        delete,
+                        now())
                 .update();
     }
 }

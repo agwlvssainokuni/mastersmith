@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.role;
 
 import static cherry.mastersmith.role.RoleAudit.detail;
@@ -47,7 +46,8 @@ public class AssignmentService {
         static final RoleSource DIRECT = new RoleSource("DIRECT", null, null);
     }
 
-    public record AssignedUser(long userId, String displayName, String email, boolean suspended, List<RoleSource> sources) {
+    public record AssignedUser(
+            long userId, String displayName, String email, boolean suspended, List<RoleSource> sources) {
         @Override
         public String toString() {
             return "AssignedUser[userId=" + userId + "]";
@@ -123,8 +123,13 @@ public class AssignmentService {
         return roles;
     }
 
-    private static RoleAudit.Entry entry(AuditEventType type, AuditFailureReason reason, long roleId, Long groupId,
-            Long userId, Map<String, Object> d) {
+    private static RoleAudit.Entry entry(
+            AuditEventType type,
+            AuditFailureReason reason,
+            long roleId,
+            Long groupId,
+            Long userId,
+            Map<String, Object> d) {
         return new RoleAudit.Entry(type, reason, roleId, groupId, userId, d);
     }
 
@@ -142,12 +147,20 @@ public class AssignmentService {
                 Named role = lockRole(roleId, AuditEventType.ROLE_ASSIGNED, null, userId);
                 Map<String, Object> d = detail("roleName", role.name(), "groupName", null);
                 if (!repository.userExists(userId)) {
-                    throw new RoleRejection(entry(AuditEventType.ROLE_ASSIGNED, AuditFailureReason.USER_NOT_FOUND, roleId,
-                            null, userId, d), ProblemCodes.USER_NOT_FOUND);
+                    throw new RoleRejection(
+                            entry(
+                                    AuditEventType.ROLE_ASSIGNED,
+                                    AuditFailureReason.USER_NOT_FOUND,
+                                    roleId,
+                                    null,
+                                    userId,
+                                    d),
+                            ProblemCodes.USER_NOT_FOUND);
                 }
                 if (repository.isAssignedToUser(roleId, userId)) {
-                    throw new RoleRejection(entry(AuditEventType.ROLE_ASSIGNED, AuditFailureReason.NO_CHANGE, roleId, null,
-                            userId, d), ProblemCodes.ROLE_NO_CHANGE);
+                    throw new RoleRejection(
+                            entry(AuditEventType.ROLE_ASSIGNED, AuditFailureReason.NO_CHANGE, roleId, null, userId, d),
+                            ProblemCodes.ROLE_NO_CHANGE);
                 }
                 repository.assignUser(roleId, userId, now);
                 audit.record(actorId, entry(AuditEventType.ROLE_ASSIGNED, null, roleId, null, userId, d));
@@ -167,13 +180,20 @@ public class AssignmentService {
             operations.run(actorId, ProblemCodes.ROLE_BUSY, () -> {
                 Named role = lockRole(roleId, AuditEventType.ROLE_ASSIGNED, groupId, null);
                 Named group = RoleOperations.locked(ProblemCodes.GROUP_BUSY, () -> repository.lockGroup(groupId))
-                        .orElseThrow(() -> new RoleRejection(entry(AuditEventType.ROLE_ASSIGNED,
-                                AuditFailureReason.GROUP_NOT_FOUND, roleId, groupId, null,
-                                detail("roleName", role.name(), "groupName", null)), ProblemCodes.GROUP_NOT_FOUND));
+                        .orElseThrow(() -> new RoleRejection(
+                                entry(
+                                        AuditEventType.ROLE_ASSIGNED,
+                                        AuditFailureReason.GROUP_NOT_FOUND,
+                                        roleId,
+                                        groupId,
+                                        null,
+                                        detail("roleName", role.name(), "groupName", null)),
+                                ProblemCodes.GROUP_NOT_FOUND));
                 Map<String, Object> d = detail("roleName", role.name(), "groupName", group.name());
                 if (repository.isAssignedToGroup(roleId, groupId)) {
-                    throw new RoleRejection(entry(AuditEventType.ROLE_ASSIGNED, AuditFailureReason.NO_CHANGE, roleId,
-                            groupId, null, d), ProblemCodes.ROLE_NO_CHANGE);
+                    throw new RoleRejection(
+                            entry(AuditEventType.ROLE_ASSIGNED, AuditFailureReason.NO_CHANGE, roleId, groupId, null, d),
+                            ProblemCodes.ROLE_NO_CHANGE);
                 }
                 repository.assignGroup(roleId, groupId, now);
                 audit.record(actorId, entry(AuditEventType.ROLE_ASSIGNED, null, roleId, groupId, null, d));
@@ -192,8 +212,9 @@ public class AssignmentService {
             Named role = lockRole(roleId, AuditEventType.ROLE_UNASSIGNED, null, userId);
             Map<String, Object> d = detail("roleName", role.name(), "groupName", null);
             if (repository.unassignUser(roleId, userId) == 0) {
-                throw new RoleRejection(entry(AuditEventType.ROLE_UNASSIGNED, AuditFailureReason.NO_CHANGE, roleId, null,
-                        userId, d), ProblemCodes.ROLE_NO_CHANGE);
+                throw new RoleRejection(
+                        entry(AuditEventType.ROLE_UNASSIGNED, AuditFailureReason.NO_CHANGE, roleId, null, userId, d),
+                        ProblemCodes.ROLE_NO_CHANGE);
             }
             audit.record(actorId, entry(AuditEventType.ROLE_UNASSIGNED, null, roleId, null, userId, d));
             return null;
@@ -204,10 +225,12 @@ public class AssignmentService {
         operations.run(actorId, ProblemCodes.ROLE_BUSY, () -> {
             Named role = lockRole(roleId, AuditEventType.ROLE_UNASSIGNED, groupId, null);
             var group = RoleOperations.locked(ProblemCodes.GROUP_BUSY, () -> repository.lockGroup(groupId));
-            Map<String, Object> d = detail("roleName", role.name(), "groupName", group.map(Named::name).orElse(null));
+            Map<String, Object> d = detail(
+                    "roleName", role.name(), "groupName", group.map(Named::name).orElse(null));
             if (group.isEmpty() || repository.unassignGroup(roleId, groupId) == 0) {
-                throw new RoleRejection(entry(AuditEventType.ROLE_UNASSIGNED, AuditFailureReason.NO_CHANGE, roleId,
-                        groupId, null, d), ProblemCodes.ROLE_NO_CHANGE);
+                throw new RoleRejection(
+                        entry(AuditEventType.ROLE_UNASSIGNED, AuditFailureReason.NO_CHANGE, roleId, groupId, null, d),
+                        ProblemCodes.ROLE_NO_CHANGE);
             }
             audit.record(actorId, entry(AuditEventType.ROLE_UNASSIGNED, null, roleId, groupId, null, d));
             return null;

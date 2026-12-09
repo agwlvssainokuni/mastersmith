@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.mail;
 
 import cherry.mastersmith.user.EmailAddresses;
@@ -45,8 +44,10 @@ import org.springframework.web.util.HtmlUtils;
 public class MailService {
 
     private static final Logger log = LoggerFactory.getLogger(MailService.class);
-    private static final Pattern TITLE = Pattern.compile("<title>(.*?)</title>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
-    private static final Pattern HTML_LANG = Pattern.compile("<html\\s+[^>]*lang=\"([^\"]*)\"", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TITLE =
+            Pattern.compile("<title>(.*?)</title>", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
+    private static final Pattern HTML_LANG =
+            Pattern.compile("<html\\s+[^>]*lang=\"([^\"]*)\"", Pattern.CASE_INSENSITIVE);
     private static final Set<String> LANGUAGES = Set.of("ja", "en");
     static final String METRIC = "mastersmith.mail.send";
 
@@ -134,7 +135,10 @@ public class MailService {
         if (names == null) {
             return MailResult.failure(MailFailureKind.TEMPLATE_ERROR);
         }
-        if (to == null || hasLineBreak(to) || values == null || values.values().stream().anyMatch(v -> v != null && hasLineBreak(v))) {
+        if (to == null
+                || hasLineBreak(to)
+                || values == null
+                || values.values().stream().anyMatch(v -> v != null && hasLineBreak(v))) {
             return MailResult.failure(MailFailureKind.INVALID_INPUT);
         }
         if (!to.equals(EmailAddresses.normalize(to)) || !EmailAddresses.isValidNormalized(to)) {

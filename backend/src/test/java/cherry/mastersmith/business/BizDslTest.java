@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,7 +27,9 @@ class BizDslTest {
     @Test
     void testDslsAreValid() throws Exception {
         DslLoader loader = new DslLoader(DslSchemaValidator.bundled());
-        for (String name : new String[] {"biz-postgresql.yaml", "biz-mysql.yaml", "biz-write-postgresql.yaml", "biz-ref-postgresql.yaml"}) {
+        for (String name : new String[] {
+            "biz-postgresql.yaml", "biz-mysql.yaml", "biz-write-postgresql.yaml", "biz-ref-postgresql.yaml"
+        }) {
             try (InputStream in = BizDslTest.class.getResourceAsStream(name)) {
                 assertThat(loader.load(in.readAllBytes()).errors()).as(name).isEmpty();
             }

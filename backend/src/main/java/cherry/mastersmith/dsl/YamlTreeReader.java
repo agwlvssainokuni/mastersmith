@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dsl;
 
 import java.io.StringReader;
@@ -46,7 +45,6 @@ import org.yaml.snakeyaml.events.MappingStartEvent;
 import org.yaml.snakeyaml.events.NodeEvent;
 import org.yaml.snakeyaml.events.ScalarEvent;
 import org.yaml.snakeyaml.events.SequenceEndEvent;
-import org.yaml.snakeyaml.events.SequenceStartEvent;
 import org.yaml.snakeyaml.nodes.NodeId;
 import org.yaml.snakeyaml.nodes.Tag;
 import org.yaml.snakeyaml.resolver.Resolver;
@@ -78,12 +76,16 @@ public final class YamlTreeReader {
     }
 
     /** 読み込みの上限。 */
-    public record Limits(int maxBytes, int maxLineCodePoints, int maxDepth, int maxCollectionAliases,
-            int maxExpandedNodes) {
+    public record Limits(
+            int maxBytes, int maxLineCodePoints, int maxDepth, int maxCollectionAliases, int maxExpandedNodes) {
 
         /** DSL の上限（DSL-020）。 */
-        public static final Limits DSL = new Limits(DslLimits.MAX_BYTES, DslLimits.MAX_LINE_CODE_POINTS,
-                DslLimits.MAX_DEPTH, DslLimits.MAX_COLLECTION_ALIASES, DslLimits.MAX_EXPANDED_NODES);
+        public static final Limits DSL = new Limits(
+                DslLimits.MAX_BYTES,
+                DslLimits.MAX_LINE_CODE_POINTS,
+                DslLimits.MAX_DEPTH,
+                DslLimits.MAX_COLLECTION_ALIASES,
+                DslLimits.MAX_EXPANDED_NODES);
     }
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
@@ -146,8 +148,13 @@ public final class YamlTreeReader {
             int cp = text.codePointAt(i);
             count++;
             if (count > max) {
-                throw new ReadFailure(new DslError(DslErrorKind.SIZE_LIMIT, line, max + 1,
-                        null, "dsl.limit.line", List.of(Integer.toString(max))));
+                throw new ReadFailure(new DslError(
+                        DslErrorKind.SIZE_LIMIT,
+                        line,
+                        max + 1,
+                        null,
+                        "dsl.limit.line",
+                        List.of(Integer.toString(max))));
             }
             i += Character.charCount(cp);
         }
@@ -220,7 +227,9 @@ public final class YamlTreeReader {
                 }
                 continue;
             }
-            if (!(event instanceof NodeEvent) && !(event instanceof MappingEndEvent) && !(event instanceof SequenceEndEvent)) {
+            if (!(event instanceof NodeEvent)
+                    && !(event instanceof MappingEndEvent)
+                    && !(event instanceof SequenceEndEvent)) {
                 continue;
             }
             if (event instanceof MappingEndEvent || event instanceof SequenceEndEvent) {
@@ -232,10 +241,15 @@ public final class YamlTreeReader {
             }
             Frame parent = stack.peek();
             boolean isKey = parent != null && parent.mapping && parent.expectKey;
-            String tag = event instanceof ScalarEvent se ? se.getTag()
+            String tag = event instanceof ScalarEvent se
+                    ? se.getTag()
                     : event instanceof CollectionStartEvent ce ? ce.getTag() : null;
             if (tag != null) {
-                throw fail(DslErrorKind.FORBIDDEN_TAG, event.getStartMark(), null, "dsl.tag.forbidden",
+                throw fail(
+                        DslErrorKind.FORBIDDEN_TAG,
+                        event.getStartMark(),
+                        null,
+                        "dsl.tag.forbidden",
                         DslLimits.arg(tag));
             }
             if (event instanceof AliasEvent alias) {
@@ -251,13 +265,20 @@ public final class YamlTreeReader {
                 if (collection) {
                     collectionAliases++;
                     if (collectionAliases > limits.maxCollectionAliases()) {
-                        throw fail(DslErrorKind.ALIAS_LIMIT, event.getStartMark(), null, "dsl.limit.alias",
+                        throw fail(
+                                DslErrorKind.ALIAS_LIMIT,
+                                event.getStartMark(),
+                                null,
+                                "dsl.limit.alias",
                                 Integer.toString(limits.maxCollectionAliases()));
                     }
                 }
                 if (isKey) {
                     if (collection) {
-                        throw fail(DslErrorKind.SYNTAX, event.getStartMark(), pointerOrNull(parent.pointer),
+                        throw fail(
+                                DslErrorKind.SYNTAX,
+                                event.getStartMark(),
+                                pointerOrNull(parent.pointer),
                                 "dsl.yaml.keyNotScalar");
                     }
                     parent.key = s.scalarAnchorText.get(target);
@@ -281,11 +302,18 @@ public final class YamlTreeReader {
             }
             // 対応表・並びの開始
             if (isKey) {
-                throw fail(DslErrorKind.SYNTAX, event.getStartMark(), pointerOrNull(parent.pointer),
+                throw fail(
+                        DslErrorKind.SYNTAX,
+                        event.getStartMark(),
+                        pointerOrNull(parent.pointer),
                         "dsl.yaml.keyNotScalar");
             }
             if (stack.size() + 1 > limits.maxDepth()) {
-                throw fail(DslErrorKind.DEPTH_LIMIT, event.getStartMark(), null, "dsl.limit.depth",
+                throw fail(
+                        DslErrorKind.DEPTH_LIMIT,
+                        event.getStartMark(),
+                        null,
+                        "dsl.limit.depth",
                         Integer.toString(limits.maxDepth()));
             }
             if (anchor != null) {
@@ -357,7 +385,11 @@ public final class YamlTreeReader {
         private void add(long n, int index, Mark override) throws ReadFailure {
             count += n;
             if (count > maxNodes) {
-                throw fail(DslErrorKind.ALIAS_LIMIT, markAt(index, override), null, "dsl.limit.expandedNodes",
+                throw fail(
+                        DslErrorKind.ALIAS_LIMIT,
+                        markAt(index, override),
+                        null,
+                        "dsl.limit.expandedNodes",
                         Integer.toString(maxNodes));
             }
         }
@@ -432,7 +464,11 @@ public final class YamlTreeReader {
                     String key = keyText(i);
                     String child = DslPointers.child(pointer, key);
                     if (!keys.add(key)) {
-                        throw fail(DslErrorKind.DUPLICATE_KEY, markAt(i, override), child, "dsl.key.duplicate",
+                        throw fail(
+                                DslErrorKind.DUPLICATE_KEY,
+                                markAt(i, override),
+                                child,
+                                "dsl.key.duplicate",
                                 DslLimits.arg(key));
                     }
                     add(1, i, override);
@@ -456,7 +492,8 @@ public final class YamlTreeReader {
         private JsonNode materialize(int index, String pointer, Mark override) {
             Event event = events.get(index);
             if (event instanceof AliasEvent alias) {
-                return materialize(s.aliasTarget.get(index), pointer, override == null ? alias.getStartMark() : override);
+                return materialize(
+                        s.aliasTarget.get(index), pointer, override == null ? alias.getStartMark() : override);
             }
             if (event instanceof ScalarEvent scalar) {
                 return scalarValue(scalar);

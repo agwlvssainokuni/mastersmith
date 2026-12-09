@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.business;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -63,7 +62,8 @@ class BusinessWritePostgresIT extends ApiTestBase {
 
     @BeforeAll
     static void createTables() {
-        TargetDbContainers.execute(TargetDbContainers.postgres(),
+        TargetDbContainers.execute(
+                TargetDbContainers.postgres(),
                 "DROP SCHEMA IF EXISTS bw CASCADE",
                 "CREATE SCHEMA bw",
                 "CREATE TABLE bw.dept (code varchar(10) PRIMARY KEY, name varchar(40) NOT NULL)",
@@ -156,7 +156,8 @@ class BusinessWritePostgresIT extends ApiTestBase {
     }
 
     private Map<String, Object> lastAudit() {
-        return jdbc.sql("SELECT event_type, result, failure_reason, detail, target_schema, target_table, work_role_id,"
+        return jdbc
+                .sql("SELECT event_type, result, failure_reason, detail, target_schema, target_table, work_role_id,"
                         + " request_path FROM audit_events WHERE actor_user_id = ? ORDER BY audit_event_id DESC")
                 .param(userId)
                 .query()
@@ -167,15 +168,35 @@ class BusinessWritePostgresIT extends ApiTestBase {
     }
 
     private long auditCount() {
-        return jdbc.sql("SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ?").param(userId).query(Long.class)
+        return jdbc.sql("SELECT COUNT(*) FROM audit_events WHERE actor_user_id = ?")
+                .param(userId)
+                .query(Long.class)
                 .single();
     }
 
     @Test
     void createReadUpdateDelete() {
-        HttpResponse<String> created = create("emp", values("email", "a@example.com", "dept_code", "D1",
-                "name", "山田", "amount", "12.5", "at", "2026-03-31T15:00:00Z", "local_at", "2026-03-31T15:00:00",
-                "tt", "10:00:00+05:45", "flag", "true", "kind", "A"));
+        HttpResponse<String> created = create(
+                "emp",
+                values(
+                        "email",
+                        "a@example.com",
+                        "dept_code",
+                        "D1",
+                        "name",
+                        "山田",
+                        "amount",
+                        "12.5",
+                        "at",
+                        "2026-03-31T15:00:00Z",
+                        "local_at",
+                        "2026-03-31T15:00:00",
+                        "tt",
+                        "10:00:00+05:45",
+                        "flag",
+                        "true",
+                        "kind",
+                        "A"));
         assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
         String id = json(created).get("key").get("id").asString();
         Map<String, Object> audit = lastAudit();
@@ -187,8 +208,12 @@ class BusinessWritePostgresIT extends ApiTestBase {
         assertThat(((Number) audit.get("WORK_ROLE_ID")).longValue()).isEqualTo(roleId);
         assertThat(audit.get("REQUEST_PATH")).isEqualTo("/api/tables/rows");
 
-        JsonNode row = json(call("POST", "/api/tables/rows/get", token, Map.of("schema", "bw", "table", "emp",
-                "key", Map.of("id", id)))).get("values");
+        JsonNode row = json(call(
+                        "POST",
+                        "/api/tables/rows/get",
+                        token,
+                        Map.of("schema", "bw", "table", "emp", "key", Map.of("id", id))))
+                .get("values");
         assertThat(row.get("at").asString()).isEqualTo("2026-03-31T15:00:00.000+00:00");
         assertThat(row.get("local_at").asString()).isEqualTo("2026-03-31T15:00:00.000000");
         assertThat(row.get("tt").asString()).isEqualTo("10:00:00+05:45");
@@ -196,13 +221,16 @@ class BusinessWritePostgresIT extends ApiTestBase {
         assertThat(row.get("qty").asString()).isEqualTo("1");
 
         // 読んだ値を送り返しても変わらない
-        HttpResponse<String> same = update("emp", Map.of("id", id), values("at", row.get("at").asString(),
-                "email", "a@example.com"));
+        HttpResponse<String> same =
+                update("emp", Map.of("id", id), values("at", row.get("at").asString(), "email", "a@example.com"));
         assertThat(same.statusCode()).as(same.body()).isEqualTo(200);
         assertThat(scalar("SELECT to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS') FROM bw.emp WHERE id = "
-                + id)).isEqualTo("2026-03-31 15:00:00.000");
-        assertThat(update("emp", Map.of("id", id), values("name", "佐藤")).statusCode()).isEqualTo(200);
-        assertThat(update("emp", Map.of("id", id), values("name", "鈴木")).statusCode()).isEqualTo(200);
+                        + id))
+                .isEqualTo("2026-03-31 15:00:00.000");
+        assertThat(update("emp", Map.of("id", id), values("name", "佐藤")).statusCode())
+                .isEqualTo(200);
+        assertThat(update("emp", Map.of("id", id), values("name", "鈴木")).statusCode())
+                .isEqualTo(200);
         assertThat(scalar("SELECT name FROM bw.emp WHERE id = " + id)).isEqualTo("鈴木");
         assertThat(lastAudit().get("DETAIL")).isEqualTo("{\"key\":{\"id\":\"" + id + "\"},\"keyTruncated\":false}");
         assertThat(delete("emp", Map.of("id", id)).statusCode()).isEqualTo(200);
@@ -224,41 +252,48 @@ class BusinessWritePostgresIT extends ApiTestBase {
 
     @Test
     void validation() {
-        HttpResponse<String> r = create("emp", values(
-                "email", "x".repeat(101),
-                "name", "a",
-                "amount", "1000.00",
-                "qty", "101",
-                "at", "2026-01-01T00:00:00.1234Z",
-                "flag", "1",
-                "kind", "C",
-                "memo", "😀".repeat(10),
-                "ro", "x",
-                "no_such", "x",
-                "id", ""));
+        HttpResponse<String> r = create(
+                "emp",
+                values(
+                        "email", "x".repeat(101),
+                        "name", "a",
+                        "amount", "1000.00",
+                        "qty", "101",
+                        "at", "2026-01-01T00:00:00.1234Z",
+                        "flag", "1",
+                        "kind", "C",
+                        "memo", "😀".repeat(10),
+                        "ro", "x",
+                        "no_such", "x",
+                        "id", ""));
         assertThat(r.statusCode()).isEqualTo(400);
-        assertThat(fieldErrors(r)).isEqualTo("[{\"field\":\"email\",\"reason\":\"TOO_LONG\"},"
-                + "{\"field\":\"name\",\"reason\":\"TOO_SHORT\"},{\"field\":\"amount\",\"reason\":\"TOO_MANY_DIGITS\"},"
-                + "{\"field\":\"qty\",\"reason\":\"OUT_OF_RANGE\"},{\"field\":\"at\",\"reason\":\"TOO_MANY_DIGITS\"},"
-                + "{\"field\":\"flag\",\"reason\":\"INVALID_VALUE\"},{\"field\":\"kind\",\"reason\":\"NOT_A_CHOICE\"},"
-                + "{\"field\":\"ro\",\"reason\":\"NOT_ALLOWED\"},{\"field\":\"\",\"reason\":\"NOT_ALLOWED\"},"
-                + "{\"field\":\"id\",\"reason\":\"INVALID_VALUE\"}]");
+        assertThat(fieldErrors(r))
+                .isEqualTo("[{\"field\":\"email\",\"reason\":\"TOO_LONG\"},"
+                        + "{\"field\":\"name\",\"reason\":\"TOO_SHORT\"},{\"field\":\"amount\",\"reason\":\"TOO_MANY_DIGITS\"},"
+                        + "{\"field\":\"qty\",\"reason\":\"OUT_OF_RANGE\"},{\"field\":\"at\",\"reason\":\"TOO_MANY_DIGITS\"},"
+                        + "{\"field\":\"flag\",\"reason\":\"INVALID_VALUE\"},{\"field\":\"kind\",\"reason\":\"NOT_A_CHOICE\"},"
+                        + "{\"field\":\"ro\",\"reason\":\"NOT_ALLOWED\"},{\"field\":\"\",\"reason\":\"NOT_ALLOWED\"},"
+                        + "{\"field\":\"id\",\"reason\":\"INVALID_VALUE\"}]");
         assertThat(json(r).get("definitionChanged").asBoolean()).isFalse();
         assertThat(fieldErrors(create("emp", values("dept_code", "D1"))))
                 .isEqualTo("[{\"field\":\"name\",\"reason\":\"REQUIRED\"}]");
         assertThat(fieldErrors(create("emp", values("name", "", "qty", null))))
-                .isEqualTo("[{\"field\":\"name\",\"reason\":\"REQUIRED\"},{\"field\":\"qty\",\"reason\":\"NOT_NULL\"}]");
+                .isEqualTo(
+                        "[{\"field\":\"name\",\"reason\":\"REQUIRED\"},{\"field\":\"qty\",\"reason\":\"NOT_NULL\"}]");
         HttpResponse<String> pattern = create("emp", values("name", "ab1"));
-        assertThat(fieldErrors(pattern)).isEqualTo("[{\"field\":\"name\",\"reason\":\"PATTERN_MISMATCH\","
-                + "\"message\":{\"ja\":\"数字は使えません\",\"en\":\"No digits\"}}]");
+        assertThat(fieldErrors(pattern))
+                .isEqualTo("[{\"field\":\"name\",\"reason\":\"PATTERN_MISMATCH\","
+                        + "\"message\":{\"ja\":\"数字は使えません\",\"en\":\"No digits\"}}]");
         long start = System.nanoTime();
         HttpResponse<String> slow = create("emp", values("name", "遅い", "slow", "a".repeat(10_000)));
         assertThat(fieldErrors(slow)).isEqualTo("[{\"field\":\"slow\",\"reason\":\"PATTERN_TIMEOUT\"}]");
         assertThat((System.nanoTime() - start) / 1_000_000).isLessThan(3_000);
-        assertThat(fieldErrors(create("emp", values("name", "ok", "amount", "1.230", "at",
-                "2026-01-01T00:00:00.1230Z", "slow", "aab")))).isNull();
-        assertThat(fieldErrors(update("emp", Map.of("id", "1"), values()))).isEqualTo(
-                "[{\"field\":\"\",\"reason\":\"NO_CHANGE\"}]");
+        assertThat(fieldErrors(create(
+                        "emp",
+                        values("name", "ok", "amount", "1.230", "at", "2026-01-01T00:00:00.1230Z", "slow", "aab"))))
+                .isNull();
+        assertThat(fieldErrors(update("emp", Map.of("id", "1"), values())))
+                .isEqualTo("[{\"field\":\"\",\"reason\":\"NO_CHANGE\"}]");
         assertThat(fieldErrors(update("emp", Map.of("id", "1"), values("id", "2"))))
                 .isEqualTo("[{\"field\":\"id\",\"reason\":\"NOT_ALLOWED\"}]");
         long audits = auditCount();
@@ -268,9 +303,10 @@ class BusinessWritePostgresIT extends ApiTestBase {
 
     @Test
     void decisionOrder() {
-        Map<String, Object> noDefinition = new LinkedHashMap<>(Map.of("schema", "bw", "table", "emp",
-                "values", Map.of("name", "a")));
-        assertThat(code(call("POST", "/api/tables/rows", token, noDefinition))).isEqualTo("BUSINESS_DEFINITION_CHANGED");
+        Map<String, Object> noDefinition =
+                new LinkedHashMap<>(Map.of("schema", "bw", "table", "emp", "values", Map.of("name", "a")));
+        assertThat(code(call("POST", "/api/tables/rows", token, noDefinition)))
+                .isEqualTo("BUSINESS_DEFINITION_CHANGED");
         Map<String, Object> stale = new LinkedHashMap<>(noDefinition);
         stale.put("definitionId", Map.of("dslHash", "0".repeat(64), "workRoleId", roleId));
         assertThat(code(call("POST", "/api/tables/rows", token, stale))).isEqualTo("BUSINESS_DEFINITION_CHANGED");
@@ -291,21 +327,24 @@ class BusinessWritePostgresIT extends ApiTestBase {
         roles.set(readerRole, "bw", null, null, "READ", null, null);
         roles.set(readerRole, "bw", "emp", "id", "FULL", null, null);
         String readerToken = AuthHttp.loginOk(http, email, TestUsers.PASSWORD).accessToken();
-        JsonNode def = json(call("POST", "/api/tables/definition", readerToken, Map.of("schema", "bw",
-                "table", "emp")));
-        Map<String, Object> id = Map.of("dslHash", def.get("definitionId").get("dslHash").asString(),
-                "workRoleId", readerRole);
+        JsonNode def =
+                json(call("POST", "/api/tables/definition", readerToken, Map.of("schema", "bw", "table", "emp")));
+        Map<String, Object> id =
+                Map.of("dslHash", def.get("definitionId").get("dslHash").asString(), "workRoleId", readerRole);
         Map<String, Object> base = new LinkedHashMap<>(Map.of("schema", "bw", "table", "emp", "definitionId", id));
         Map<String, Object> createReq = new LinkedHashMap<>(base);
         createReq.put("values", Map.of("name", "x"));
-        assertThat(code(call("POST", "/api/tables/rows", readerToken, createReq))).isEqualTo("ACCESS_DENIED");
+        assertThat(code(call("POST", "/api/tables/rows", readerToken, createReq)))
+                .isEqualTo("ACCESS_DENIED");
         Map<String, Object> updateReq = new LinkedHashMap<>(base);
         updateReq.put("key", Map.of("id", "1"));
         updateReq.put("values", Map.of("name", "x"));
-        assertThat(code(call("PATCH", "/api/tables/rows", readerToken, updateReq))).isEqualTo("ACCESS_DENIED");
+        assertThat(code(call("PATCH", "/api/tables/rows", readerToken, updateReq)))
+                .isEqualTo("ACCESS_DENIED");
         Map<String, Object> deleteReq = new LinkedHashMap<>(base);
         deleteReq.put("key", Map.of("id", "1"));
-        assertThat(code(call("POST", "/api/tables/rows/delete", readerToken, deleteReq))).isEqualTo("ACCESS_DENIED");
+        assertThat(code(call("POST", "/api/tables/rows/delete", readerToken, deleteReq)))
+                .isEqualTo("ACCESS_DENIED");
         Map<String, Object> viewReq = new LinkedHashMap<>(base);
         viewReq.put("table", "v_emp");
         viewReq.put("values", Map.of());
@@ -325,7 +364,9 @@ class BusinessWritePostgresIT extends ApiTestBase {
         assertThat(lastAudit().get("FAILURE_REASON")).isEqualTo("BUSINESS_DUPLICATE_VALUE");
         assertThat(lastAudit().get("DETAIL")).isNull();
         assertThat(Long.parseLong(scalar("SELECT COUNT(*) FROM bw.emp"))).isEqualTo(before);
-        assertThat(update("emp", Map.of("id", id), values("email", "dup@example.com")).statusCode()).isEqualTo(200);
+        assertThat(update("emp", Map.of("id", id), values("email", "dup@example.com"))
+                        .statusCode())
+                .isEqualTo(200);
 
         HttpResponse<String> dbUnique = create("unq", values("id", "2", "code", "X"));
         assertThat(fieldErrors(dbUnique)).isEqualTo("[{\"field\":\"code\",\"reason\":\"DUPLICATE\"}]");
@@ -372,8 +413,9 @@ class BusinessWritePostgresIT extends ApiTestBase {
         String two = AuditKeyDetail.of(pair);
         assertThat(two.length()).isLessThanOrEqualTo(16_384);
         assertThat(two).contains("\\\"\\n");
-        assertThat(Character.isHighSurrogate(two.charAt(two.indexOf("\"},\"keyTruncated") - 1))).isFalse();
-        assertThat(List.of(AuditKeyDetail.of(Map.of("id", "7")))).containsExactly(
-                "{\"key\":{\"id\":\"7\"},\"keyTruncated\":false}");
+        assertThat(Character.isHighSurrogate(two.charAt(two.indexOf("\"},\"keyTruncated") - 1)))
+                .isFalse();
+        assertThat(List.of(AuditKeyDetail.of(Map.of("id", "7"))))
+                .containsExactly("{\"key\":{\"id\":\"7\"},\"keyTruncated\":false}");
     }
 }

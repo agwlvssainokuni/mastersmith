@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.dslmanage;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,22 +35,39 @@ class DslGeneratorTest {
 
     static final DslLoader LOADER = new DslLoader(DslSchemaValidator.bundled());
 
-    static Column col(String name, String type, String columnType, Long length, Long precision, boolean nullable,
-            boolean hasDefault, String comment) {
+    static Column col(
+            String name,
+            String type,
+            String columnType,
+            Long length,
+            Long precision,
+            boolean nullable,
+            boolean hasDefault,
+            String comment) {
         return new Column(name, type, columnType, length, precision, null, null, nullable, hasDefault, comment);
     }
 
     static SchemaSnapshot shop() {
-        Table dept = new Table("dept", false, null, List.of(
-                col("code", "varchar", "varchar(10)", 10L, null, false, false, "部署コード"),
-                col("note", "varchar", "varchar(300)", 300L, null, true, false, null)),
-                List.of("code"), List.of());
-        Table emp = new Table("emp", false, null, List.of(
-                col("no", "int", "int(10) unsigned", null, 10L, false, false, null),
-                col("dept_code", "varchar", "varchar(10)", 10L, null, false, false, null),
-                col("active", "tinyint", "tinyint(1)", null, 3L, false, true, null),
-                col("meta", "json", "json", 4294967295L, null, true, false, null)),
-                List.of("no"), List.of(new ForeignKey(List.of("dept_code"), "dept", List.of("code"))));
+        Table dept = new Table(
+                "dept",
+                false,
+                null,
+                List.of(
+                        col("code", "varchar", "varchar(10)", 10L, null, false, false, "部署コード"),
+                        col("note", "varchar", "varchar(300)", 300L, null, true, false, null)),
+                List.of("code"),
+                List.of());
+        Table emp = new Table(
+                "emp",
+                false,
+                null,
+                List.of(
+                        col("no", "int", "int(10) unsigned", null, 10L, false, false, null),
+                        col("dept_code", "varchar", "varchar(10)", 10L, null, false, false, null),
+                        col("active", "tinyint", "tinyint(1)", null, 3L, false, true, null),
+                        col("meta", "json", "json", 4294967295L, null, true, false, null)),
+                List.of("no"),
+                List.of(new ForeignKey(List.of("dept_code"), "dept", List.of("code"))));
         return new SchemaSnapshot("shop", DbProduct.MYSQL, List.of(emp, dept));
     }
 
@@ -101,10 +117,13 @@ class DslGeneratorTest {
     @Test
     void sortsTablesCaseInsensitivelyThenByCodePoint() {
         Column c = col("id", "int", "int", null, 10L, false, false, null);
-        SchemaSnapshot s = new SchemaSnapshot("x", DbProduct.MYSQL, List.of(
-                new Table("b", false, null, List.of(c), List.of(), List.of()),
-                new Table("A", false, null, List.of(c), List.of(), List.of()),
-                new Table("a", false, null, List.of(c), List.of(), List.of())));
+        SchemaSnapshot s = new SchemaSnapshot(
+                "x",
+                DbProduct.MYSQL,
+                List.of(
+                        new Table("b", false, null, List.of(c), List.of(), List.of()),
+                        new Table("A", false, null, List.of(c), List.of(), List.of()),
+                        new Table("a", false, null, List.of(c), List.of(), List.of())));
         DslModel model = LOADER.load(DslGenerator.generate(s)).model();
         assertThat(model.schema().tables().keySet()).containsExactly("A", "a", "b");
     }
@@ -115,11 +134,12 @@ class DslGeneratorTest {
         assertThat(DslGenerator.cleanComment("  ")).isNull();
         assertThat(DslGenerator.cleanComment("x".repeat(5000))).hasSize(4096);
         Column c = col("id", "int", "int", null, 10L, false, false, "1行目\n2行目");
-        SchemaSnapshot s = new SchemaSnapshot("x", DbProduct.MYSQL,
-                List.of(new Table("t", false, "テーブル\r\n説明", List.of(c), List.of(), List.of())));
+        SchemaSnapshot s = new SchemaSnapshot(
+                "x", DbProduct.MYSQL, List.of(new Table("t", false, "テーブル\r\n説明", List.of(c), List.of(), List.of())));
         byte[] bytes = DslGenerator.generate(s);
         DslModel model = LOADER.load(bytes).model();
-        assertThat(model.schema().tables().get("t").columns().get("id").label().ja()).isEqualTo("1行目\n2行目");
+        assertThat(model.schema().tables().get("t").columns().get("id").label().ja())
+                .isEqualTo("1行目\n2行目");
         assertThat(model.schema().tables().get("t").label().ja()).isEqualTo("テーブル\r\n説明".replace("\r", ""));
     }
 
@@ -127,9 +147,12 @@ class DslGeneratorTest {
     void datetimePrecisionOnlyWhenDifferentFromDefault() {
         Column dt3 = new Column("a", "datetime", "datetime(3)", null, null, null, 3L, true, false, null);
         Column dt0 = new Column("b", "datetime", "datetime", null, null, null, 0L, true, false, null);
-        assertThat(DslGenerator.precision(dt3, DslGenerator.Category.DATETIME, DbProduct.MYSQL)).isEqualTo(3L);
-        assertThat(DslGenerator.precision(dt0, DslGenerator.Category.DATETIME, DbProduct.MYSQL)).isNull();
+        assertThat(DslGenerator.precision(dt3, DslGenerator.Category.DATETIME, DbProduct.MYSQL))
+                .isEqualTo(3L);
+        assertThat(DslGenerator.precision(dt0, DslGenerator.Category.DATETIME, DbProduct.MYSQL))
+                .isNull();
         Column tz = new Column("c", "timestamptz", null, null, null, null, 6L, true, false, null);
-        assertThat(DslGenerator.precision(tz, DslGenerator.Category.DATETIME, DbProduct.POSTGRESQL)).isNull();
+        assertThat(DslGenerator.precision(tz, DslGenerator.Category.DATETIME, DbProduct.POSTGRESQL))
+                .isNull();
     }
 }

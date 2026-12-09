@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.targetdb;
 
 /** 対象DB を使えなかった（接続先・例外の文言は持たない）。 */

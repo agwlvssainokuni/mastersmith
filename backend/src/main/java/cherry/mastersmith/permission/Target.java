@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.permission;
 
 /**
@@ -56,7 +55,9 @@ public record Target(String schemaName, String tableName, String columnName) {
 
     /** 表の列の値から作る。 */
     public static Target fromKeys(String schema, String table, String column) {
-        return new Target(schema, table == null || table.isEmpty() ? null : table,
+        return new Target(
+                schema,
+                table == null || table.isEmpty() ? null : table,
                 column == null || column.isEmpty() ? null : column);
     }
 

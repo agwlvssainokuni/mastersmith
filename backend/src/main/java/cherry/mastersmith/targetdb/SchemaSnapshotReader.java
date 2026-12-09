@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.targetdb;
 
 import cherry.mastersmith.targetdb.SchemaSnapshot.Column;
@@ -48,9 +47,8 @@ public class SchemaSnapshotReader implements TargetSchemaSource {
         if (!settings.usable()) {
             throw new TargetDbException(TargetDbException.Reason.UNCONFIGURED);
         }
-        TargetDbSettings.Purpose p = purpose == Purpose.GENERATE
-                ? TargetDbSettings.Purpose.GENERATE
-                : TargetDbSettings.Purpose.COMPARE;
+        TargetDbSettings.Purpose p =
+                purpose == Purpose.GENERATE ? TargetDbSettings.Purpose.GENERATE : TargetDbSettings.Purpose.COMPARE;
         int timeout = (int) Math.max(1, settings.timeout(p).getSeconds());
         Connection c;
         try {
@@ -69,8 +67,8 @@ public class SchemaSnapshotReader implements TargetSchemaSource {
                 connections.evict(c);
             }
             warn(p, timedOut ? "TIMEOUT" : "ERROR", e);
-            throw new TargetDbException(timedOut ? TargetDbException.Reason.TIMEOUT
-                    : TargetDbException.Reason.CONNECTION_FAILED);
+            throw new TargetDbException(
+                    timedOut ? TargetDbException.Reason.TIMEOUT : TargetDbException.Reason.CONNECTION_FAILED);
         }
     }
 
@@ -110,8 +108,8 @@ public class SchemaSnapshotReader implements TargetSchemaSource {
         return rs.wasNull() ? null : v;
     }
 
-    private record TableInfo(boolean view, String comment, List<Column> columns, List<String> pk,
-            Map<String, List<String[]>> fks) {}
+    private record TableInfo(
+            boolean view, String comment, List<Column> columns, List<String> pk, Map<String, List<String[]>> fks) {}
 
     private static SchemaSnapshot assemble(String schema, DbProduct product, Map<String, TableInfo> tables) {
         List<Table> list = new ArrayList<>();
@@ -137,71 +135,113 @@ public class SchemaSnapshotReader implements TargetSchemaSource {
     private static SchemaSnapshot readMysql(Connection c, String schema, DbProduct product, int timeout)
             throws SQLException {
         Map<String, TableInfo> tables = new LinkedHashMap<>();
-        query(c, "SELECT TABLE_NAME, TABLE_TYPE, TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?"
-                + " ORDER BY TABLE_NAME", timeout, rs -> {
+        query(
+                c,
+                "SELECT TABLE_NAME, TABLE_TYPE, TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?"
+                        + " ORDER BY TABLE_NAME",
+                timeout,
+                rs -> {
                     boolean view = "VIEW".equalsIgnoreCase(rs.getString("TABLE_TYPE"));
                     String comment = view ? null : emptyToNull(rs.getString("TABLE_COMMENT"));
-                    tables.put(rs.getString("TABLE_NAME"),
+                    tables.put(
+                            rs.getString("TABLE_NAME"),
                             new TableInfo(view, comment, new ArrayList<>(), new ArrayList<>(), new LinkedHashMap<>()));
-                }, schema);
-        query(c, "SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, COLUMN_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION,"
-                + " NUMERIC_SCALE, DATETIME_PRECISION, IS_NULLABLE, COLUMN_DEFAULT, EXTRA, COLUMN_COMMENT"
-                + " FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME, ORDINAL_POSITION",
-                timeout, rs -> {
+                },
+                schema);
+        query(
+                c,
+                "SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, COLUMN_TYPE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION,"
+                        + " NUMERIC_SCALE, DATETIME_PRECISION, IS_NULLABLE, COLUMN_DEFAULT, EXTRA, COLUMN_COMMENT"
+                        + " FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME, ORDINAL_POSITION",
+                timeout,
+                rs -> {
                     TableInfo t = tables.get(rs.getString("TABLE_NAME"));
                     if (t == null) {
                         return;
                     }
-                    String extra = rs.getString("EXTRA") == null ? "" : rs.getString("EXTRA").toLowerCase(Locale.ROOT);
+                    String extra = rs.getString("EXTRA") == null
+                            ? ""
+                            : rs.getString("EXTRA").toLowerCase(Locale.ROOT);
                     String def = rs.getString("COLUMN_DEFAULT");
                     boolean hasDefault = (def != null && !(product == DbProduct.MARIADB && "NULL".equals(def)))
-                            || extra.contains("auto_increment") || extra.contains("generated");
-                    t.columns().add(new Column(
-                            rs.getString("COLUMN_NAME"),
-                            rs.getString("DATA_TYPE"),
-                            rs.getString("COLUMN_TYPE"),
-                            longOrNull(rs, "CHARACTER_MAXIMUM_LENGTH"),
-                            longOrNull(rs, "NUMERIC_PRECISION"),
-                            longOrNull(rs, "NUMERIC_SCALE"),
-                            longOrNull(rs, "DATETIME_PRECISION"),
-                            "YES".equalsIgnoreCase(rs.getString("IS_NULLABLE")),
-                            hasDefault,
-                            emptyToNull(rs.getString("COLUMN_COMMENT"))));
-                }, schema);
-        query(c, "SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = ?"
-                + " AND CONSTRAINT_NAME = 'PRIMARY' ORDER BY TABLE_NAME, ORDINAL_POSITION", timeout, rs -> {
+                            || extra.contains("auto_increment")
+                            || extra.contains("generated");
+                    t.columns()
+                            .add(new Column(
+                                    rs.getString("COLUMN_NAME"),
+                                    rs.getString("DATA_TYPE"),
+                                    rs.getString("COLUMN_TYPE"),
+                                    longOrNull(rs, "CHARACTER_MAXIMUM_LENGTH"),
+                                    longOrNull(rs, "NUMERIC_PRECISION"),
+                                    longOrNull(rs, "NUMERIC_SCALE"),
+                                    longOrNull(rs, "DATETIME_PRECISION"),
+                                    "YES".equalsIgnoreCase(rs.getString("IS_NULLABLE")),
+                                    hasDefault,
+                                    emptyToNull(rs.getString("COLUMN_COMMENT"))));
+                },
+                schema);
+        query(
+                c,
+                "SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = ?"
+                        + " AND CONSTRAINT_NAME = 'PRIMARY' ORDER BY TABLE_NAME, ORDINAL_POSITION",
+                timeout,
+                rs -> {
                     TableInfo t = tables.get(rs.getString("TABLE_NAME"));
                     if (t != null) {
                         t.pk().add(rs.getString("COLUMN_NAME"));
                     }
-                }, schema);
-        query(c, "SELECT TABLE_NAME, CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME"
-                + " FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = ? AND REFERENCED_TABLE_NAME IS NOT NULL"
-                + " AND REFERENCED_TABLE_SCHEMA = ? ORDER BY TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION", timeout,
+                },
+                schema);
+        query(
+                c,
+                "SELECT TABLE_NAME, CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME"
+                        + " FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = ? AND REFERENCED_TABLE_NAME IS NOT NULL"
+                        + " AND REFERENCED_TABLE_SCHEMA = ? ORDER BY TABLE_NAME, CONSTRAINT_NAME, ORDINAL_POSITION",
+                timeout,
                 rs -> {
                     TableInfo t = tables.get(rs.getString("TABLE_NAME"));
                     if (t != null) {
-                        t.fks().computeIfAbsent(rs.getString("CONSTRAINT_NAME"), k -> new ArrayList<>())
-                                .add(new String[] {rs.getString("COLUMN_NAME"), rs.getString("REFERENCED_TABLE_NAME"),
-                                    rs.getString("REFERENCED_COLUMN_NAME")});
+                        t.fks()
+                                .computeIfAbsent(rs.getString("CONSTRAINT_NAME"), k -> new ArrayList<>())
+                                .add(new String[] {
+                                    rs.getString("COLUMN_NAME"),
+                                    rs.getString("REFERENCED_TABLE_NAME"),
+                                    rs.getString("REFERENCED_COLUMN_NAME")
+                                });
                     }
-                }, schema, schema);
+                },
+                schema,
+                schema);
         return assemble(schema, product, tables);
     }
 
     private static SchemaSnapshot readPostgres(Connection c, String schema, int timeout) throws SQLException {
         Map<String, TableInfo> tables = new LinkedHashMap<>();
-        query(c, "SELECT cl.relname, cl.relkind, obj_description(cl.oid, 'pg_class') AS comment FROM pg_class cl"
-                + " JOIN pg_namespace n ON n.oid = cl.relnamespace WHERE n.nspname = ? AND cl.relkind IN ('r', 'p', 'v')"
-                + " ORDER BY cl.relname", timeout, rs -> tables.put(rs.getString("relname"), new TableInfo(
-                        "v".equals(rs.getString("relkind")), emptyToNull(rs.getString("comment")), new ArrayList<>(),
-                        new ArrayList<>(), new LinkedHashMap<>())), schema);
-        query(c, "SELECT c.table_name, c.column_name, c.udt_name, c.data_type, c.character_maximum_length,"
-                + " c.numeric_precision, c.numeric_scale, c.datetime_precision, c.is_nullable, c.column_default,"
-                + " c.is_identity, c.is_generated, col_description(cl.oid, c.ordinal_position::int) AS comment"
-                + " FROM information_schema.columns c JOIN pg_namespace n ON n.nspname = c.table_schema"
-                + " JOIN pg_class cl ON cl.relnamespace = n.oid AND cl.relname = c.table_name"
-                + " WHERE c.table_schema = ? ORDER BY c.table_name, c.ordinal_position", timeout, rs -> {
+        query(
+                c,
+                "SELECT cl.relname, cl.relkind, obj_description(cl.oid, 'pg_class') AS comment FROM pg_class cl"
+                        + " JOIN pg_namespace n ON n.oid = cl.relnamespace WHERE n.nspname = ? AND cl.relkind IN ('r', 'p', 'v')"
+                        + " ORDER BY cl.relname",
+                timeout,
+                rs -> tables.put(
+                        rs.getString("relname"),
+                        new TableInfo(
+                                "v".equals(rs.getString("relkind")),
+                                emptyToNull(rs.getString("comment")),
+                                new ArrayList<>(),
+                                new ArrayList<>(),
+                                new LinkedHashMap<>())),
+                schema);
+        query(
+                c,
+                "SELECT c.table_name, c.column_name, c.udt_name, c.data_type, c.character_maximum_length,"
+                        + " c.numeric_precision, c.numeric_scale, c.datetime_precision, c.is_nullable, c.column_default,"
+                        + " c.is_identity, c.is_generated, col_description(cl.oid, c.ordinal_position::int) AS comment"
+                        + " FROM information_schema.columns c JOIN pg_namespace n ON n.nspname = c.table_schema"
+                        + " JOIN pg_class cl ON cl.relnamespace = n.oid AND cl.relname = c.table_name"
+                        + " WHERE c.table_schema = ? ORDER BY c.table_name, c.ordinal_position",
+                timeout,
+                rs -> {
                     TableInfo t = tables.get(rs.getString("table_name"));
                     if (t == null) {
                         return;
@@ -216,44 +256,59 @@ public class SchemaSnapshotReader implements TargetSchemaSource {
                     boolean hasDefault = rs.getString("column_default") != null
                             || "YES".equalsIgnoreCase(rs.getString("is_identity"))
                             || !"NEVER".equalsIgnoreCase(String.valueOf(rs.getString("is_generated")));
-                    t.columns().add(new Column(
-                            rs.getString("column_name"),
-                            udt,
-                            null,
-                            length,
-                            precision,
-                            longOrNull(rs, "numeric_scale"),
-                            longOrNull(rs, "datetime_precision"),
-                            "YES".equalsIgnoreCase(rs.getString("is_nullable")),
-                            hasDefault,
-                            emptyToNull(rs.getString("comment"))));
-                }, schema);
-        query(c, "SELECT tc.table_name, kcu.column_name FROM information_schema.table_constraints tc"
-                + " JOIN information_schema.key_column_usage kcu ON kcu.constraint_schema = tc.constraint_schema"
-                + " AND kcu.constraint_name = tc.constraint_name AND kcu.table_name = tc.table_name"
-                + " WHERE tc.table_schema = ? AND tc.constraint_type = 'PRIMARY KEY'"
-                + " ORDER BY tc.table_name, kcu.ordinal_position", timeout, rs -> {
+                    t.columns()
+                            .add(new Column(
+                                    rs.getString("column_name"),
+                                    udt,
+                                    null,
+                                    length,
+                                    precision,
+                                    longOrNull(rs, "numeric_scale"),
+                                    longOrNull(rs, "datetime_precision"),
+                                    "YES".equalsIgnoreCase(rs.getString("is_nullable")),
+                                    hasDefault,
+                                    emptyToNull(rs.getString("comment"))));
+                },
+                schema);
+        query(
+                c,
+                "SELECT tc.table_name, kcu.column_name FROM information_schema.table_constraints tc"
+                        + " JOIN information_schema.key_column_usage kcu ON kcu.constraint_schema = tc.constraint_schema"
+                        + " AND kcu.constraint_name = tc.constraint_name AND kcu.table_name = tc.table_name"
+                        + " WHERE tc.table_schema = ? AND tc.constraint_type = 'PRIMARY KEY'"
+                        + " ORDER BY tc.table_name, kcu.ordinal_position",
+                timeout,
+                rs -> {
                     TableInfo t = tables.get(rs.getString("table_name"));
                     if (t != null) {
                         t.pk().add(rs.getString("column_name"));
                     }
-                }, schema);
-        query(c, "SELECT con.conname, src.relname AS table_name, a.attname AS column_name, ref.relname AS ref_table,"
-                + " ra.attname AS ref_column, k.ord FROM pg_constraint con"
-                + " JOIN pg_class src ON src.oid = con.conrelid JOIN pg_namespace n ON n.oid = src.relnamespace"
-                + " JOIN pg_class ref ON ref.oid = con.confrelid JOIN pg_namespace rn ON rn.oid = ref.relnamespace"
-                + " CROSS JOIN LATERAL unnest(con.conkey, con.confkey) WITH ORDINALITY AS k(src_att, ref_att, ord)"
-                + " JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.src_att"
-                + " JOIN pg_attribute ra ON ra.attrelid = con.confrelid AND ra.attnum = k.ref_att"
-                + " WHERE con.contype = 'f' AND n.nspname = ? AND rn.nspname = ?"
-                + " ORDER BY src.relname, con.conname, k.ord", timeout, rs -> {
+                },
+                schema);
+        query(
+                c,
+                "SELECT con.conname, src.relname AS table_name, a.attname AS column_name, ref.relname AS ref_table,"
+                        + " ra.attname AS ref_column, k.ord FROM pg_constraint con"
+                        + " JOIN pg_class src ON src.oid = con.conrelid JOIN pg_namespace n ON n.oid = src.relnamespace"
+                        + " JOIN pg_class ref ON ref.oid = con.confrelid JOIN pg_namespace rn ON rn.oid = ref.relnamespace"
+                        + " CROSS JOIN LATERAL unnest(con.conkey, con.confkey) WITH ORDINALITY AS k(src_att, ref_att, ord)"
+                        + " JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.src_att"
+                        + " JOIN pg_attribute ra ON ra.attrelid = con.confrelid AND ra.attnum = k.ref_att"
+                        + " WHERE con.contype = 'f' AND n.nspname = ? AND rn.nspname = ?"
+                        + " ORDER BY src.relname, con.conname, k.ord",
+                timeout,
+                rs -> {
                     TableInfo t = tables.get(rs.getString("table_name"));
                     if (t != null) {
-                        t.fks().computeIfAbsent(rs.getString("conname"), k -> new ArrayList<>())
-                                .add(new String[] {rs.getString("column_name"), rs.getString("ref_table"),
-                                    rs.getString("ref_column")});
+                        t.fks()
+                                .computeIfAbsent(rs.getString("conname"), k -> new ArrayList<>())
+                                .add(new String[] {
+                                    rs.getString("column_name"), rs.getString("ref_table"), rs.getString("ref_column")
+                                });
                     }
-                }, schema, schema);
+                },
+                schema,
+                schema);
         return assemble(schema, DbProduct.POSTGRESQL, tables);
     }
 

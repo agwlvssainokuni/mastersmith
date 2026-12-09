@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package cherry.mastersmith.auth;
 
 import static cherry.mastersmith.support.AuthHttp.bearer;
@@ -147,7 +146,8 @@ class AuthApiIT {
         JsonNode body = json(r);
         assertThat(body.get("code").asString()).isEqualTo("VALIDATION_FAILED");
         assertThat(body.get("fieldErrors").toString())
-                .isEqualTo("[{\"field\":\"email\",\"reason\":\"REQUIRED\"},{\"field\":\"password\",\"reason\":\"REQUIRED\"}]");
+                .isEqualTo(
+                        "[{\"field\":\"email\",\"reason\":\"REQUIRED\"},{\"field\":\"password\",\"reason\":\"REQUIRED\"}]");
         assertThat(http.send("POST", "/api/auth/login", "{\"email\":", Map.of("Content-Type", "application/json"))
                         .statusCode())
                 .isEqualTo(400);
@@ -155,12 +155,14 @@ class AuthApiIT {
                         .get("code")
                         .asString())
                 .isEqualTo("MALFORMED_REQUEST");
-        assertThat(http.send("POST", "/api/auth/login", "x", Map.of("Content-Type", "text/plain")).statusCode())
+        assertThat(http.send("POST", "/api/auth/login", "x", Map.of("Content-Type", "text/plain"))
+                        .statusCode())
                 .isEqualTo(415);
         HttpResponse<String> get = http.get("/api/auth/login");
         assertThat(get.statusCode()).isEqualTo(405);
         assertThat(json(get).get("code").asString()).isEqualTo("METHOD_NOT_ALLOWED");
-        assertThat(get.headers().firstValue("Allow")).hasValueSatisfying(v -> assertThat(v).contains("POST"));
+        assertThat(get.headers().firstValue("Allow"))
+                .hasValueSatisfying(v -> assertThat(v).contains("POST"));
     }
 
     @Test
@@ -224,7 +226,10 @@ class AuthApiIT {
         users.create(email, false);
         Session s = AuthHttp.loginOk(http, email, TestUsers.PASSWORD);
         HttpResponse<String> noOrigin = http.send(
-                "POST", "/api/auth/session/refresh", null, Map.of("Cookie", "mastersmith_refresh=" + s.refreshCookie()));
+                "POST",
+                "/api/auth/session/refresh",
+                null,
+                Map.of("Cookie", "mastersmith_refresh=" + s.refreshCookie()));
         assertThat(noOrigin.statusCode()).isEqualTo(403);
         assertThat(json(noOrigin).get("code").asString()).isEqualTo("ORIGIN_NOT_ALLOWED");
         assertThat(noOrigin.headers().firstValue("Set-Cookie")).isEmpty();
@@ -266,7 +271,8 @@ class AuthApiIT {
         assertThat(out.headers().allValues("Set-Cookie").getFirst()).contains("Max-Age=0");
         assertThat(auditCount("LOGGED_OUT", email)).isEqualTo(1);
         assertThat(AuthHttp.refresh(http, a.refreshCookie()).statusCode()).isEqualTo(401);
-        assertThat(http.get("/api/admin/check", bearer(a.accessToken())).statusCode()).isEqualTo(204);
+        assertThat(http.get("/api/admin/check", bearer(a.accessToken())).statusCode())
+                .isEqualTo(204);
         assertThat(AuthHttp.logout(http, a.refreshCookie()).statusCode()).isEqualTo(204);
         assertThat(AuthHttp.logout(http, null).statusCode()).isEqualTo(204);
         assertThat(auditCount("LOGGED_OUT", email)).isEqualTo(1);
@@ -279,13 +285,18 @@ class AuthApiIT {
         String email = TestUsers.uniqueEmail("token");
         long userId = users.create(email, false);
         Session s = AuthHttp.loginOk(http, email, TestUsers.PASSWORD);
-        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode()).isEqualTo(403);
+        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode())
+                .isEqualTo(403);
         clock.advance(Duration.ofMinutes(5).minusSeconds(1));
-        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode()).isEqualTo(403);
+        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode())
+                .isEqualTo(403);
         clock.advance(Duration.ofSeconds(1));
-        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode()).isEqualTo(401);
+        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode())
+                .isEqualTo(401);
         clock.reset();
-        assertThat(http.get("/api/me/preferences?access_token=" + s.accessToken()).statusCode()).isEqualTo(401);
+        assertThat(http.get("/api/me/preferences?access_token=" + s.accessToken())
+                        .statusCode())
+                .isEqualTo(401);
 
         String[] parts = s.accessToken().split("\\.");
         String tamperedPayload = java.util.Base64.getUrlEncoder()
@@ -300,10 +311,12 @@ class AuthApiIT {
             assertThat(json(r).get("code").asString()).isEqualTo("AUTHENTICATION_REQUIRED");
         }
         // 認証を求めない道でも、壊れたトークンなら 401
-        assertThat(http.get("/api/problems/not-found", bearer("abc")).statusCode()).isEqualTo(401);
+        assertThat(http.get("/api/problems/not-found", bearer("abc")).statusCode())
+                .isEqualTo(401);
 
         users.setSuspended(userId, true);
-        assertThat(http.get("/api/me/preferences", bearer(s.accessToken())).statusCode()).isEqualTo(401);
+        assertThat(http.get("/api/me/preferences", bearer(s.accessToken())).statusCode())
+                .isEqualTo(401);
         assertThat(AuthHttp.login(http, email, TestUsers.PASSWORD).statusCode()).isEqualTo(401);
         assertThat(lastAudit("LOGIN_FAILED", email).get("FAILURE_REASON")).isEqualTo("ACCOUNT_SUSPENDED");
         assertThat(AuthHttp.refresh(http, s.refreshCookie()).statusCode()).isEqualTo(401);
@@ -322,12 +335,18 @@ class AuthApiIT {
         HttpResponse<String> nf = http.get("/api/no-such-api", bearer(s.accessToken()));
         assertThat(nf.statusCode()).isEqualTo(404);
         assertThat(json(nf).get("code").asString()).isEqualTo("NOT_FOUND");
-        assertThat(http.get("/api/admin/no-such-api", bearer(s.accessToken())).statusCode()).isEqualTo(404);
-        assertThat(http.get("/api/admin/", bearer(s.accessToken())).statusCode()).isEqualTo(404);
-        HttpResponse<String> put = http.send("PUT", "/api/admin/check", "{}", Map.of(
-                "Authorization", "Bearer " + s.accessToken(), "Content-Type", "application/json"));
+        assertThat(http.get("/api/admin/no-such-api", bearer(s.accessToken())).statusCode())
+                .isEqualTo(404);
+        assertThat(http.get("/api/admin/", bearer(s.accessToken())).statusCode())
+                .isEqualTo(404);
+        HttpResponse<String> put = http.send(
+                "PUT",
+                "/api/admin/check",
+                "{}",
+                Map.of("Authorization", "Bearer " + s.accessToken(), "Content-Type", "application/json"));
         assertThat(put.statusCode()).isEqualTo(405);
-        assertThat(put.headers().firstValue("Allow")).hasValueSatisfying(v -> assertThat(v).contains("GET"));
+        assertThat(put.headers().firstValue("Allow"))
+                .hasValueSatisfying(v -> assertThat(v).contains("GET"));
     }
 
     @Test
@@ -343,8 +362,7 @@ class AuthApiIT {
         assertThat(over.headers().allValues("Cache-Control")).containsExactly("no-store");
         HttpResponse<String> exact = http.send("PUT", "/api/me/preferences", "x".repeat(1_048_576), headers);
         assertThat(exact.statusCode()).isNotEqualTo(413);
-        HttpResponse<String> nonAdminDsl = http.send(
-                "POST", "/api/admin/dsl/preview", "x".repeat(10_485_761), headers);
+        HttpResponse<String> nonAdminDsl = http.send("POST", "/api/admin/dsl/preview", "x".repeat(10_485_761), headers);
         assertThat(nonAdminDsl.statusCode()).isEqualTo(403);
         HttpResponse<String> search = http.send("POST", "/api/tables/rows/search", "x".repeat(65_537), headers);
         assertThat(search.statusCode()).isEqualTo(413);
