@@ -105,7 +105,8 @@ public class ObservabilityConfig {
             OpenTelemetryAppender appender = new OpenTelemetryAppender();
             appender.setContext(context);
             appender.setName("OPEN_TELEMETRY");
-            appender.setCaptureKeyValuePairAttributes(true);
+            // キーと値の組はすべて属性として送る
+            appender.setKeyValuePairAttributesIncluded("*");
             appender.setCaptureExperimentalAttributes(false);
             appender.start();
             context.getLogger(Logger.ROOT_LOGGER_NAME).addAppender(appender);

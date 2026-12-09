@@ -154,19 +154,20 @@ val verifySecurity = tasks.register("verifySecurity") {
             .directory(rootDir).redirectError(ProcessBuilder.Redirect.DISCARD).start()
         val json = process.inputStream.bufferedReader().readText()
         process.waitFor()
-        @Suppress("UNCHECKED_CAST")
-        val root = groovy.json.JsonSlurper().parseText(json.ifBlank { "{}" }) as Map<String, Any?>
+        // JSON の値は型を確かめながら取り出す（型の決まらないキャストをしない）
+        fun Any?.maps(): List<Map<*, *>> = (this as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
+        val root = groovy.json.JsonSlurper().parseText(json.ifBlank { "{}" }) as? Map<*, *> ?: emptyMap<Any, Any>()
         val blocking = mutableListOf<String>()
         val warnings = mutableListOf<String>()
-        for (result in (root["results"] as List<Map<String, Any?>>?).orEmpty()) {
-            val source = ((result["source"] as Map<String, Any?>?)?.get("path") as String?).orEmpty()
-            for (pkg in (result["packages"] as List<Map<String, Any?>>?).orEmpty()) {
-                val info = pkg["package"] as Map<String, Any?>
-                val name = info["name"] as String
-                val dev = (pkg["dependency_groups"] as List<*>?)?.contains("dev") == true
-                for (group in (pkg["groups"] as List<Map<String, Any?>>?).orEmpty()) {
-                    val ids = (group["ids"] as List<*>).joinToString(",")
-                    val severity = (group["max_severity"] as String?)?.toDoubleOrNull()
+        for (result in root["results"].maps()) {
+            val source = ((result["source"] as? Map<*, *>)?.get("path") as? String).orEmpty()
+            for (pkg in result["packages"].maps()) {
+                val info = pkg["package"] as? Map<*, *> ?: continue
+                val name = info["name"] as? String ?: continue
+                val dev = (pkg["dependency_groups"] as? List<*>)?.contains("dev") == true
+                for (group in pkg["groups"].maps()) {
+                    val ids = (group["ids"] as? List<*>).orEmpty().joinToString(",")
+                    val severity = (group["max_severity"] as? String)?.toDoubleOrNull()
                     val line = "$name ${info["version"]} $ids (CVSS ${severity ?: "?"}) ${source.substringAfterLast('/')}"
                     val high = severity != null && severity >= 7.0
                     val malicious = ids.split(",").any { it.startsWith("MAL-") }

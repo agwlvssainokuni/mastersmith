@@ -101,7 +101,9 @@ class MailServiceIT {
     void silentServerIsTimeout() throws Exception {
         try (ServerSocket server = new ServerSocket(0)) {
             Thread acceptor = new Thread(() -> {
-                try (Socket ignored = server.accept()) {
+                try (Socket socket = server.accept()) {
+                    // 接続を受けたまま何も返さない
+                    socket.setSoTimeout(5000);
                     Thread.sleep(5000);
                 } catch (Exception e) {
                     // テストの終わりで閉じる

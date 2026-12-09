@@ -24,6 +24,9 @@ class InternalDbStartupFailureTest {
 
     /** Flyway の移行の文の失敗に見立てた例外（分類はクラスの単純な名前で行う）。 */
     static class FlywayMigrateException extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
         FlywayMigrateException(String message, Throwable cause) {
             super(message, cause);
         }
@@ -31,6 +34,9 @@ class InternalDbStartupFailureTest {
 
     /** Flyway の検証の失敗に見立てた例外。 */
     static class FlywayValidateException extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
         FlywayValidateException(String message) {
             super(message);
         }
