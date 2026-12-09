@@ -116,11 +116,18 @@ val verifyIntegrationTest by tasks.registering {
     mustRunAfter(verifyUnitTest)
 }
 
+val verifyCoverage by tasks.registering {
+    group = "verification"
+    description = "7: カバレッジ（JaCoCo の単体＋結合。全体とすべてのパッケージごとに行 80%・分岐 70%）"
+    dependsOn(":backend:coverageCheck")
+    mustRunAfter(verifyIntegrationTest)
+}
+
 val verifyArtifact by tasks.registering {
     group = "verification"
     description = "9: 成果物（実行可能 WAR の中身・JSON Schema の一致・移行の数・素材の一致）"
     dependsOn(":backend:bootWar")
-    mustRunAfter(verifyIntegrationTest)
+    mustRunAfter(verifyIntegrationTest, verifyCoverage)
     doLast {
         val war = file("backend/build/libs/mastersmith.war")
         val entries = java.util.zip.ZipFile(war).use { zip ->
@@ -158,7 +165,7 @@ tasks.register("verify") {
     group = "verification"
     description = "統合の前の全件の検査"
     dependsOn(verifyPrepare, verifyFormat, verifyLint, verifyLicense, verifyBuild, verifyUnitTest, verifyIntegrationTest,
-        verifyArtifact)
+        verifyCoverage, verifyArtifact)
 }
 
 tasks.register("verifyQuick") {

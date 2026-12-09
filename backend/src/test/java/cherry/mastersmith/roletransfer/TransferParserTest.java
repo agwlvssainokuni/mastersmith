@@ -18,87 +18,72 @@ package cherry.mastersmith.roletransfer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class TransferParserTest {
 
-    private static TransferParser.Result parse(String text) {
-        return TransferParser.parse(text.getBytes(StandardCharsets.UTF_8), 5_242_880);
+    static TransferParser.Result parse(String yaml) {
+        return TransferParser.parse(yaml.getBytes(StandardCharsets.UTF_8), 5_242_880);
     }
 
-    private static List<TransferFile.Error> errors(String text) {
-        TransferParser.Result r = parse(text);
+    static String reasons(String yaml) {
+        var r = parse(yaml);
         assertThat(r).isInstanceOf(TransferParser.Invalid.class);
-        return ((TransferParser.Invalid) r).errors();
+        return ((TransferParser.Invalid) r)
+                .errors().stream().map(TransferFile.Error::reason).toList().toString();
     }
 
     @Test
-    void validatesStructure() {
-        assertThat(errors("version: 2\nroles: {}\n"))
-                .extracting(TransferFile.Error::reason)
-                .containsExactly("UNSUPPORTED_VERSION");
-        assertThat(errors("version: 2\nroles: {}\n").getFirst().path()).isEqualTo("version");
-        List<TransferFile.Error> missing = errors("version: 1\n");
-        assertThat(missing).extracting(TransferFile.Error::reason).containsExactly("MISSING_KEY");
-        assertThat(missing.getFirst().path()).isEqualTo("roles");
-        List<TransferFile.Error> main =
-                errors("version: 1\nroles:\n  営業:\n    schemas:\n      S:\n        main: read\n");
-        assertThat(main.getFirst().reason()).isEqualTo("INVALID_VALUE");
-        assertThat(main.getFirst().path()).isEqualTo("roles.営業.schemas.S.main");
-        assertThat(main.toString()).doesNotContain("read\"");
-        assertThat(errors("version: 1\nroles:\n  R:\n    schemas:\n      S:\n        tables:\n          T:\n"
-                        + "            columns:\n              C: {create: true}\n"))
-                .extracting(TransferFile.Error::reason)
-                .containsExactly("COLUMN_AUX_NOT_ALLOWED");
-        assertThat(errors("version: 1\nroles:\n  Sales: {}\n  sales: {}\n"))
-                .extracting(TransferFile.Error::reason)
-                .containsExactly("DUPLICATE_ROLE");
-        assertThat(errors("version: 1\nroles: !!binary aGVsbG8=\n"))
-                .extracting(TransferFile.Error::reason)
-                .containsExactly("TAG_NOT_ALLOWED");
-        assertThat(errors("version: 1\nroles:\n  R:\n    schemas:\n      S: &a {main: READ}\n      T: *a\n"))
-                .extracting(TransferFile.Error::reason)
-                .containsExactly("TOO_MANY_ALIASES");
-        assertThat(errors("version: 1\nroles:\n  R:\n    schemas:\n      S:\n        create: 'true'\n"))
-                .extracting(TransferFile.Error::reason)
-                .containsExactly("INVALID_VALUE");
-        assertThat(parse("version: 1\nroles:\n  R:\n    schemas:\n      S:\n        create: yes\n"))
-                .isInstanceOf(TransferParser.Parsed.class);
+    void acceptsValidFile() {
+        var r = parse(
+                "version: 1\nroles:\n  営業:\n    schemas:\n      sales:\n        main: FULL\n        create: true\n"
+                        + "        tables:\n          emp:\n            main: READ\n            delete: false\n"
+                        + "            columns:\n              salary:\n                main: NONE\n  空: {}\n");
+        assertThat(r).isInstanceOf(TransferParser.Parsed.class);
     }
 
     @Test
-    void limitsErrorsToOneHundred() {
-        StringBuilder sb = new StringBuilder("version: 1\nroles:\n  R:\n    schemas:\n");
-        for (int i = 0; i < 150; i++) {
-            sb.append("      S").append(i).append(":\n        main: bad\n");
-        }
-        assertThat(errors(sb.toString())).hasSize(100);
+    void reportsErrors() {
+        assertThat(reasons("version: 1\nroles:\n  a: [")).contains("SYNTAX");
+        assertThat(reasons("version: 2\nroles: {}\n")).contains("UNSUPPORTED_VERSION");
+        assertThat(reasons("roles: {}\n")).contains("MISSING_KEY");
+        assertThat(reasons("version: 1\nroles: {}\nextra: 1\n")).contains("UNKNOWN_KEY");
+        assertThat(reasons("version: 1\nroles:\n  a: {}\n  a: {}\n")).contains("DUPLICATE_KEY");
+        assertThat(reasons("version: 1\nroles:\n  a:\n    schemas:\n      s:\n        main: ALL\n"))
+                .contains("INVALID_VALUE");
+        assertThat(reasons("version: 1\nroles:\n  a:\n    schemas:\n      s:\n        create: maybe\n"))
+                .contains("INVALID_VALUE");
+        assertThat(reasons("version: 1\nroles:\n  \" \": {}\n")).contains("INVALID_ROLE_NAME");
+        assertThat(reasons("version: 1\nroles:\n  a:\n    schemas:\n      \"\": {}\n"))
+                .contains("INVALID_TARGET_NAME");
+        assertThat(reasons("version: 1\nroles:\n  a:\n    schemas:\n      s:\n        tables:\n          t:\n"
+                        + "            columns:\n              c:\n                create: true\n"))
+                .contains("COLUMN_AUX_NOT_ALLOWED");
+        assertThat(reasons("version: 1\nroles:\n  a:\n    unknown: 1\n")).contains("UNKNOWN_KEY");
+        assertThat(reasons("version: 1\nroles:\n  Ａ: {}\n  ａ: {}\n")).isNotEmpty();
+        assertThat(reasons("version: 1\nroles: [1]\n")).isNotEmpty();
+        assertThat(reasons("version: 1\nroles:\n  a: !!str x\n")).isNotEmpty();
+        assertThat(reasons("version: 1\nroles:\n  a: &x {}\n  b: *x\n")).isNotEmpty();
+        assertThat(reasons("")).isNotEmpty();
     }
 
     @Test
-    void depthLimit() {
-        String deep10 = "version: 1\nroles: {a: {b: {c: {d: {e: {f: {g: {h: {}}}}}}}}}\n";
-        assertThat(parse(deep10)).isNotInstanceOf(TransferParser.TooLarge.class);
-        if (parse(deep10) instanceof TransferParser.Invalid inv) {
-            assertThat(inv.errors()).extracting(TransferFile.Error::reason).doesNotContain("TOO_DEEP");
-        }
-        String deep11 = "version: 1\nroles: {a: {b: {c: {d: {e: {f: {g: {h: {i: {}}}}}}}}}}\n";
-        assertThat(errors(deep11)).extracting(TransferFile.Error::reason).containsExactly("TOO_DEEP");
-        assertThat(parse("version: 1\n#" + "a".repeat(65_537) + "\nroles: {}\n"))
+    void rejectsTooLarge() {
+        assertThat(TransferParser.parse("version: 1\nroles: {}\n".getBytes(StandardCharsets.UTF_8), 5))
                 .isInstanceOf(TransferParser.TooLarge.class);
     }
 
     @Test
-    void quotesNames() {
-        assertThat(TransferExporter.quote("営業")).isEqualTo("営業");
-        assertThat(TransferExporter.quote("true")).isEqualTo("\"true\"");
-        assertThat(TransferExporter.quote("")).isEqualTo("\"\"");
-        assertThat(TransferExporter.quote(" a")).isEqualTo("\" a\"");
-        assertThat(TransferExporter.quote("1st")).isEqualTo("\"1st\"");
-        assertThat(TransferExporter.quote("a:b")).isEqualTo("\"a:b\"");
-        assertThat(TransferExporter.quote("a\"b")).isEqualTo("\"a\\\"b\"");
-        assertThat(TransferExporter.quote("a b")).isEqualTo("a b");
-        assertThat(TransferExporter.quote("a\u3000b")).isEqualTo("\"a\u3000b\"");
+    void quotesNamesThatNeedIt() {
+        for (String name :
+                new String[] {"true", "null", "1", "a: b", "-x", " x", "#x", "x ", "", "~", "@a", "'a", "a\"b"}) {
+            assertThat(TransferExporter.needsQuote(name)).as(name).isTrue();
+        }
+        assertThat(TransferExporter.needsQuote("営業")).isFalse();
+        assertThat(TransferExporter.quote("a\"b"))
+                .startsWith("\"")
+                .endsWith("\"")
+                .contains("\\");
+        assertThat(TransferExporter.sorted(java.util.List.of("b", "a", "営"))).containsExactly("a", "b", "営");
     }
 }

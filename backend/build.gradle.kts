@@ -17,6 +17,7 @@ import org.springframework.boot.gradle.plugin.SpringBootPlugin
 
 plugins {
     alias(libs.plugins.spotless)
+    jacoco
     java
     war
     alias(libs.plugins.spring.boot)
@@ -241,4 +242,45 @@ val frontendLint by tasks.registering(Exec::class) {
     dependsOn(frontendInstall)
     workingDir = frontendDir
     commandLine(npm, "run", "lint")
+}
+
+// ---- カバレッジ（JaCoCo。単体＋結合。全体とすべてのパッケージごとに行 80%・分岐 70%。PLT-092） ----
+jacoco {
+    toolVersion = "0.8.16"
+}
+
+val coverageExcludes = listOf("**/MasterSmithApplication*", "**/*Properties.class", "**/*Properties$*.class")
+
+val coverageReport by tasks.registering(JacocoReport::class) {
+    group = "verification"
+    description = "単体と結合のカバレッジの報告"
+    executionData(tasks.test.get(), integrationTest.get())
+    sourceSets(sourceSets.main.get())
+    classDirectories.setFrom(files(sourceSets.main.get().output.classesDirs).asFileTree.matching { exclude(coverageExcludes) })
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+        csv.required.set(true)
+    }
+}
+
+val coverageCheck by tasks.registering(JacocoCoverageVerification::class) {
+    group = "verification"
+    description = "カバレッジの下限（全体とパッケージごとに行 80%・分岐 70%）"
+    dependsOn(coverageReport)
+    executionData(tasks.test.get(), integrationTest.get())
+    sourceSets(sourceSets.main.get())
+    classDirectories.setFrom(files(sourceSets.main.get().output.classesDirs).asFileTree.matching { exclude(coverageExcludes) })
+    violationRules {
+        rule {
+            element = "BUNDLE"
+            limit { counter = "LINE"; minimum = "0.80".toBigDecimal() }
+            limit { counter = "BRANCH"; minimum = "0.70".toBigDecimal() }
+        }
+        rule {
+            element = "PACKAGE"
+            limit { counter = "LINE"; minimum = "0.80".toBigDecimal() }
+            limit { counter = "BRANCH"; minimum = "0.70".toBigDecimal() }
+        }
+    }
 }

@@ -246,4 +246,62 @@ class RoleGroupApiIT extends ApiTestBase {
                 .isEqualTo(403);
         assertThat(call("GET", "/api/admin/roles", null, null).statusCode()).isEqualTo(401);
     }
+
+    @Test
+    void groupLifecycle() {
+        String name = unique("班");
+        long group = createGroup(name);
+        assertThat(call("GET", "/api/admin/groups?page=1", admin, null).statusCode())
+                .isEqualTo(200);
+        assertThat(json(call("POST", "/api/admin/groups", admin, Map.of("name", name)))
+                        .get("code")
+                        .asString())
+                .isEqualTo("GROUP_NAME_DUPLICATE");
+        assertThat(call("PUT", "/api/admin/groups/" + group, admin, Map.of("name", name + "改"))
+                        .statusCode())
+                .isEqualTo(204);
+        assertThat(json(call("PUT", "/api/admin/groups/" + group, admin, Map.of("name", name + "改")))
+                        .get("code")
+                        .asString())
+                .isEqualTo("GROUP_NO_CHANGE");
+        assertThat(fieldErrors(call("PUT", "/api/admin/groups/" + group, admin, Map.of("name", " "))))
+                .contains("name");
+        assertThat(json(call("PUT", "/api/admin/groups/99999999", admin, Map.of("name", unique("x"))))
+                        .get("code")
+                        .asString())
+                .isEqualTo("GROUP_NOT_FOUND");
+        assertThat(call("GET", "/api/admin/groups/99999999", admin, null).statusCode())
+                .isEqualTo(404);
+        assertThat(call("GET", "/api/admin/groups/99999999/roles", admin, null).statusCode())
+                .isEqualTo(404);
+        long user = users.create(TestUsers.uniqueEmail("member"), false);
+        call("POST", "/api/admin/groups/" + group + "/members", admin, Map.of("userId", user));
+        assertThat(call("DELETE", "/api/admin/groups/" + group + "/members/" + user, admin, null)
+                        .statusCode())
+                .isEqualTo(204);
+        assertThat(json(call("DELETE", "/api/admin/groups/" + group + "/members/" + user, admin, null))
+                        .get("code")
+                        .asString())
+                .isEqualTo("GROUP_NO_CHANGE");
+        long role = createRole(unique("割当"));
+        call("POST", "/api/admin/roles/" + role + "/assignments", admin, Map.of("groupId", group));
+        assertThat(call("DELETE", "/api/admin/roles/" + role + "/assignments/groups/" + group, admin, null)
+                        .statusCode())
+                .isEqualTo(204);
+        assertThat(call("DELETE", "/api/admin/groups/" + group, admin, null).statusCode())
+                .isEqualTo(204);
+        assertThat(lastAudit("GROUP_DELETED").get("RESULT")).isEqualTo("SUCCESS");
+        assertThat(json(call("DELETE", "/api/admin/groups/" + group, admin, null))
+                        .get("code")
+                        .asString())
+                .isEqualTo("GROUP_NOT_FOUND");
+        assertThat(json(call("POST", "/api/admin/groups/" + group + "/members", admin, Map.of("userId", user)))
+                        .get("code")
+                        .asString())
+                .isEqualTo("GROUP_NOT_FOUND");
+        assertThat(call("GET", "/api/admin/groups?page=0", admin, null).statusCode())
+                .isEqualTo(400);
+        assertThat(call("GET", "/api/admin/roles?page=x", admin, null).statusCode())
+                .isEqualTo(400);
+    }
 }
