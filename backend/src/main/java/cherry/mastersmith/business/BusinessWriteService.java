@@ -46,7 +46,6 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
@@ -76,15 +75,15 @@ public class BusinessWriteService {
     private final TargetConnections connections;
     private final TargetDbSettings settings;
     private final AuditRecorder audit;
-    private final ObjectProvider<WriteReferenceCheck> referenceCheck;
+    private final ReferenceService references;
 
     public BusinessWriteService(TableContexts contexts, TargetConnections connections, TargetDbSettings settings,
-            AuditRecorder audit, ObjectProvider<WriteReferenceCheck> referenceCheck) {
+            AuditRecorder audit, ReferenceService references) {
         this.contexts = contexts;
         this.connections = connections;
         this.settings = settings;
         this.audit = audit;
-        this.referenceCheck = referenceCheck;
+        this.references = references;
     }
 
     // ---- 判定の順（BIZ-041） ----
@@ -137,14 +136,10 @@ public class BusinessWriteService {
     }
 
     /** 保存前の参照の確かめ（⑩）。拒否は監査に残す。 */
-    private void checkReferences(long userId, TableContext ctx, Op op, Map<Column, Object> values, String detail,
-            String path) {
-        WriteReferenceCheck check = referenceCheck.getIfAvailable();
-        if (check == null) {
-            return;
-        }
+    private void checkReferences(long userId, TableContext ctx, Op op, Map<Column, Object> values,
+            Map<Column, Object> key, Map<String, FieldViolation> deferred, String detail, String path) {
         try {
-            check.check(ctx, values, op == Op.CREATE);
+            references.checkBeforeWrite(ctx, op == Op.CREATE, values, key, deferred);
         } catch (ApiException e) {
             AuditFailureReason reason = reasonOf(e.code());
             if (reason != null) {
@@ -184,10 +179,22 @@ public class BusinessWriteService {
         List<FieldViolation> violations = new ArrayList<>();
         Map<Column, Object> values = new WriteValidator(ctx, WriteValidator.Mode.CREATE)
                 .values(body.get("values"), violations);
-        if (!violations.isEmpty()) {
-            throw BusinessErrors.validation(violations, false);
+        // 必須の参照項目の空の誤りは ⑩ まで保留する（BIZ-075 の 3）
+        java.util.Set<String> emptyRequired = ReferenceService.emptyRequiredReferences(ctx, body.get("values"));
+        Map<String, FieldViolation> deferred = new LinkedHashMap<>();
+        List<FieldViolation> others = new ArrayList<>();
+        for (FieldViolation v : violations) {
+            if (emptyRequired.contains(v.field()) && !deferred.containsKey(v.field())) {
+                deferred.put(v.field(), v);
+            } else {
+                others.add(v);
+            }
         }
-        checkReferences(userId, ctx, Op.CREATE, values, null, path);
+        if (!others.isEmpty()) {
+            throw BusinessErrors.validation(
+                    references.dropDeferredWithoutPermission(ctx, violations, deferred.keySet()), false);
+        }
+        checkReferences(userId, ctx, Op.CREATE, values, Map.of(), deferred, null, path);
         Executed executed = execute(ctx, Op.CREATE, values, Map.of());
         Map<String, String> key = executed.createdKey();
         finish(userId, ctx, Op.CREATE, executed, executed.failure() == null ? AuditKeyDetail.of(key) : null, path);
@@ -228,7 +235,7 @@ public class BusinessWriteService {
             throw BusinessErrors.validation(violations, false);
         }
         String detail = AuditKeyDetail.of(keyText(ctx, key));
-        checkReferences(userId, ctx, Op.UPDATE, values, detail, path);
+        checkReferences(userId, ctx, Op.UPDATE, values, key, Map.of(), detail, path);
         finish(userId, ctx, Op.UPDATE, execute(ctx, Op.UPDATE, values, key), detail, path);
         return response(ctx);
     }

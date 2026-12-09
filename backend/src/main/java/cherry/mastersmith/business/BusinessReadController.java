@@ -31,12 +31,11 @@ import tools.jackson.databind.JsonNode;
 public class BusinessReadController {
 
     private final BusinessReadService service;
-    private final BusinessReadService.ReferenceDefinitions references;
+    private final ReferenceService references;
 
-    public BusinessReadController(BusinessReadService service,
-            org.springframework.beans.factory.ObjectProvider<BusinessReadService.ReferenceDefinitions> references) {
+    public BusinessReadController(BusinessReadService service, ReferenceService references) {
         this.service = service;
-        this.references = references.getIfAvailable();
+        this.references = references;
     }
 
     @PostMapping(path = "/api/tables/definition", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -47,6 +46,12 @@ public class BusinessReadController {
     @PostMapping(path = "/api/tables/rows/search", consumes = MediaType.APPLICATION_JSON_VALUE)
     public Map<String, Object> search(@AuthenticationPrincipal AuthenticatedUser me, @RequestBody JsonNode body) {
         return service.search(me.userId(), JsonBody.of(body).node());
+    }
+
+    @PostMapping(path = "/api/tables/reference/rows", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public Map<String, Object> referenceRows(@AuthenticationPrincipal AuthenticatedUser me,
+            @RequestBody JsonNode body) {
+        return references.rows(me.userId(), JsonBody.of(body).node());
     }
 
     @PostMapping(path = "/api/tables/rows/get", consumes = MediaType.APPLICATION_JSON_VALUE)

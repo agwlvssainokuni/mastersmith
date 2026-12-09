@@ -1,0 +1,214 @@
+version: 2
+menus: []
+schemas:
+  rf:
+    label: { ja: 参照, en: Ref }
+    tables:
+      customer:
+        label: { ja: customer, en: customer }
+        view: false
+        primaryKey: [id]
+        foreignKeys: []
+        columns:
+          id:
+            label: { ja: ID, en: ID }
+            dbType: { name: int4, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          name:
+            label: { ja: Name, en: Name }
+            dbType: { name: varchar, length: 40, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations: []
+          secret:
+            label: { ja: Secret, en: Secret }
+            dbType: { name: varchar, length: 10, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 3, sortable: true }
+            detail: { visible: true }
+            validations: []
+      category:
+        label: { ja: category, en: category }
+        view: false
+        primaryKey: [code]
+        foreignKeys: []
+        columns:
+          code:
+            label: { ja: Code, en: Code }
+            dbType: { name: varchar, length: 10, nullable: false }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          label:
+            label: { ja: Label, en: Label }
+            dbType: { name: varchar, length: 40, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations: []
+      tag:
+        label: { ja: tag, en: tag }
+        view: false
+        primaryKey: [id]
+        foreignKeys: []
+        columns:
+          id:
+            label: { ja: ID, en: ID }
+            dbType: { name: int4, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          val:
+            label: { ja: Val, en: Val }
+            dbType: { name: varchar, length: 10, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations: []
+          label:
+            label: { ja: Label, en: Label }
+            dbType: { name: varchar, length: 40, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 3, sortable: true }
+            detail: { visible: true }
+            validations: []
+      big:
+        label: { ja: big, en: big }
+        view: false
+        primaryKey: [id]
+        foreignKeys: []
+        columns:
+          id:
+            label: { ja: ID, en: ID }
+            dbType: { name: int4, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          name:
+            label: { ja: Name, en: Name }
+            dbType: { name: varchar, length: 40, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations: []
+      mid:
+        label: { ja: mid, en: mid }
+        view: false
+        primaryKey: [id]
+        foreignKeys: []
+        columns:
+          id:
+            label: { ja: ID, en: ID }
+            dbType: { name: int4, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          name:
+            label: { ja: Name, en: Name }
+            dbType: { name: varchar, length: 40, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations: []
+      orders:
+        label: { ja: orders, en: orders }
+        view: false
+        primaryKey: [id]
+        foreignKeys: []
+        columns:
+          id:
+            label: { ja: ID, en: ID }
+            dbType: { name: int4, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          customer_id:
+            label: { ja: Customer, en: Customer }
+            dbType: { name: int4, nullable: true }
+            formPart: lookup
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations: []
+            options: { source: LOOKUP, table: customer, valueColumn: id, labelColumn: name, lookupSearch: [ { column: name, operator: CONTAINS }, { column: id, operator: EQUALS }, { column: secret, operator: EQUALS } ], lookupList: [ { column: id, order: 1 }, { column: name, order: 2 } ] }
+          category:
+            label: { ja: Category, en: Category }
+            dbType: { name: varchar, length: 10, nullable: false }
+            formPart: select
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 3, sortable: true }
+            detail: { visible: true }
+            validations: [ { type: required, origin: DB } ]
+            options: { source: REFERENCE, table: category, valueColumn: code, labelColumn: label }
+          tag:
+            label: { ja: Tag, en: Tag }
+            dbType: { name: varchar, length: 10, nullable: true }
+            formPart: select
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 4, sortable: true }
+            detail: { visible: true }
+            validations: []
+            options: { source: REFERENCE, table: tag, valueColumn: val, labelColumn: label }
+          mid_id:
+            label: { ja: Mid, en: Mid }
+            dbType: { name: int4, nullable: true }
+            formPart: select
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 5, sortable: true }
+            detail: { visible: true }
+            validations: []
+            options: { source: REFERENCE, table: mid, valueColumn: id, labelColumn: name }
+          big_id:
+            label: { ja: Big, en: Big }
+            dbType: { name: int4, nullable: true }
+            formPart: select
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 6, sortable: true }
+            detail: { visible: true }
+            validations: []
+            options: { source: REFERENCE, table: big, valueColumn: id, labelColumn: name }
+      orders2:
+        label: { ja: orders2, en: orders2 }
+        view: false
+        primaryKey: [id]
+        foreignKeys: []
+        columns:
+          id:
+            label: { ja: ID, en: ID }
+            dbType: { name: int4, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          big_id:
+            label: { ja: Big, en: Big }
+            dbType: { name: int4, nullable: false }
+            formPart: select
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations: []
+            options: { source: REFERENCE, table: big, valueColumn: id, labelColumn: name }
