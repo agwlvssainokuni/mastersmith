@@ -390,7 +390,10 @@ class BusinessWritePostgresIT extends ApiTestBase {
         assertThat(code(check)).isEqualTo("BUSINESS_SAVE_REJECTED");
         assertThat(lastAudit().get("FAILURE_REASON")).isEqualTo("BUSINESS_SAVE_REJECTED");
         assertThat(scalar("SELECT amount FROM bw.emp WHERE id = " + id)).isNull();
-        assertThat(check.body()).doesNotContain("950").doesNotContain("amount_check");
+        // トレース ID（乱数の 16 進数）にたまたま 950 が入ることがあるため、外してから確かめる
+        assertThat(check.body().replaceAll("\"traceId\":\"[0-9a-f]+\"", ""))
+                .doesNotContain("950")
+                .doesNotContain("amount_check");
     }
 
     @Test
