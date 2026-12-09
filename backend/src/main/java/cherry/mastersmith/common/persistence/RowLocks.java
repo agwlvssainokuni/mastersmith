@@ -32,10 +32,13 @@ public class RowLocks {
     /** 行の排他の読み取りの待ちの上限（ミリ秒）。 */
     public static final int LOCK_TIMEOUT_MILLIS = 3000;
 
-    static final int H2_DEFAULT_LOCK_TIMEOUT_MILLIS = 2000;
-
-    /** PostgreSQL の接続ごとの待ちの上限（接続のたびに流す文と同じ値。IDB-033）。 */
-    static final String PG_CONNECTION_LOCK_TIMEOUT = "2s";
+    // 流す文は決まった文字だけ（値を外から受け取らない）。戻す値は、PostgreSQL は接続ごとの 2 秒（IDB-033）、H2 は既定の約 2 秒
+    private static final String PG_SET_LOCAL = "SET LOCAL lock_timeout = '3000ms'";
+    private static final String PG_RESTORE_LOCAL = "SET LOCAL lock_timeout = '2s'";
+    private static final String PG_SET = "SET lock_timeout = '3000ms'";
+    private static final String PG_RESTORE = "SET lock_timeout = '2s'";
+    private static final String H2_SET = "SET LOCK_TIMEOUT 3000";
+    private static final String H2_RESTORE = "SET LOCK_TIMEOUT 2000";
 
     private final JdbcTemplate jdbc;
     private final InternalDbKind kind;
@@ -54,34 +57,46 @@ public class RowLocks {
      */
     public <T> T withLockTimeout(Supplier<T> action) {
         if (kind == InternalDbKind.POSTGRESQL) {
-            String scope = TransactionSynchronizationManager.isActualTransactionActive() ? "SET LOCAL" : "SET";
-            return run(
-                    scope + " lock_timeout = '" + LOCK_TIMEOUT_MILLIS + "ms'",
-                    action,
-                    scope + " lock_timeout = '" + PG_CONNECTION_LOCK_TIMEOUT + "'");
+            if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                jdbc.execute(PG_SET_LOCAL);
+                return finish(action, Restore.PG_LOCAL);
+            }
+            jdbc.execute(PG_SET);
+            return finish(action, Restore.PG);
         }
         // H2 の既定の待ちの上限（約 2 秒）へ戻す
-        return run(
-                "SET LOCK_TIMEOUT " + LOCK_TIMEOUT_MILLIS,
-                action,
-                "SET LOCK_TIMEOUT " + H2_DEFAULT_LOCK_TIMEOUT_MILLIS);
+        jdbc.execute(H2_SET);
+        return finish(action, Restore.H2);
     }
 
-    private <T> T run(String override, Supplier<T> action, String restore) {
-        jdbc.execute(override);
+    private enum Restore {
+        PG_LOCAL,
+        PG,
+        H2
+    }
+
+    private void restore(Restore restore) {
+        switch (restore) {
+            case PG_LOCAL -> jdbc.execute(PG_RESTORE_LOCAL);
+            case PG -> jdbc.execute(PG_RESTORE);
+            case H2 -> jdbc.execute(H2_RESTORE);
+        }
+    }
+
+    private <T> T finish(Supplier<T> action, Restore restore) {
         T result;
         try {
             result = action.get();
         } catch (RuntimeException | Error e) {
             try {
-                jdbc.execute(restore);
+                restore(restore);
             } catch (RuntimeException restoreFailure) {
                 // 中断したトランザクションでは戻す文も失敗する。元の例外を優先する
                 e.addSuppressed(restoreFailure);
             }
             throw e;
         }
-        jdbc.execute(restore);
+        restore(restore);
         return result;
     }
 }
