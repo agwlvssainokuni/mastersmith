@@ -162,11 +162,11 @@ public class RoleTransferService {
         return inSlot(() -> {
             DslModel model = applied.model().orElseThrow(() -> new ApiException(ProblemCodes.DSL_NOT_APPLIED));
             TransferFile file = parsed(body, maxBytes);
-            return plan(file, model, applied.state().hash()).check();
+            return plan(file, model, applied.state().revisionId()).check();
         });
     }
 
-    private Plan plan(TransferFile file, DslModel model, String dslHash) {
+    private Plan plan(TransferFile file, DslModel model, String dslRevision) {
         List<TransferFile.FileRole> fileRoles = new ArrayList<>(file.roles());
         fileRoles.sort((a, b) -> TransferExporter.compare(a.key(), b.key()));
         Map<String, Named> matched = new LinkedHashMap<>();
@@ -229,15 +229,15 @@ public class RoleTransferService {
                 .filter(r -> !touched.contains(r.id()))
                 .map(Named::name)
                 .toList();
-        String fingerprint = fingerprint(result, dslHash);
+        String fingerprint = fingerprint(result, dslRevision);
         return new Plan(new TransferCheck(fingerprint, result, untouched), fileRoles, matched);
     }
 
     /** 指紋（ROLE-095）。項目は長さを前に付けてつなぎ、区切りが別の並びと同じにならないようにする。 */
-    static String fingerprint(List<TransferRole> roles, String dslHash) {
+    static String fingerprint(List<TransferRole> roles, String dslRevision) {
         StringBuilder sb = new StringBuilder();
         field(sb, "DSL");
-        field(sb, dslHash);
+        field(sb, dslRevision);
         for (TransferRole r : roles) {
             field(sb, "ROLE");
             field(sb, r.name());
@@ -302,7 +302,7 @@ public class RoleTransferService {
                     DslModel now2 = applied.model()
                             .orElseThrow(() -> new TransferFailure(
                                     AuditFailureReason.DSL_NOT_APPLIED, ProblemCodes.DSL_NOT_APPLIED, List.of()));
-                    Plan plan = plan(file, now2, applied.state().hash());
+                    Plan plan = plan(file, now2, applied.state().revisionId());
                     planHolder[0] = plan;
                     if (!plan.check().fingerprint().equals(fingerprint)) {
                         throw new TransferFailure(

@@ -265,11 +265,12 @@ public final class TransferParser {
             }
             main = main(node.get("main"), DslPointers.child(pointer, "main"));
         } else {
-            main = main(node, pointer);
+            // 値の無いカラム（null）は誤り1件にする
             if (node == null || node.isNull()) {
                 error("INVALID_VALUE", pointer);
                 return;
             }
+            main = main(node, pointer);
         }
         if (main != null) {
             settings.put(target, new Setting(main, null, null));

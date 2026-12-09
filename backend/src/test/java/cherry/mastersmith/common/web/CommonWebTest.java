@@ -71,7 +71,8 @@ class CommonWebTest {
         assertThat(body.field("missing").kind()).isEqualTo(JsonBody.Kind.MISSING);
         assertThat(body.field("s").toString()).doesNotContain("x\"");
         assertThat(body.longField("n")).isEqualTo(1L);
-        assertThat(body.longField("l")).isEqualTo(12L);
+        // 数字の文字列も整数でない値として扱う（ROLE-003）
+        assertThatThrownBy(() -> body.longField("l")).isInstanceOf(ApiException.class);
         assertThat(body.longField("z")).isNull();
         assertThat(body.textField("b")).isEqualTo("true");
         assertThat(body.textField("z")).isNull();

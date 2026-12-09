@@ -112,6 +112,8 @@ public class RoleService {
     public void rename(long actorId, long roleId, String name) {
         String key = NameRules.key(name);
         Instant now = clock.instant();
+        // 排他して読んだ今の名前（同時の変更で一意の制約に当たったときの監査の before に使う）
+        String[] before = new String[1];
         try {
             operations.run(actorId, ProblemCodes.ROLE_BUSY, () -> {
                 Named role = RoleOperations.locked(ProblemCodes.ROLE_BUSY, () -> repository.lockRole(roleId))
@@ -137,6 +139,7 @@ public class RoleService {
                                     detail("before", role.name(), "after", name)),
                             ProblemCodes.ROLE_NAME_DUPLICATE);
                 }
+                before[0] = role.name();
                 repository.renameRole(roleId, name, key, now);
                 audit.record(
                         actorId,
@@ -151,7 +154,7 @@ public class RoleService {
                                 AuditEventType.ROLE_RENAMED,
                                 AuditFailureReason.ROLE_NAME_DUPLICATE,
                                 roleId,
-                                detail("after", name)));
+                                detail("before", before[0], "after", name)));
                 throw new ApiException(ProblemCodes.ROLE_NAME_DUPLICATE);
             }
             throw e;

@@ -79,7 +79,7 @@ public final class JsonBody {
         return new Field(Kind.OTHER, null);
     }
 
-    /** 整数の項目。無い・null なら null。整数でない値は 400 MALFORMED_REQUEST（本文の読み取りの誤り）。 */
+    /** 整数の項目。無い・null なら null。整数でない値（数字の文字列・小数を含む）は 400 MALFORMED_REQUEST（ROLE-003）。 */
     public Long longField(String name) {
         JsonNode value = node.get(name);
         if (value == null || value.isNull() || value.isMissingNode()) {
@@ -87,9 +87,6 @@ public final class JsonBody {
         }
         if (value.isIntegralNumber() && value.canConvertToLong()) {
             return value.asLong();
-        }
-        if (value.isString() && value.asString().matches("-?[0-9]{1,18}")) {
-            return Long.parseLong(value.asString());
         }
         throw new ApiException(ProblemCodes.MALFORMED_REQUEST);
     }

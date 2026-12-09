@@ -26,10 +26,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class AppliedDsl {
 
-    /** 適用中の状態。 */
-    public record State(DslModel model, String hash, boolean unreadable, int prunedMenuItems) {}
+    /** 適用中の状態。revisionId は適用の版の識別（中身が同じでも適用し直すと変わる。ROLE-095）。 */
+    public record State(DslModel model, String hash, boolean unreadable, int prunedMenuItems, String revisionId) {}
 
-    private final AtomicReference<State> state = new AtomicReference<>(new State(null, null, false, 0));
+    private final AtomicReference<State> state = new AtomicReference<>(new State(null, null, false, 0, null));
 
     /** 今の状態。 */
     public State state() {

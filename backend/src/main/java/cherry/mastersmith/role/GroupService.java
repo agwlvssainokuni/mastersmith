@@ -131,6 +131,8 @@ public class GroupService {
     public void rename(long actorId, long groupId, String name) {
         String key = NameRules.key(name);
         Instant now = clock.instant();
+        // 排他して読んだ今の名前（同時の変更で一意の制約に当たったときの監査の before に使う）
+        String[] before = new String[1];
         try {
             operations.run(actorId, ProblemCodes.GROUP_BUSY, () -> {
                 Named group = lockGroup(groupId, AuditEventType.GROUP_RENAMED, null);
@@ -155,6 +157,7 @@ public class GroupService {
                                     detail("before", group.name(), "after", name)),
                             ProblemCodes.GROUP_NAME_DUPLICATE);
                 }
+                before[0] = group.name();
                 repository.renameGroup(groupId, name, key, now);
                 audit.record(
                         actorId,
@@ -175,7 +178,7 @@ public class GroupService {
                                 AuditFailureReason.GROUP_NAME_DUPLICATE,
                                 groupId,
                                 null,
-                                detail("after", name)));
+                                detail("before", before[0], "after", name)));
                 throw new ApiException(ProblemCodes.GROUP_NAME_DUPLICATE);
             }
             throw e;

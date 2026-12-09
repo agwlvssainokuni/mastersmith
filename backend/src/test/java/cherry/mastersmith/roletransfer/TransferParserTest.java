@@ -68,6 +68,15 @@ class TransferParserTest {
     }
 
     @Test
+    void nullColumnIsOneError() {
+        for (String value : new String[] {"", " null", " ~"}) {
+            assertThat(reasons("version: 1\nroles:\n  a:\n    schemas:\n      s:\n        tables:\n          t:\n"
+                            + "            columns:\n              PRICE:" + value + "\n"))
+                    .isEqualTo("[INVALID_VALUE]");
+        }
+    }
+
+    @Test
     void rejectsTooLarge() {
         assertThat(TransferParser.parse("version: 1\nroles: {}\n".getBytes(StandardCharsets.UTF_8), 5))
                 .isInstanceOf(TransferParser.TooLarge.class);

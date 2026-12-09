@@ -319,7 +319,7 @@ public class DslManageService {
             metrics.record("apply", "rejected", start, null, null);
             throw new ApiException(ProblemCodes.DSL_PREVIEW_CHANGED);
         }
-        applied.replace(new AppliedDsl.State(result.model(), result.hash(), false, 0));
+        applied.replace(new AppliedDsl.State(result.model(), result.hash(), false, 0, revisionId.toString()));
         metrics.record("apply", "success", start, result.hash(), appliedRow.source());
         return status();
     }

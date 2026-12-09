@@ -125,6 +125,18 @@ class RoleTransferIT extends ApiTestBase {
         assertThat((String) audit.get("DETAIL")).contains("fileSha256");
     }
 
+    /** 確かめの後に DSL を適用し直すと、中身が同じでも指紋が変わる（ROLE-095 AC3）。 */
+    @Test
+    void reapplyingSameDslMakesFingerprintStale() {
+        String file = "version: 1\nroles:\n  新しい:\n    schemas:\n      sales: {main: READ}\n";
+        JsonNode check = json(yaml("/api/admin/role-transfer/check", file, null));
+        dsl.apply(TestDsl.sample());
+        HttpResponse<String> stale = yaml(
+                "/api/admin/role-transfer/apply", file, check.get("fingerprint").asString());
+        assertThat(stale.statusCode()).isEqualTo(409);
+        assertThat(json(stale).get("code").asString()).isEqualTo("ROLE_TRANSFER_STALE");
+    }
+
     @Test
     void rejectsBadRequests() {
         assertThat(fieldErrors(yaml("/api/admin/role-transfer/apply", "version: 1\nroles: {}\n", null)))

@@ -52,7 +52,7 @@ public class DslStartupLoader implements SmartInitializingSingleton {
     public void reload() {
         var current = repository.findCurrent(true);
         if (current.isEmpty()) {
-            applied.replace(new AppliedDsl.State(null, null, false, 0));
+            applied.replace(new AppliedDsl.State(null, null, false, 0, null));
             return;
         }
         var revision = current.get();
@@ -69,7 +69,8 @@ public class DslStartupLoader implements SmartInitializingSingleton {
                     .addKeyValue("dsl.revisionId", revision.revisionId().toString())
                     .addKeyValue("dsl.errorKinds", String.join(",", kinds))
                     .log();
-            applied.replace(new AppliedDsl.State(null, revision.dslHash(), true, 0));
+            applied.replace(new AppliedDsl.State(
+                    null, revision.dslHash(), true, 0, revision.revisionId().toString()));
             return;
         }
         if (result.prunedMenuItems() > 0) {
@@ -80,6 +81,11 @@ public class DslStartupLoader implements SmartInitializingSingleton {
                     .addKeyValue("dsl.menuDepthLimit", 5)
                     .log();
         }
-        applied.replace(new AppliedDsl.State(result.model(), revision.dslHash(), false, result.prunedMenuItems()));
+        applied.replace(new AppliedDsl.State(
+                result.model(),
+                revision.dslHash(),
+                false,
+                result.prunedMenuItems(),
+                revision.revisionId().toString()));
     }
 }

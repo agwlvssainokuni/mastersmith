@@ -109,7 +109,13 @@ public class InitialAdminInitializer implements SmartInitializingSingleton {
                     .log();
             return;
         }
-        Optional<UserRecord> existing = users.findByEmail(email);
+        Optional<UserRecord> existing;
+        try {
+            existing = users.findByEmail(email);
+        } catch (RuntimeException e) {
+            failed("初期管理者を確かめられませんでした", email, e);
+            return;
+        }
         if (existing.isEmpty()) {
             create(email, password);
         } else {
@@ -117,12 +123,20 @@ public class InitialAdminInitializer implements SmartInitializingSingleton {
         }
     }
 
+    /** どの場合も起動は続ける（AUTH-082）。伏せ字のメールアドレスと例外のクラスの名前だけを出す。 */
+    private static void failed(String message, String email, RuntimeException e) {
+        log.atError()
+                .setMessage(message)
+                .addKeyValue("maskedEmail", EmailAddresses.mask(email))
+                .addKeyValue("exceptionType", e.getClass().getName())
+                .log();
+    }
+
     private void create(String email, String password) {
         Instant now = clock.instant();
         String hash = hasher.hash(password);
-        Long userId;
         try {
-            userId = tx.execute(status -> {
+            tx.execute(status -> {
                 long id = users.insert(email, hash, true, now, "ja", "system", "md", email);
                 attempts.ensure(id);
                 audit.record(AuditEvent.builder(AuditEventType.INITIAL_ADMIN_CREATED, AuditResult.SUCCESS)
@@ -138,12 +152,13 @@ public class InitialAdminInitializer implements SmartInitializingSingleton {
                         .log();
                 return;
             }
-            throw e;
+            failed("初期管理者を作れませんでした", email, e);
+            return;
         }
+        // 出すのは伏せ字のメールアドレスだけ（AUTH-084）
         log.atInfo()
                 .setMessage("初期管理者を作りました")
                 .addKeyValue("maskedEmail", EmailAddresses.mask(email))
-                .addKeyValue("userId", userId)
                 .log();
     }
 
