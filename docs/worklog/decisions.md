@@ -22,3 +22,6 @@
 | 2026-12-09 | 応答の秒の端数を列情報の桁でそろえるのは DATETIME・DATETIME_TZ だけにし、TIME・TIME_TZ は値の桁のまま出す。MySQL はドライバーが桁を返さないため DSL の型の桁（無ければ DB の文字の桁）を使う | 仕様の例（PostgreSQL の timetz は `10:00:00+05:45`）と、列情報が timetz に桁 6 を返すことの食い違いを、例に合わせて解く |
 | 2026-12-09 | 選択肢の無い真偽値の検索の選択肢のラベルは「はい／いいえ」「Yes／No」にする | 仕様にラベルの文言が無いため |
 | 2026-12-09 | PostgreSQL の対象DB の接続は `stringtype=unspecified` にする（uuid などの列と文字の値を比べるため）。MySQL は `connectionTimeZone=UTC` で時点を変換させない | 完全一致に使える OTHER の検索、UTC の時点の読み書き（BIZ-076） |
+| 2026-12-09 | 画面の文言の鍵と値は、仕様に書かれた文言を使って新しく作る（元の資源ファイルは見ない） | 原則としてソースを見ない方針。付録 A は鍵の頭と置き場だけを示し、全部の値は元のソースにしかない |
+| 2026-12-09 | 画面は React 19.3・react-router 8.5・Vite 8.4・TypeScript 7.0・Vitest 5.1（最新）で作る。道の振り分けは1つの関数（decideRoute）で行い、未保存の確かめに react-router の useBlocker を使う | 依存は極力最新の方針。UI-023 の振り分けを1か所にまとめる |
+| 2026-12-09 | favicon.ico は rsvg-convert で作った 16・32・48px の PNG を詰める（`frontend/scripts/make-favicon.py`） | 手元で作り直せるようにする |

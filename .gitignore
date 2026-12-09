@@ -42,3 +42,6 @@ dist
 .vscode/*
 !.vscode/extensions.json
 .DS_Store
+
+# TypeScript の増分ビルドの記録
+*.tsbuildinfo
