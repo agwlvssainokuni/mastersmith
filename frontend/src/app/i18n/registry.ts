@@ -15,12 +15,21 @@
  */
 
 import { authMessages } from '../../features/auth/messages'
+import { myPermissionsMessages } from '../../features/mypermissions/messages'
+import { preferencesMessages } from '../../features/preferences/messages'
+import { registrationMessages } from '../../features/registration/messages'
 import { en } from './messages/en'
 import { ja } from './messages/ja'
 import type { Language, Messages } from './types'
 
 /** 骨組みと機能の文言を言語ごとにまとめる。 */
-const sources: { ja: Messages; en: Messages }[] = [{ ja, en }, authMessages]
+const sources: { ja: Messages; en: Messages }[] = [
+  { ja, en },
+  authMessages,
+  registrationMessages,
+  preferencesMessages,
+  myPermissionsMessages,
+]
 
 export function registerMessages(source: { ja: Messages; en: Messages }) {
   sources.push(source)

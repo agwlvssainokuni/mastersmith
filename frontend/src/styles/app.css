@@ -123,3 +123,91 @@ body {
   overflow-x: auto;
   max-width: 100%;
 }
+
+.ms-help {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875em;
+}
+
+.ms-narrow-form {
+  max-width: 36rem;
+}
+
+.ms-register {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem;
+}
+
+.ms-split {
+  display: grid;
+  grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 767.98px) {
+  .ms-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ms-split-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.ms-tree ul {
+  list-style: none;
+  margin: 0;
+  padding-left: 1rem;
+}
+
+.ms-tree > ul {
+  padding-left: 0;
+}
+
+.ms-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.ms-tree-toggle,
+.ms-tree-label {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0.25rem;
+  text-align: left;
+}
+
+.ms-tree-spacer {
+  display: inline-block;
+  width: 1.5rem;
+}
+
+.ms-tree-label[aria-current='true'] {
+  font-weight: 700;
+  color: var(--color-primary-emphasis-text);
+  text-decoration: underline;
+}
+
+.ms-simple-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.ms-simple-table th,
+.ms-simple-table td {
+  border-bottom: 1px solid currentColor;
+  padding: 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}

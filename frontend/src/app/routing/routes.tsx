@@ -18,6 +18,10 @@ import type { ComponentType } from 'react'
 import { LoginPage } from '../../features/auth/LoginPage'
 import { LogoutPage } from '../../features/auth/LogoutPage'
 import { HomePage } from '../../features/home/HomePage'
+import { MyPermissionsPage } from '../../features/mypermissions/MyPermissionsPage'
+import { PasswordPage } from '../../features/preferences/PasswordPage'
+import { PreferencesPage } from '../../features/preferences/PreferencesPage'
+import { RegistrationPage } from '../../features/registration/RegistrationPage'
 import type { RouteSpec } from './decideRoute'
 
 export interface AppRoute extends RouteSpec {
@@ -28,7 +32,11 @@ export interface AppRoute extends RouteSpec {
 export const routes: AppRoute[] = [
   { pattern: '/login', access: 'public', placement: 'standalone', component: LoginPage },
   { pattern: '/logout', access: 'auth', placement: 'standalone', component: LogoutPage },
+  { pattern: '/register', access: 'public', placement: 'standalone', component: RegistrationPage },
   { pattern: '/', access: 'auth', placement: 'shell', component: HomePage },
+  { pattern: '/me/preferences', access: 'auth', placement: 'shell', component: PreferencesPage },
+  { pattern: '/me/password', access: 'auth', placement: 'shell', component: PasswordPage },
+  { pattern: '/me/permissions', access: 'auth', placement: 'shell', component: MyPermissionsPage },
 ]
 
 export function addRoutes(more: AppRoute[]) {
