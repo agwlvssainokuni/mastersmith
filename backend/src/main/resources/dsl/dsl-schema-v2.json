@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MasterSmith DSL（書式の版 2）",
+  "description": "MasterSmith の DSL（YAML）の書式。どの対応表も、ここに無い項目を許さない。版の値（version）はアプリが検証の前に確かめる（対応する版は 2）。スキーマはちょうど1つ（アプリが意味の検証で確かめる）。メニューの深さは 5 段まで（アプリが意味の検証で確かめる）。",
+  "type": "object",
+  "required": ["version", "menus", "schemas"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "description": "書式の版（必須。2 だけを受け付ける）。",
+      "type": "integer",
+      "const": 2
+    },
+    "menus": {
+      "description": "最上位のメニュー（N 階層）。",
+      "type": "array",
+      "items": { "$ref": "#/$defs/menuItem" }
+    },
+    "schemas": {
+      "description": "スキーマ。キーはスキーマ名（対象DB の設定のスキーマ名）。中身はちょうど1つ。",
+      "type": "object",
+      "propertyNames": { "minLength": 1 },
+      "additionalProperties": { "$ref": "#/$defs/schema" }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "positiveCount": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "displayName": {
+      "description": "表示名。ja・en とも必須（空の文字列は未設定として扱う）。",
+      "type": "object",
+      "required": ["ja", "en"],
+      "additionalProperties": false,
+      "properties": {
+        "ja": { "type": "string" },
+        "en": { "type": "string" }
+      }
+    },
+    "searchOperator": {
+      "description": "検索の比べ方。CONTAINS（部分一致）は LIKE '%…%' で、MySQL・MariaDB・PostgreSQL のどれでも通常の索引が効かず、1回の検索（件数とページの2つの問い合わせ）で表の全部を2回読む。行が多い表の文字のカラムには、CONTAINS でなく EQUALS（完全一致）にするか、search.enabled を false にする。",
+      "enum": ["EQUALS", "CONTAINS", "RANGE", "CHOICE", "IN"]
+    },
+    "schema": {
+      "description": "スキーマ1つ。",
+      "type": "object",
+      "required": ["label", "tables"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "$ref": "#/$defs/displayName" },
+        "tables": {
+          "description": "テーブル・ビュー。キーは物理名（このスキーマの中で一意）。0 件を許す。",
+          "type": "object",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/table" }
+        }
+      }
+    },
+    "menuItem": {
+      "description": "メニューの項目。テーブルに紐付く項目か、子を持つまとまり。",
+      "type": "object",
+      "required": ["label"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "$ref": "#/$defs/displayName" },
+        "icon": { "type": ["string", "null"] },
+        "table": {
+          "description": "紐付くテーブル（スキーマ名とテーブル名の組。無ければ null）。",
+          "type": ["object", "null"],
+          "required": ["schema", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "schema": { "$ref": "#/$defs/name" },
+            "name": { "$ref": "#/$defs/name" }
+          }
+        },
+        "items": {
+          "type": ["array", "null"],
+          "items": { "$ref": "#/$defs/menuItem" }
+        }
+      }
+    },
+    "table": {
+      "description": "テーブルまたはビュー1つ。",
+      "type": "object",
+      "required": ["label", "view", "primaryKey", "foreignKeys", "columns"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "$ref": "#/$defs/displayName" },
+        "view": { "type": "boolean" },
+        "primaryKey": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/name" }
+        },
+        "foreignKeys": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/foreignKey" }
+        },
+        "columns": {
+          "description": "カラム。キーは物理名。1件以上。",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/column" }
+        }
+      }
+    },
+    "foreignKey": {
+      "type": "object",
+      "required": ["columns", "referencedTable", "referencedColumns"],
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/name" }
+        },
+        "referencedTable": {
+          "description": "参照の先のテーブル名（同じスキーマの中）。",
+          "$ref": "#/$defs/name"
+        },
+        "referencedColumns": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/name" }
+        }
+      }
+    },
+    "column": {
+      "description": "カラム1つ。",
+      "type": "object",
+      "required": ["label", "dbType", "formPart", "search", "list", "detail", "validations"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "$ref": "#/$defs/displayName" },
+        "dbType": { "$ref": "#/$defs/dbType" },
+        "formPart": {
+          "enum": [
+            "text",
+            "textarea",
+            "checkbox",
+            "switch",
+            "radio",
+            "select",
+            "date",
+            "datetime",
+            "number",
+            "password",
+            "lookup"
+          ]
+        },
+        "search": { "$ref": "#/$defs/search" },
+        "list": { "$ref": "#/$defs/list" },
+        "detail": { "$ref": "#/$defs/detail" },
+        "validations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/validation" }
+        },
+        "options": { "$ref": "#/$defs/options" }
+      }
+    },
+    "dbType": {
+      "description": "カラムの DB 上の型。値の範囲の判定（書き込みの値の検査）は、ここの名前を読む。",
+      "type": "object",
+      "required": ["name", "nullable"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "DB 上の型の名前（例: varchar・int4・decimal）。MySQL・MariaDB の符号なしの整数は、名前に unsigned を付けて int unsigned・bigint unsigned・tinyint unsigned・smallint unsigned・mediumint unsigned のように書く。unsigned を含む名前は 0 以上でその型の符号なしの上限までを受け付け、含まない名前は従来どおり符号つきの下限から符号なしの上限までを受け付ける（符号なしの列の名前を int のままにした既存の DSL を壊さないため）。PostgreSQL には符号なしの型が無く、付けない。",
+          "$ref": "#/$defs/name"
+        },
+        "length": { "type": ["integer", "null"], "minimum": 0, "maximum": 2147483647 },
+        "precision": { "type": ["integer", "null"], "minimum": 0, "maximum": 2147483647 },
+        "scale": { "type": ["integer", "null"], "minimum": 0, "maximum": 2147483647 },
+        "nullable": { "type": "boolean" }
+      }
+    },
+    "search": {
+      "description": "検索の項目の設定。operator が CONTAINS（部分一致）のカラムは、索引が効かず表の全部を読む（searchOperator の説明を参照）。行が多い表では enabled を false にするか、operator を EQUALS にする。",
+      "type": "object",
+      "required": ["enabled", "collapsed"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "operator": { "enum": ["EQUALS", "CONTAINS", "RANGE", "CHOICE", "IN", null] },
+        "default": { "type": ["string", "null"] },
+        "collapsed": { "type": "boolean" }
+      },
+      "if": { "properties": { "enabled": { "const": true } } },
+      "then": {
+        "required": ["operator"],
+        "properties": { "operator": { "$ref": "#/$defs/searchOperator" } }
+      }
+    },
+    "list": {
+      "type": "object",
+      "required": ["visible", "sortable"],
+      "additionalProperties": false,
+      "properties": {
+        "visible": { "type": "boolean" },
+        "order": { "type": ["integer", "null"], "minimum": 1, "maximum": 2147483647 },
+        "width": { "type": ["integer", "null"], "minimum": 1, "maximum": 2147483647 },
+        "sortable": { "type": "boolean" },
+        "defaultSort": { "enum": ["ASC", "DESC", null] },
+        "format": {
+          "enum": ["DATE", "DATETIME", "TIME", "NUMBER_GROUPED", "BOOLEAN_YES_NO", "BOOLEAN_ON_OFF", null]
+        }
+      },
+      "if": { "properties": { "visible": { "const": true } } },
+      "then": {
+        "required": ["order"],
+        "properties": { "order": { "$ref": "#/$defs/positiveCount" } }
+      }
+    },
+    "detail": {
+      "type": "object",
+      "required": ["visible"],
+      "additionalProperties": false,
+      "properties": {
+        "visible": { "type": "boolean" }
+      }
+    },
+    "validation": {
+      "type": "object",
+      "required": ["type", "origin"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["required", "minLength", "maxLength", "min", "max", "pattern", "unique"] },
+        "value": { "type": ["integer", "number", "string"] },
+        "origin": { "enum": ["DB", "MANUAL"] },
+        "message": {
+          "type": ["object", "null"],
+          "required": ["ja", "en"],
+          "additionalProperties": false,
+          "properties": {
+            "ja": { "type": "string" },
+            "en": { "type": "string" }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "enum": ["minLength", "maxLength"] } } },
+          "then": { "required": ["value"], "properties": { "value": { "$ref": "#/$defs/count" } } }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["min", "max"] } } },
+          "then": { "required": ["value"], "properties": { "value": { "type": "number" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "pattern" } } },
+          "then": { "required": ["value"], "properties": { "value": { "type": "string" } } }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["required", "unique"] } } },
+          "then": { "not": { "required": ["value"] } }
+        }
+      ]
+    },
+    "options": {
+      "description": "選択肢の出どころ（null は「無い」）。",
+      "type": ["object", "null"],
+      "required": ["source"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "enum": ["FIXED", "REFERENCE", "LOOKUP"] },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["value", "label"],
+            "additionalProperties": false,
+            "properties": {
+              "value": { "type": "string" },
+              "label": { "$ref": "#/$defs/displayName" }
+            }
+          }
+        },
+        "table": { "$ref": "#/$defs/name" },
+        "valueColumn": { "$ref": "#/$defs/name" },
+        "labelColumn": { "$ref": "#/$defs/name" },
+        "lookupSearch": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["column", "operator"],
+            "additionalProperties": false,
+            "properties": {
+              "column": { "$ref": "#/$defs/name" },
+              "operator": { "$ref": "#/$defs/searchOperator" }
+            }
+          }
+        },
+        "lookupList": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["column", "order"],
+            "additionalProperties": false,
+            "properties": {
+              "column": { "$ref": "#/$defs/name" },
+              "order": { "$ref": "#/$defs/positiveCount" }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "source": { "const": "FIXED" } } },
+          "then": { "required": ["items"] }
+        },
+        {
+          "if": { "properties": { "source": { "const": "REFERENCE" } } },
+          "then": { "required": ["table", "valueColumn", "labelColumn"] }
+        },
+        {
+          "if": { "properties": { "source": { "const": "LOOKUP" } } },
+          "then": { "required": ["table", "valueColumn", "lookupSearch", "lookupList"] }
+        }
+      ]
+    }
+  }
+}
