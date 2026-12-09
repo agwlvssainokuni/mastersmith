@@ -77,6 +77,15 @@ public final class YamlTreeReader {
         }
     }
 
+    /** 読み込みの上限。 */
+    public record Limits(int maxBytes, int maxLineCodePoints, int maxDepth, int maxCollectionAliases,
+            int maxExpandedNodes) {
+
+        /** DSL の上限（DSL-020）。 */
+        public static final Limits DSL = new Limits(DslLimits.MAX_BYTES, DslLimits.MAX_LINE_CODE_POINTS,
+                DslLimits.MAX_DEPTH, DslLimits.MAX_COLLECTION_ALIASES, DslLimits.MAX_EXPANDED_NODES);
+    }
+
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
     private static final Resolver RESOLVER = new Resolver();
 
@@ -84,14 +93,19 @@ public final class YamlTreeReader {
 
     /** 大きさ → 文字コード → 1行の長さ → YAML の読み込み、の順に確かめて木を作る。 */
     public static YamlDocument read(byte[] bytes) throws ReadFailure {
-        if (bytes.length > DslLimits.MAX_BYTES) {
-            throw fail(DslErrorKind.SIZE_LIMIT, null, null, "dsl.limit.size", Integer.toString(DslLimits.MAX_BYTES));
+        return read(bytes, Limits.DSL);
+    }
+
+    /** 上限を指定して読む。 */
+    public static YamlDocument read(byte[] bytes, Limits limits) throws ReadFailure {
+        if (bytes.length > limits.maxBytes()) {
+            throw fail(DslErrorKind.SIZE_LIMIT, null, null, "dsl.limit.size", Integer.toString(limits.maxBytes()));
         }
         String text = decode(bytes);
-        checkLineLength(text);
-        List<Event> events = parse(text);
-        Structure structure = analyze(events);
-        return new Builder(events, structure).build();
+        checkLineLength(text, limits.maxLineCodePoints());
+        List<Event> events = parse(text, limits);
+        Structure structure = analyze(events, limits);
+        return new Builder(events, structure, limits.maxExpandedNodes()).build();
     }
 
     private static ReadFailure fail(DslErrorKind kind, Mark mark, String pointer, String key, String... args) {
@@ -114,7 +128,7 @@ public final class YamlTreeReader {
         }
     }
 
-    private static void checkLineLength(String text) throws ReadFailure {
+    private static void checkLineLength(String text, int max) throws ReadFailure {
         int line = 1;
         int count = 0;
         int i = 0;
@@ -131,19 +145,19 @@ public final class YamlTreeReader {
             }
             int cp = text.codePointAt(i);
             count++;
-            if (count > DslLimits.MAX_LINE_CODE_POINTS) {
-                throw new ReadFailure(new DslError(DslErrorKind.SIZE_LIMIT, line, DslLimits.MAX_LINE_CODE_POINTS + 1,
-                        null, "dsl.limit.line", List.of(Integer.toString(DslLimits.MAX_LINE_CODE_POINTS))));
+            if (count > max) {
+                throw new ReadFailure(new DslError(DslErrorKind.SIZE_LIMIT, line, max + 1,
+                        null, "dsl.limit.line", List.of(Integer.toString(max))));
             }
             i += Character.charCount(cp);
         }
     }
 
-    private static List<Event> parse(String text) throws ReadFailure {
+    private static List<Event> parse(String text, Limits limits) throws ReadFailure {
         LoaderOptions options = new LoaderOptions();
-        options.setCodePointLimit(DslLimits.MAX_BYTES + 1);
-        options.setMaxAliasesForCollections(DslLimits.MAX_COLLECTION_ALIASES);
-        options.setNestingDepthLimit(DslLimits.MAX_DEPTH);
+        options.setCodePointLimit(limits.maxBytes() + 1);
+        options.setMaxAliasesForCollections(Math.max(limits.maxCollectionAliases(), 1));
+        options.setNestingDepthLimit(limits.maxDepth());
         options.setAllowDuplicateKeys(false);
         options.setAllowRecursiveKeys(false);
         options.setProcessComments(false);
@@ -189,7 +203,7 @@ public final class YamlTreeReader {
         }
     }
 
-    private static Structure analyze(List<Event> events) throws ReadFailure {
+    private static Structure analyze(List<Event> events, Limits limits) throws ReadFailure {
         Structure s = new Structure();
         Map<String, Integer> anchors = new HashMap<>();
         Map<Integer, Boolean> isCollection = new HashMap<>();
@@ -236,9 +250,9 @@ public final class YamlTreeReader {
                 boolean collection = Boolean.TRUE.equals(isCollection.get(target));
                 if (collection) {
                     collectionAliases++;
-                    if (collectionAliases > DslLimits.MAX_COLLECTION_ALIASES) {
+                    if (collectionAliases > limits.maxCollectionAliases()) {
                         throw fail(DslErrorKind.ALIAS_LIMIT, event.getStartMark(), null, "dsl.limit.alias",
-                                Integer.toString(DslLimits.MAX_COLLECTION_ALIASES));
+                                Integer.toString(limits.maxCollectionAliases()));
                     }
                 }
                 if (isKey) {
@@ -270,9 +284,9 @@ public final class YamlTreeReader {
                 throw fail(DslErrorKind.SYNTAX, event.getStartMark(), pointerOrNull(parent.pointer),
                         "dsl.yaml.keyNotScalar");
             }
-            if (stack.size() + 1 > DslLimits.MAX_DEPTH) {
+            if (stack.size() + 1 > limits.maxDepth()) {
                 throw fail(DslErrorKind.DEPTH_LIMIT, event.getStartMark(), null, "dsl.limit.depth",
-                        Integer.toString(DslLimits.MAX_DEPTH));
+                        Integer.toString(limits.maxDepth()));
             }
             if (anchor != null) {
                 anchors.put(anchor, i);
@@ -308,11 +322,13 @@ public final class YamlTreeReader {
         private final Structure s;
         private final Map<Integer, Long> sizes = new HashMap<>();
         private final Map<String, int[]> positions = new HashMap<>();
+        private final int maxNodes;
         private long count;
 
-        Builder(List<Event> events, Structure s) {
+        Builder(List<Event> events, Structure s, int maxNodes) {
             this.events = events;
             this.s = s;
+            this.maxNodes = maxNodes;
         }
 
         YamlDocument build() throws ReadFailure {
@@ -340,9 +356,9 @@ public final class YamlTreeReader {
 
         private void add(long n, int index, Mark override) throws ReadFailure {
             count += n;
-            if (count > DslLimits.MAX_EXPANDED_NODES) {
+            if (count > maxNodes) {
                 throw fail(DslErrorKind.ALIAS_LIMIT, markAt(index, override), null, "dsl.limit.expandedNodes",
-                        Integer.toString(DslLimits.MAX_EXPANDED_NODES));
+                        Integer.toString(maxNodes));
             }
         }
 
@@ -376,7 +392,7 @@ public final class YamlTreeReader {
                 }
                 key = !key || !mapping;
                 i = next(i);
-                if (total > DslLimits.MAX_EXPANDED_NODES) {
+                if (total > maxNodes) {
                     break;
                 }
             }

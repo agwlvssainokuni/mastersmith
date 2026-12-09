@@ -50,7 +50,6 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(RequestBodyLimitFilter.class);
 
-    static final long ROLE_TRANSFER_LIMIT = 5_242_880L;
     static final long TABLE_READ_LIMIT = 65_536L;
     static final long TABLE_WRITE_LIMIT = 4_194_304L;
 
@@ -66,16 +65,22 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
 
     private final long defaultLimit;
     private final long dslLimit;
+    private final long roleTransferLimit;
     private final ProblemResponder responder;
     private final List<RequestBodyRejectionListener> listeners;
 
     public RequestBodyLimitFilter(
             long defaultLimit,
             long dslLimit,
+            long roleTransferLimit,
             ProblemResponder responder,
             List<RequestBodyRejectionListener> listeners) {
+        if (roleTransferLimit < 1) {
+            throw new IllegalArgumentException("mastersmith.role-transfer.max-bytes must be at least 1");
+        }
         this.defaultLimit = defaultLimit;
         this.dslLimit = dslLimit;
+        this.roleTransferLimit = roleTransferLimit;
         this.responder = responder;
         this.listeners = List.copyOf(listeners);
     }
@@ -87,7 +92,7 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
                 return new Limit(dslLimit, ProblemCodes.DSL_TOO_LARGE);
             }
             if ("/api/admin/role-transfer/check".equals(path) || "/api/admin/role-transfer/apply".equals(path)) {
-                return new Limit(ROLE_TRANSFER_LIMIT, ProblemCodes.PAYLOAD_TOO_LARGE);
+                return new Limit(roleTransferLimit, ProblemCodes.PAYLOAD_TOO_LARGE);
             }
             if (TABLE_READ_PATHS.contains(path)) {
                 return new Limit(TABLE_READ_LIMIT, ProblemCodes.PAYLOAD_TOO_LARGE);

@@ -69,6 +69,7 @@ public class SecurityConfig {
             ProblemAccessDeniedHandler accessDeniedHandler,
             WebProperties webProperties,
             @Value("${mastersmith.dsl.max-submit-size:10MB}") DataSize dslMaxSubmitSize,
+            @Value("${mastersmith.role-transfer.max-bytes:5242880}") long roleTransferMaxBytes,
             ProblemResponder responder,
             ObjectProvider<RequestBodyRejectionListener> rejectionListeners,
             List<SecurityFilterChainCustomizer> customizers)
@@ -77,6 +78,7 @@ public class SecurityConfig {
         RequestBodyLimitFilter requestBodyLimitFilter = new RequestBodyLimitFilter(
                 webProperties.maxRequestBodySize().toBytes(),
                 dslMaxSubmitSize.toBytes(),
+                roleTransferMaxBytes,
                 responder,
                 rejectionListeners.orderedStream().toList());
         http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
