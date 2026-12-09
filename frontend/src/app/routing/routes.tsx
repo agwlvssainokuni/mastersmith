@@ -22,6 +22,9 @@ import { MyPermissionsPage } from '../../features/mypermissions/MyPermissionsPag
 import { PasswordPage } from '../../features/preferences/PasswordPage'
 import { PreferencesPage } from '../../features/preferences/PreferencesPage'
 import { RegistrationPage } from '../../features/registration/RegistrationPage'
+import { TableDetailPage } from '../../features/tables/TableDetailPage'
+import { TableCreatePage, TableEditPage } from '../../features/tables/TableFormPage'
+import { TableListPage } from '../../features/tables/TableListPage'
 import type { RouteSpec } from './decideRoute'
 
 export interface AppRoute extends RouteSpec {
@@ -37,6 +40,10 @@ export const routes: AppRoute[] = [
   { pattern: '/me/preferences', access: 'auth', placement: 'shell', component: PreferencesPage },
   { pattern: '/me/password', access: 'auth', placement: 'shell', component: PasswordPage },
   { pattern: '/me/permissions', access: 'auth', placement: 'shell', component: MyPermissionsPage },
+  { pattern: '/tables', access: 'auth', placement: 'shell', component: TableListPage },
+  { pattern: '/tables/row', access: 'auth', placement: 'shell', component: TableDetailPage },
+  { pattern: '/tables/new', access: 'auth', placement: 'shell', component: TableCreatePage },
+  { pattern: '/tables/edit', access: 'auth', placement: 'shell', component: TableEditPage },
 ]
 
 export function addRoutes(more: AppRoute[]) {

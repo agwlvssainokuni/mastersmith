@@ -19,9 +19,15 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useBlocker } from 'react-router'
 import { useI18n } from '../i18n/I18nContext'
 
+export interface UnsavedTexts {
+  title: string
+  message: string
+  leave: string
+}
+
 interface UnsavedValue {
-  /** 変更がある間 true にする（画面が外れるときは false に戻す）。 */
-  setDirty: (dirty: boolean) => void
+  /** 変更がある間 true にする（画面が外れるときは false に戻す）。texts で確かめの文言を差し替える。 */
+  setDirty: (dirty: boolean, texts?: UnsavedTexts) => void
   /** 保存の成功の直後の移動1回は確かめない。 */
   skipNext: () => void
   /** 移る前の確かめ（変更が無ければすぐ true）。 */
@@ -38,6 +44,7 @@ const UnsavedContext = createContext<UnsavedValue>({
 export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n()
   const [dirty, setDirtyState] = useState(false)
+  const [texts, setTexts] = useState<UnsavedTexts | null>(null)
   const skip = useRef(false)
   const [pending, setPending] = useState<((leave: boolean) => void) | null>(null)
   const stayRef = useRef<HTMLButtonElement>(null)
@@ -81,7 +88,14 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
     [dirty],
   )
   const value = useMemo<UnsavedValue>(
-    () => ({ setDirty: setDirtyState, skipNext: () => (skip.current = true), confirmLeave }),
+    () => ({
+      setDirty: (next: boolean, custom?: UnsavedTexts) => {
+        setDirtyState(next)
+        setTexts(next ? custom ?? null : null)
+      },
+      skipNext: () => (skip.current = true),
+      confirmLeave,
+    }),
     [confirmLeave],
   )
   const answer = (leave: boolean) => {
@@ -95,19 +109,19 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
       <Modal
         open={pending !== null}
         onClose={() => answer(false)}
-        title={t('common.unsavedTitle')}
+        title={texts?.title ?? t('common.unsavedTitle')}
         role="alertdialog"
         closeOnBackdropClick={false}
         initialFocusRef={stayRef}
         closeLabel={t('common.close')}
       >
-        <p>{t('common.unsavedMessage')}</p>
+        <p>{texts?.message ?? t('common.unsavedMessage')}</p>
         <div className="ms-actions">
           <Button ref={stayRef} variant="primary" onClick={() => answer(false)}>
             {t('common.stay')}
           </Button>
           <Button variant="secondary" onClick={() => answer(true)}>
-            {t('common.leave')}
+            {texts?.leave ?? t('common.leave')}
           </Button>
         </div>
       </Modal>

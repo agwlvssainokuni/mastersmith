@@ -211,3 +211,98 @@ body {
   text-align: left;
   vertical-align: top;
 }
+
+.ms-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ms-search-toggle {
+  background: none;
+  border: none;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+  padding: 0.25rem 0;
+}
+
+.ms-search-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.ms-search-form .ms-actions {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+.ms-fieldset {
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  margin: 0;
+  min-width: 0;
+}
+
+.ms-error {
+  color: var(--color-danger-text);
+  margin: 0.25rem 0 0;
+  font-size: 0.875em;
+}
+
+.ms-list-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.ms-cell {
+  display: inline-block;
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.ms-detail {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ms-detail-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr);
+  gap: 1rem;
+}
+
+@media (max-width: 767.98px) {
+  .ms-detail-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+}
+
+.ms-detail dt {
+  font-weight: 600;
+}
+
+.ms-detail dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ms-field-label {
+  font-weight: 600;
+}
