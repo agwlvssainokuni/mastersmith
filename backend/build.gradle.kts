@@ -207,8 +207,19 @@ val integrationTest by tasks.registering(Test::class) {
     useJUnitPlatform {
         excludeTags("internal-db-postgres")
     }
+    // -PitTests=<クラス名の形,...> を付けたときは当たる結合テストだけを流す（verifyQuick で使う。PLT-091）
+    val itTests = findProperty("itTests") as String?
     filter {
-        includeTestsMatching("*IT")
+        if (itTests == null) {
+            includeTestsMatching("*IT")
+        } else {
+            val patterns = itTests.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            if (patterns.isEmpty()) {
+                throw GradleException("itTests に流す結合テストのクラス名の形を書いてください")
+            }
+            patterns.forEach { includeTestsMatching(it) }
+            isFailOnNoMatchingTests = true
+        }
     }
     shouldRunAfter(tasks.test)
 }
@@ -300,6 +311,36 @@ val coverageReport by tasks.registering(JacocoReport::class) {
         xml.required.set(true)
         html.required.set(true)
         csv.required.set(true)
+    }
+}
+
+// verifyQuick の参考値（単体テストの記録だけ。判定しない。PLT-091）
+val coverageQuickReport by tasks.registering(JacocoReport::class) {
+    group = "verification"
+    description = "単体テストだけのカバレッジの参考値（build/reports/jacoco/quick）"
+    executionData(tasks.test.get())
+    sourceSets(sourceSets.main.get())
+    classDirectories.setFrom(files(sourceSets.main.get().output.classesDirs).asFileTree.matching { exclude(coverageExcludes) })
+    reports {
+        csv.required.set(true)
+        html.required.set(true)
+        html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/quick/html"))
+        csv.outputLocation.set(layout.buildDirectory.file("reports/jacoco/quick/quick.csv"))
+    }
+    doLast {
+        var lm = 0L
+        var lc = 0L
+        var bm = 0L
+        var bc = 0L
+        layout.buildDirectory.file("reports/jacoco/quick/quick.csv").get().asFile.readLines().drop(1).forEach {
+            val c = it.split(',')
+            bm += c[5].toLong()
+            bc += c[6].toLong()
+            lm += c[7].toLong()
+            lc += c[8].toLong()
+        }
+        logger.lifecycle("バックエンドのカバレッジ（単体だけの参考値・判定しない）: 行 %.1f%%・分岐 %.1f%%".format(
+            100.0 * lc / maxOf(lm + lc, 1), 100.0 * bc / maxOf(bm + bc, 1)))
     }
 }
 

@@ -221,7 +221,16 @@ tasks.register("verifyQuick") {
     group = "verification"
     description = "統合の前の速い入口（結合テスト・バックエンドのカバレッジの判定を外し、画面のテストは計測つきの1回だけ流す）"
     dependsOn(verifyPrepare, verifyFormat, verifyLint, verifyLicense, verifyBuild, ":backend:test",
-        ":backend:frontendCoverage", verifySecurity, verifyArtifact)
+        ":backend:coverageQuickReport", ":backend:frontendCoverage", verifySecurity, verifyArtifact)
+    // -PitTests を付けたときだけ、当たる結合テストを 6 の段の位置で流す
+    if (project.hasProperty("itTests")) {
+        dependsOn(":backend:integrationTest")
+    }
+}
+
+// verify は全件を流す入口のため、-PitTests を受け付けない（PLT-091）
+if (project.hasProperty("itTests") && gradle.startParameter.taskNames.any { it == "verify" || it == ":verify" }) {
+    throw GradleException("verify は全件を流します。-PitTests は verifyQuick に付けてください")
 }
 
 verifyLint { mustRunAfter(verifyPrepare) }

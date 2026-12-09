@@ -19,10 +19,11 @@
 | gitleaks・osv-scanner | 安全の検査（`verify` の中で使う。CI では版を固定して入れる） |
 | Python 3 | 補助の道具（`scripts/`・`frontend/scripts/`） |
 
-サブモジュールを取ってから始めます。
+サブモジュールを取り、コミットの直前の確かめ（Gitleaks・書式）を入れてから始めます。
 
 ```sh
 git submodule update --init
+git config core.hooksPath .githooks
 ```
 
 ## ビルドと起動
@@ -102,8 +103,11 @@ openssl rand -base64 48
 
 ```sh
 ./gradlew verify        # すべて（結合テストに Docker を使う）
-./gradlew verifyQuick   # 結合テスト・カバレッジを除いた速い版
+./gradlew verifyQuick   # 結合テストとバックエンドのカバレッジの判定を除いた速い版
+./gradlew verifyQuick -PitTests='*BusinessWrite*'   # 当たる結合テストだけを足して流す
 ```
+
+全件の `verify` は、まとまった変更の最後・リリースの前・依存の更新の取り込みの前に流し、それ以外の統合の前は `verifyQuick` を流します。CI（`.github/workflows/ci.yml`）は `develop` へのプッシュ・`v*` のタグ・手動の実行で `verify` を流し、WAR とカバレッジの報告を保存します。タグのときは WAR を添付したリリースを作ります。
 
 `verify` は次の段を順に流します。どこかで失敗すると止まります。
 
@@ -111,12 +115,12 @@ openssl rand -base64 48
 |---|---|
 | verifyPrepare | UI キットと画面の依存を入れる |
 | verifyFormat | 書式（Spotless・Prettier） |
-| verifyLint | 静的な検査（oxlint） |
+| verifyLint | 静的な検査（oxlint・ESLint・Stylelint。ESLint と Stylelint は frontend/lint に分けて入れる） |
 | verifyLicense | ソースの先頭のライセンスの見出し |
 | verifyBuild | コンパイルと型の検査 |
 | verifyUnitTest | 単体テスト（バックエンド・画面） |
 | verifyIntegrationTest | 結合テスト（Testcontainers で PostgreSQL・MySQL・MariaDB を起こす） |
-| verifyCoverage | カバレッジの下限（バックエンド: 全体とパッケージごとに行 80%・分岐 70%） |
+| verifyCoverage | カバレッジの下限（バックエンド: 全体とパッケージごとに行 80%・分岐 70%。画面: 全体で行 80%・分岐 70%） |
 | verifySecurity | SpotBugs＋FindSecBugs・OSV-Scanner・Gitleaks |
 | verifyArtifact | 成果物（war）を作る |
 
@@ -129,6 +133,16 @@ openssl rand -base64 48
 ./gradlew :backend:coverageReport           # カバレッジの報告（backend/build/reports/jacoco）
 ./gradlew :backend:spotlessApply            # バックエンドの書式を直す
 cd frontend && npm test                     # 画面のテスト
+```
+
+### E2E（Playwright）
+
+`verify`・CI には入れず、まとまった変更の最後とリリースの前に明示して流します。見本の対象DB（PostgreSQL）のコンテナとビルドした WAR を起こし、DSL の生成と適用・ロールと権限の準備をしてから、画面の一連の操作と、実際のブラウザの axe（20 の見た目の組 × すべての画面）を流します。
+
+```sh
+(cd frontend && npx playwright install chromium)   # 初回だけ
+./gradlew e2eTest                                   # 報告は frontend/build/e2e-report、アプリのログは build/e2e/app.log
+./gradlew e2eTest -Pe2eGrep=社員                    # 名前で絞る
 ```
 
 依存の版は固定しています（Gradle は `backend/gradle.lockfile`・`settings-gradle.lockfile`、npm は `package-lock.json`）。Gradle の依存を変えたら `./gradlew :backend:dependencies --write-locks` で固定し直します。
