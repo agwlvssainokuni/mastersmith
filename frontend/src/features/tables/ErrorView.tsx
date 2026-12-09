@@ -31,6 +31,31 @@ export function failureOf(result: ApiResult<unknown>): Failure {
   return { status: result.status, code: result.problem.code, networkError: result.networkError }
 }
 
+/** 「保存されていない」と言える状態と code の組（UI-446・UI-460）。 */
+const NOT_SAVED: Record<number, string[]> = {
+  400: ['VALIDATION_FAILED'],
+  404: ['BUSINESS_ROW_NOT_FOUND', 'BUSINESS_TABLE_NOT_FOUND', 'BUSINESS_DSL_NOT_APPLIED'],
+  409: [
+    'BUSINESS_ROW_OPERATION_NOT_ALLOWED',
+    'BUSINESS_ROW_NOT_UNIQUE',
+    'BUSINESS_TARGET_DB_MISMATCH',
+    'BUSINESS_DEFINITION_CHANGED',
+    'BUSINESS_WRITE_NOT_CONFIGURED',
+    'BUSINESS_DUPLICATE_VALUE',
+    'BUSINESS_REFERENCE_NOT_FOUND',
+    'BUSINESS_SAVE_REJECTED',
+  ],
+  413: ['PAYLOAD_TOO_LARGE'],
+  503: ['BUSINESS_TARGET_DB_UNAVAILABLE'],
+}
+
+/** 書き込みの失敗が「保存されていない」と言えるか（表に無い組・通信の失敗は分からない）。 */
+export function isNotSaved(f: Failure): boolean {
+  if (f.networkError) return false
+  if (f.status === 403) return true
+  return f.code !== undefined && (NOT_SAVED[f.status] ?? []).includes(f.code)
+}
+
 /** 失敗の文の鍵（UI-405）。 */
 export function failureMessage(f: Failure): string {
   if (f.networkError) return 'tables.error.network'

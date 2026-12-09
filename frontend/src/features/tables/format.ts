@@ -16,7 +16,7 @@
 
 import type { Translate } from '../../app/i18n/I18nContext'
 import { formatInstant } from './datetime'
-import type { ColumnDef } from './tablesApi'
+import type { ColumnDef, ValueType } from './tablesApi'
 
 export type FormatCtx = { t: Translate; zone: string | null }
 
@@ -77,4 +77,18 @@ export function rowLabel(
     parts.push(text === '' ? ctx.t('tables.value.blankLabel') : text)
   }
   return parts.join(' ')
+}
+
+/** 参照のラベル・ピッカーの列の書式（UI-408。日時は表示のタイムゾーンで）。null は NULL。 */
+export function formatRefLabel(
+  label: string | null,
+  valueType: ValueType | undefined,
+  ctx: FormatCtx,
+): string | null {
+  if (label === null) return null
+  return formatValue(
+    { valueType: valueType ?? 'STRING', listFormat: null, masked: false },
+    label,
+    ctx,
+  )
 }

@@ -18,8 +18,11 @@ import { Alert, Button, FormField, Modal, Select, TextInput } from 'make-you-chi
 import { useRef, useState, type FormEvent } from 'react'
 import { useI18n } from '../../app/i18n/I18nContext'
 import { NullValue } from '../../shared/ui/Time'
+import { formatRefLabel } from './format'
+import { checkDateTime, DateTimeField, type Overlap } from './parts'
 import { readable } from './search'
-import { call, labelText, type Definition, type PickerField } from './tablesApi'
+import { call, labelText, type Definition, type PickerField, type ValueType } from './tablesApi'
+import { useForbiddenReload } from './useTablePage'
 
 interface PickerRow {
   value: string
@@ -33,8 +36,17 @@ interface Props {
   name: string
   searchFields: PickerField[]
   listColumns: PickerField[]
+  /** ラベルのカラムの型（日時のラベルを書式にする）。 */
+  labelValueType?: ValueType
+  zone: string | null
   onSelect: (value: string, label: string | null) => void
   onClose: () => void
+}
+
+type Entry = { column: string; value: string }
+
+function isDateTime(f: PickerField) {
+  return f.valueType === 'DATETIME_TZ' || f.valueType === 'DATETIME'
 }
 
 /** 参照ピッカー（UI-445）。 */
@@ -44,11 +56,16 @@ export function ReferencePicker({
   name,
   searchFields,
   listColumns,
+  labelValueType,
+  zone,
   onSelect,
   onClose,
 }: Props) {
   const { t, language } = useI18n()
+  const onForbidden = useForbiddenReload()
   const [conditions, setConditions] = useState<Record<string, string>>({})
+  const [choices, setChoices] = useState<Record<string, 'earlier' | 'later'>>({})
+  const [overlaps, setOverlaps] = useState<Record<string, Overlap>>({})
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<'initial' | 'searching' | 'done' | 'failed' | 'forbidden'>(
     'initial',
@@ -56,31 +73,66 @@ export function ReferencePicker({
   const [rows, setRows] = useState<PickerRow[]>([])
   const [page, setPage] = useState(1)
   const [hasNext, setHasNext] = useState(false)
+  // 最後に検索した条件（ページ送り・再度検索は入力の途中の値でなく、これで送る）
+  const [searched, setSearched] = useState<Entry[] | null>(null)
   const firstRef = useRef<HTMLInputElement>(null)
   const firstSelectRef = useRef<HTMLSelectElement>(null)
+  const ctx = { t, zone }
 
-  const search = async (target: number) => {
-    const entries = searchFields.map((f) => ({
-      column: f.column,
-      value: conditions[f.column] ?? '',
-    }))
-    if (entries.every((e) => e.value === '')) {
-      setError(t('tables.picker.emptyCondition'))
-      return
-    }
+  /** 入力を確かめて送る条件にする。誤りがあれば null（UI-443・UI-445）。 */
+  const buildEntries = (): Entry[] | null => {
+    const entries: Entry[] = []
+    const overlapNext: Record<string, Overlap> = {}
+    let message: string | null = null
     for (const f of searchFields) {
       const v = conditions[f.column] ?? ''
-      if (v === '') continue
+      if (v === '') {
+        entries.push({ column: f.column, value: '' })
+        continue
+      }
       if ([...v].length > 1000) {
-        setError(t('tables.picker.tooLong'))
-        return
+        message ??= t('tables.picker.tooLong')
+        continue
+      }
+      if (isDateTime(f)) {
+        const tz = f.valueType === 'DATETIME_TZ'
+        if (tz && zone === null) {
+          message ??= t('displayTime.unavailable')
+          continue
+        }
+        const c = checkDateTime(v, tz ? zone : null, t, choices[f.column])
+        if (c.kind === 'error') {
+          message ??= c.message
+          continue
+        }
+        if (c.kind === 'overlap') {
+          overlapNext[f.column] = c.overlap
+          message ??= t('tables.datetime.overlap', { zone: zone ?? '' })
+          continue
+        }
+        entries.push({ column: f.column, value: c.value })
+        continue
       }
       if (f.operator === 'EQUALS' && !readable(f.valueType, v)) {
-        setError(t('tables.picker.invalid'))
-        return
+        message ??= t('tables.picker.invalid')
+        continue
       }
+      entries.push({ column: f.column, value: v })
+    }
+    setOverlaps(overlapNext)
+    if (message) {
+      setError(message)
+      return null
+    }
+    if (entries.every((e) => e.value === '')) {
+      setError(t('tables.picker.emptyCondition'))
+      return null
     }
     setError(null)
+    return entries
+  }
+
+  const search = async (target: number, entries: Entry[]) => {
     setStatus('searching')
     const r = await call<{ rows: PickerRow[]; page: number; hasNext: boolean }>(
       'POST',
@@ -99,6 +151,7 @@ export function ReferencePicker({
       setHasNext(r.data.hasNext)
       setStatus('done')
     } else if (r.status === 403) {
+      onForbidden(403)
       setStatus('forbidden')
     } else if (r.status === 400) {
       setError(t('tables.picker.invalid'))
@@ -110,8 +163,13 @@ export function ReferencePicker({
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    void search(1)
+    const entries = buildEntries()
+    if (!entries) return
+    setSearched(entries)
+    void search(1, entries)
   }
+
+  const label = (row: PickerRow) => formatRefLabel(row.label, labelValueType, ctx) ?? row.value
 
   return (
     <Modal
@@ -126,13 +184,13 @@ export function ReferencePicker({
       <form noValidate onSubmit={submit} className="ms-form">
         {searchFields.map((f, i) => {
           const fieldName = labelText(f.displayName, language, f.column)
-          const label =
+          const fieldLabel =
             f.operator === 'CONTAINS'
               ? t('tables.picker.contains', { name: fieldName })
               : t('tables.picker.equals', { name: fieldName })
           if (f.valueType === 'BOOLEAN') {
             return (
-              <FormField key={f.column} label={label}>
+              <FormField key={f.column} label={fieldLabel}>
                 <Select
                   ref={i === 0 ? firstSelectRef : undefined}
                   value={conditions[f.column] ?? ''}
@@ -146,8 +204,33 @@ export function ReferencePicker({
               </FormField>
             )
           }
+          if (isDateTime(f)) {
+            const tz = f.valueType === 'DATETIME_TZ'
+            return (
+              <DateTimeField
+                key={f.column}
+                name={`picker-${f.column}`}
+                label={fieldLabel}
+                value={conditions[f.column] ?? ''}
+                zone={tz ? zone : null}
+                unavailable={tz && zone === null}
+                inputRef={i === 0 ? firstRef : undefined}
+                overlap={overlaps[f.column] ?? null}
+                choice={choices[f.column]}
+                onChange={(v) => {
+                  setConditions({ ...conditions, [f.column]: v })
+                  setChoices((prev) => {
+                    const next = { ...prev }
+                    delete next[f.column]
+                    return next
+                  })
+                }}
+                onChoose={(choice) => setChoices({ ...choices, [f.column]: choice })}
+              />
+            )
+          }
           return (
-            <FormField key={f.column} label={label}>
+            <FormField key={f.column} label={fieldLabel}>
               <TextInput
                 ref={i === 0 ? firstRef : undefined}
                 value={conditions[f.column] ?? ''}
@@ -172,17 +255,17 @@ export function ReferencePicker({
         {status === 'initial' && <p>{t('tables.picker.initial')}</p>}
         {status === 'searching' && <p role="status">{t('tables.picker.searching')}</p>}
         {status === 'forbidden' && <Alert variant="warning">{t('tables.picker.forbidden')}</Alert>}
-        {status === 'failed' && (
+        {status === 'failed' && searched && (
           <Alert
             variant="danger"
-            action={{ label: t('tables.picker.retry'), onClick: () => void search(page) }}
+            action={{ label: t('tables.picker.retry'), onClick: () => void search(page, searched) }}
           >
             {t('tables.picker.failed')}
           </Alert>
         )}
         {status === 'done' && rows.length === 0 && <p>{t('tables.picker.none')}</p>}
       </div>
-      {status === 'done' && rows.length > 0 && (
+      {status === 'done' && rows.length > 0 && searched && (
         <>
           <div
             className="ms-scroll"
@@ -210,12 +293,14 @@ export function ReferencePicker({
                         variant="secondary"
                         onClick={() => onSelect(row.value, row.label)}
                       >
-                        {t('tables.picker.select', { label: row.label ?? row.value })}
+                        {t('tables.picker.select', { label: label(row) })}
                       </Button>
                     </td>
-                    {row.cells.map((cell, j) => (
-                      <td key={j}>{cell === null ? <NullValue /> : cell}</td>
-                    ))}
+                    {row.cells.map((cell, j) => {
+                      // 列の値は UI-408 の書式で
+                      const text = formatRefLabel(cell, listColumns[j]?.valueType, ctx)
+                      return <td key={j}>{text === null ? <NullValue /> : text}</td>
+                    })}
                   </tr>
                 ))}
               </tbody>
@@ -229,7 +314,7 @@ export function ReferencePicker({
               size="sm"
               variant="secondary"
               disabled={page <= 1}
-              onClick={() => void search(page - 1)}
+              onClick={() => void search(page - 1, searched)}
             >
               {t('table.previousPage')}
             </Button>
@@ -237,7 +322,7 @@ export function ReferencePicker({
               size="sm"
               variant="secondary"
               disabled={!hasNext}
-              onClick={() => void search(page + 1)}
+              onClick={() => void search(page + 1, searched)}
             >
               {t('table.nextPage')}
             </Button>

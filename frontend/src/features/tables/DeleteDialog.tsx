@@ -17,8 +17,9 @@
 import { Alert, Button, Modal } from 'make-you-chic-ui'
 import { useRef, useState } from 'react'
 import { useI18n } from '../../app/i18n/I18nContext'
-import { failureMessage, failureOf } from './ErrorView'
+import { failureMessage, failureOf, isNotSaved } from './ErrorView'
 import { call, type Definition, type Key } from './tablesApi'
+import { useForbiddenReload } from './useTablePage'
 
 export type DeleteOutcome = 'deleted' | 'forbidden' | 'definitionChanged' | 'checkList'
 
@@ -30,11 +31,23 @@ interface Props {
   rowKey: Key
   onClose: () => void
   onOutcome: (outcome: DeleteOutcome) => void
+  /** 送信の最中かどうか（一覧の行の「（処理中）」に使う）。 */
+  onBusyChange?: (busy: boolean) => void
 }
 
 /** 削除の確かめ（UI-460）。 */
-export function DeleteDialog({ open, def, tableName, label, rowKey, onClose, onOutcome }: Props) {
+export function DeleteDialog({
+  open,
+  def,
+  tableName,
+  label,
+  rowKey,
+  onClose,
+  onOutcome,
+  onBusyChange,
+}: Props) {
   const { t } = useI18n()
+  const onForbidden = useForbiddenReload()
   const cancelRef = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -56,6 +69,7 @@ export function DeleteDialog({ open, def, tableName, label, rowKey, onClose, onO
       return
     }
     setBusy(true)
+    onBusyChange?.(true)
     setMessage(null)
     const r = await call('POST', '/api/tables/rows/delete', {
       schema: def.schema,
@@ -64,14 +78,24 @@ export function DeleteDialog({ open, def, tableName, label, rowKey, onClose, onO
       key: rowKey,
     })
     setBusy(false)
+    onBusyChange?.(false)
     setResendConfirm(false)
-    if (r.ok) {
+    // 削除した: 200 で JSON の本文（UI-460）
+    if (r.ok && r.status === 200 && r.data !== null && typeof r.data === 'object') {
       setUnknown(false)
       onOutcome('deleted')
       return
     }
     const f = failureOf(r)
+    // 期待と違う 2xx・通信の失敗・表に無い組は「分からない」
+    if (r.ok || !isNotSaved(f)) {
+      setUnknown(true)
+      setMessage(t('tables.delete.unknown'))
+      return
+    }
+    setUnknown(false)
     if (f.status === 403) {
+      onForbidden(403)
       onOutcome('forbidden')
       return
     }
@@ -85,16 +109,12 @@ export function DeleteDialog({ open, def, tableName, label, rowKey, onClose, onO
       case 'BUSINESS_TARGET_DB_UNAVAILABLE':
         setMessage(t('tables.delete.unavailable'))
         return
+      case 'BUSINESS_WRITE_NOT_CONFIGURED':
+        setMessage(t('tables.form.writeNotConfigured'))
+        return
       default:
-        break
+        setMessage(t(failureMessage(f)))
     }
-    const known = !f.networkError && f.status !== 503 && f.status < 500
-    if (!known) {
-      setUnknown(true)
-      setMessage(t('tables.delete.unknown'))
-      return
-    }
-    setMessage(t(failureMessage(f)))
   }
 
   return (

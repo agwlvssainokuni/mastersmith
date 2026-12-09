@@ -20,21 +20,22 @@ import {
   Checkbox,
   FormField,
   Modal,
-  RadioGroup,
+  Radio,
   Select,
   Switch,
   Textarea,
   TextInput,
   useToast,
 } from 'make-you-chic-ui'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { useI18n } from '../../app/i18n/I18nContext'
+import { useShell } from '../../app/shell/ShellContext'
 import { tablesPath } from '../../app/shell/navigation'
 import { useUnsavedGuard } from '../../app/unsaved/UnsavedGuard'
 import { instantToWall } from './datetime'
-import { ErrorView, failureMessage, failureOf, type Failure } from './ErrorView'
-import { rowLabel } from './format'
+import { ErrorView, failureMessage, failureOf, isNotSaved, type Failure } from './ErrorView'
+import { formatRefLabel, rowLabel } from './format'
 import { getRowToken, putRowToken } from './memory'
 import {
   checkDateTime,
@@ -54,30 +55,44 @@ import {
   type DetailResult,
   type Key,
 } from './tablesApi'
-import { useDefinition, useTableName, useTableRef, useZoneFor, type TableRef } from './useTablePage'
+import {
+  useDefinition,
+  useForbiddenReload,
+  useTableName,
+  useTableRef,
+  useZoneFor,
+  type TableRef,
+} from './useTablePage'
 import { fieldReason } from './validateField'
 
 /** 作成・更新（UI-440〜UI-447）。 */
 export function TableFormPage({ mode }: { mode: 'create' | 'update' }) {
   const ref = useTableRef()
   const location = useLocation()
+  const navigate = useNavigate()
+  const guard = useUnsavedGuard()
+  const { switchedCount } = useShell()
+  const [startCount] = useState(switchedCount)
+  // 作業ロールを切り替えたら（拒否・失敗では移らない）、同じテーブルの一覧へ置き換えで移る（UI-447）
+  const switched = switchedCount !== startCount
   const token = (location.state as { rowToken?: unknown } | null)?.rowToken
   const key = ref && mode === 'update' ? getRowToken(token, ref.schema, ref.table) : null
   const { state, reload } = useDefinition(ref, mode === 'create' ? 'CREATE' : 'UPDATE')
+  useEffect(() => {
+    if (!switched || !ref) return
+    // 切り替えの前に未保存の確かめを済ませている（UI-124）ため、この移動は止めない
+    guard.setDirty(false)
+    guard.skipNext()
+    navigate(tablesPath('', ref.schema, ref.table, ref.item), { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [switched])
+  if (switched) return <Loading />
   if (ref && mode === 'update' && !key)
     return <Navigate to={tablesPath('', ref.schema, ref.table, ref.item)} replace />
   if (state.status === 'failed') return <ErrorView failure={state.failure} onRetry={reload} />
   if (state.status === 'loading' || !ref) return <Loading />
-  return (
-    <FormView
-      key={JSON.stringify(state.def.definitionId)}
-      def={state.def}
-      tableRef={ref}
-      rowKey={key}
-      mode={mode}
-      reloadDef={reload}
-    />
-  )
+  // 定義を読み直しても入力を捨てないよう、FormView は作り直さない（UI-446）
+  return <FormView def={state.def} tableRef={ref} rowKey={key} mode={mode} reloadDef={reload} />
 }
 
 export function TableCreatePage() {
@@ -101,6 +116,8 @@ interface Field {
   text: string
   choice?: 'earlier' | 'later'
   refLabel?: string | null
+  /** 保存済みの値のラベルを読んでいる間（UI-445）。 */
+  refLoading?: boolean
 }
 
 function isBool(c: ColumnDef) {
@@ -109,6 +126,29 @@ function isBool(c: ColumnDef) {
 
 function referenceLocked(c: ColumnDef) {
   return c.reference !== null && c.reference.status !== 'AVAILABLE'
+}
+
+function isDateTimeColumn(c: ColumnDef) {
+  return c.valueType === 'DATETIME_TZ' || c.valueType === 'DATETIME' || c.formPart === 'datetime'
+}
+
+/** 時点の型で表示のタイムゾーンを読めないとき（入力させず、送らない。BIZ-077）。 */
+function zoneUnavailable(c: ColumnDef, zone: string | null) {
+  return c.valueType === 'DATETIME_TZ' && zone === null
+}
+
+/** 時点の値（カラム・参照のラベル・ピッカーの列と条件）を持つか（UI-410・BIZ-077）。 */
+function needsZoneFor(def: Definition): boolean {
+  return def.detailColumns.some((c) => {
+    if (c.valueType === 'DATETIME_TZ') return true
+    const ref = c.reference
+    if (!ref || ref.status !== 'AVAILABLE') return false
+    return (
+      ref.labelValueType === 'DATETIME_TZ' ||
+      (ref.picker?.searchFields ?? []).some((f) => f.valueType === 'DATETIME_TZ') ||
+      (ref.picker?.listColumns ?? []).some((f) => f.valueType === 'DATETIME_TZ')
+    )
+  })
 }
 
 function FormView({
@@ -128,17 +168,20 @@ function FormView({
   const navigate = useNavigate()
   const toast = useToast()
   const guard = useUnsavedGuard()
+  const onForbidden = useForbiddenReload()
   const tableName = useTableName(def)
   const update = mode === 'update'
-  const { wait, zone } = useZoneFor(def.detailColumns.some((c) => c.valueType === 'DATETIME_TZ'))
+  const { wait, zone } = useZoneFor(needsZoneFor(def))
   const [row, setRow] = useState<DetailResult | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
+  const [loadCounter, setLoadCounter] = useState(0)
   const [forbidden, setForbidden] = useState(false)
   const [fields, setFields] = useState<Record<string, Field> | null>(null)
   const [initial, setInitial] = useState<Record<string, Field>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [overlaps, setOverlaps] = useState<Record<string, Overlap>>({})
   const [message, setMessage] = useState<string | null>(null)
+  const [announce, setAnnounce] = useState('')
   const [unknown, setUnknown] = useState(false)
   const [resendOpen, setResendOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -148,8 +191,17 @@ function FormView({
   const summary = useRef<HTMLDivElement>(null)
   const resendCancel = useRef<HTMLButtonElement>(null)
   const mounted = useRef(true)
+  // 定義を読み直したときに、前の入力を引き継ぐための写し
+  const latest = useRef<{ fields: Record<string, Field> | null; initial: Record<string, Field> }>({
+    fields: null,
+    initial: {},
+  })
   const ctx = { t, zone }
   const listPath = tablesPath('', def.schema, def.table, tableRef.item)
+
+  useEffect(() => {
+    latest.current = { fields, initial }
+  }, [fields, initial])
 
   useEffect(() => {
     mounted.current = true
@@ -165,17 +217,36 @@ function FormView({
     !truncated.includes(c.column) &&
     !referenceLocked(c)
 
-  // 初めの値
+  // 初めの値。定義を読み直したとき（UI-407）は、今も入力できるカラムの変更だけを残す（UI-446）
   useEffect(() => {
     if (wait) return
+    const previous = latest.current
+    const merge = (init: Record<string, Field>): Record<string, Field> => {
+      if (!previous.fields) return init
+      const next = { ...init }
+      for (const column of Object.keys(next)) {
+        const before = previous.fields[column]
+        if (before && before.text !== previous.initial[column]?.text)
+          next[column] = { ...before, refLoading: false }
+      }
+      return next
+    }
+    const apply = (init: Record<string, Field>) => {
+      if (previous.fields) {
+        setErrors({})
+        setOverlaps({})
+      }
+      setInitial(init)
+      setFields(merge(init))
+    }
     if (!update) {
       const init: Record<string, Field> = {}
       for (const c of def.detailColumns) {
         if (!c.editableOnCreate) continue
-        init[c.column] = { text: isBool(c) ? 'false' : '' }
+        // 必須の真偽値だけ false で始める。ほかは空（送らない。UI-444）
+        init[c.column] = { text: isBool(c) && c.required ? 'false' : '' }
       }
-      setInitial(init)
-      setFields(init)
+      apply(init)
       return
     }
     let alive = true
@@ -187,47 +258,58 @@ function FormView({
     }).then((r) => {
       if (!alive) return
       if (!r.ok) {
+        onForbidden(r.status)
         setFailure(failureOf(r))
         return
       }
+      if (r.data.definitionChanged) {
+        setAnnounce(t('tables.definitionChanged'))
+        reloadDef()
+      }
       setRow(r.data)
       const init: Record<string, Field> = {}
+      const lookups: { column: string; value: string }[] = []
       for (const c of def.detailColumns) {
         if (!editable(c, r.data.truncatedColumns)) continue
         const raw = r.data.values[c.column] ?? null
         let text = raw ?? ''
         if (c.masked) text = ''
-        else if (c.valueType === 'DATETIME_TZ' && raw && zone) text = instantToWall(raw, zone)
+        else if (c.valueType === 'DATETIME_TZ') text = raw && zone ? instantToWall(raw, zone) : ''
         else if (c.valueType === 'DATETIME' && raw) text = raw.replace('T', ' ')
-        init[c.column] = { text, refLabel: null }
+        const lookup = c.reference?.kind === 'LOOKUP' && c.reference.status === 'AVAILABLE'
+        if (lookup && raw) lookups.push({ column: c.column, value: raw })
+        init[c.column] = { text, refLabel: null, refLoading: lookup && Boolean(raw) }
       }
-      setInitial(init)
-      setFields(init)
-      // LOOKUP の保存済みの値のラベルを引く
-      for (const c of def.detailColumns) {
-        const v = r.data.values[c.column]
-        if (c.reference?.kind === 'LOOKUP' && c.reference.status === 'AVAILABLE' && v) {
-          void call<{ rows: { label: string | null }[] }>('POST', '/api/tables/reference/rows', {
-            schema: def.schema,
-            table: def.table,
-            column: c.column,
-            value: v,
-          }).then((lr) => {
-            if (!alive || !lr.ok) return
-            const label = lr.data.rows[0]?.label ?? null
-            setFields(
-              (prev) => prev && { ...prev, [c.column]: { ...prev[c.column], refLabel: label } },
-            )
-            setInitial((prev) => ({ ...prev, [c.column]: { ...prev[c.column], refLabel: label } }))
-          })
-        }
+      apply(init)
+      // LOOKUP の保存済みの値のラベルを引く（読み込みの間は欄に aria-busy）
+      for (const { column, value } of lookups) {
+        void call<{ rows: { label: string | null }[] }>('POST', '/api/tables/reference/rows', {
+          schema: def.schema,
+          table: def.table,
+          column,
+          value,
+        }).then((lr) => {
+          if (!alive) return
+          const label = lr.ok ? (lr.data.rows[0]?.label ?? null) : null
+          const patch = (prev: Record<string, Field> | null) => {
+            const f = prev?.[column]
+            if (!prev || !f) return prev
+            // 読み込みの間に選び直した値にはラベルを当てない
+            return {
+              ...prev,
+              [column]: f.text === value ? { ...f, refLabel: label, refLoading: false } : f,
+            }
+          }
+          setFields(patch)
+          setInitial((prev) => patch(prev) ?? prev)
+        })
       }
     })
     return () => {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wait])
+  }, [wait, def, loadCounter])
 
   useEffect(() => {
     if (fields) heading.current?.focus()
@@ -257,7 +339,16 @@ function FormView({
     )
   }
   if (failure) {
-    return <ErrorView failure={failure} onBackToList={() => navigate(listPath)} />
+    return (
+      <ErrorView
+        failure={failure}
+        onRetry={() => {
+          setFailure(null)
+          setLoadCounter((n) => n + 1)
+        }}
+        onBackToList={() => navigate(listPath)}
+      />
+    )
   }
   if (wait || !fields) return <Loading />
 
@@ -266,6 +357,26 @@ function FormView({
     : ''
   const setField = (column: string, patch: Partial<Field>) =>
     setFields((prev) => prev && { ...prev, [column]: { ...prev[column], ...patch } })
+
+  /** 日時の欄の確かめ（欄を離れたとき・2択の選択のとき。UI-443）。空の欄は確かめない。 */
+  const checkDateField = (c: ColumnDef, f: Field) => {
+    if (f.text === '' || zoneUnavailable(c, zone)) return
+    const r = checkDateTime(f.text, c.valueType === 'DATETIME_TZ' ? zone : null, t, f.choice)
+    setErrors((prev) => {
+      const next = { ...prev }
+      if (r.kind === 'error') next[c.column] = r.message
+      else if (r.kind === 'overlap')
+        next[c.column] = t('tables.datetime.overlap', { zone: zone ?? '' })
+      else delete next[c.column]
+      return next
+    })
+    setOverlaps((prev) => {
+      const next = { ...prev }
+      if (r.kind === 'overlap') next[c.column] = r.overlap
+      else delete next[c.column]
+      return next
+    })
+  }
 
   /** 確かめて送る値を作る。誤りがあれば null。 */
   const buildValues = (): Record<string, string | null> | null => {
@@ -279,6 +390,11 @@ function FormView({
         continue
       }
       const f = fields[c.column]
+      // 表示のタイムゾーンを読めない時点の欄は送らない（必須の作成は保存できない）
+      if (zoneUnavailable(c, zone)) {
+        if (!update && c.required) found[c.column] = t('displayTime.unavailable')
+        continue
+      }
       const reason = fieldReason(c, f.text, update)
       if (reason) {
         found[c.column] = t(`tables.error.${reason}`)
@@ -302,7 +418,7 @@ function FormView({
         if (f.text === initial[c.column]?.text) continue
         if (c.masked && f.text === '') continue
         if (f.text === '') value = c.valueType === 'STRING' ? '' : null
-      } else if (f.text === '' && !isBool(c)) {
+      } else if (f.text === '') {
         continue
       }
       values[c.column] = value
@@ -315,6 +431,14 @@ function FormView({
       return null
     }
     return values
+  }
+
+  /** 定義が変わった（409・知らない項目の 400）: 定義を読み直し、残した入力を確かめてもらう（UI-446）。 */
+  const definitionChanged = () => {
+    setErrors({})
+    setOverlaps({})
+    setMessage(t('tables.form.definitionChanged'))
+    reloadDef()
   }
 
   const send = async (values: Record<string, string | null>) => {
@@ -333,7 +457,13 @@ function FormView({
     setSlow(false)
     setBusy(false)
     if (!mounted.current) return
-    if (r.ok && r.data && typeof r.data === 'object') {
+    // 保存した: 作成 201・更新 200 で JSON の本文（UI-446）
+    if (
+      r.ok &&
+      r.status === (update ? 200 : 201) &&
+      r.data !== null &&
+      typeof r.data === 'object'
+    ) {
       guard.setDirty(false)
       guard.skipNext()
       toast.show({ message: t(update ? 'tables.updated' : 'tables.created'), variant: 'success' })
@@ -348,46 +478,20 @@ function FormView({
       return
     }
     const f = failureOf(r)
-    if (r.ok) {
-      setUnknown(true)
-      setMessage(t('tables.form.unknown'))
-      return
-    }
-    const code = f.code
-    const notSaved = new Set([
-      'VALIDATION_FAILED',
-      'ACCESS_DENIED',
-      'BUSINESS_ROW_NOT_FOUND',
-      'BUSINESS_TABLE_NOT_FOUND',
-      'BUSINESS_DSL_NOT_APPLIED',
-      'BUSINESS_ROW_OPERATION_NOT_ALLOWED',
-      'BUSINESS_ROW_NOT_UNIQUE',
-      'BUSINESS_TARGET_DB_MISMATCH',
-      'BUSINESS_DEFINITION_CHANGED',
-      'BUSINESS_WRITE_NOT_CONFIGURED',
-      'BUSINESS_DUPLICATE_VALUE',
-      'BUSINESS_REFERENCE_NOT_FOUND',
-      'BUSINESS_SAVE_REJECTED',
-      'PAYLOAD_TOO_LARGE',
-      'BUSINESS_TARGET_DB_UNAVAILABLE',
-    ])
-    if (
-      f.networkError ||
-      !code ||
-      !notSaved.has(code) ||
-      (f.status >= 500 && code !== 'BUSINESS_TARGET_DB_UNAVAILABLE')
-    ) {
+    // 保存されたか分からない（期待と違う 2xx・通信の失敗・表に無い組）
+    if (r.ok || !isNotSaved(f)) {
       setUnknown(true)
       setMessage(t('tables.form.unknown'))
       return
     }
     setUnknown(false)
     if (f.status === 403) {
+      onForbidden(403)
       guard.setDirty(false)
       setForbidden(true)
       return
     }
-    const fieldErrors = r.ok ? [] : (r.problem.fieldErrors ?? [])
+    const fieldErrors = r.problem.fieldErrors ?? []
     const mapped: Record<string, string> = {}
     for (const fe of fieldErrors) {
       if (!fe.field) continue
@@ -398,14 +502,15 @@ function FormView({
       mapped[fe.field] = msg
     }
     setErrors(mapped)
-    switch (code) {
+    switch (f.code) {
       case 'VALIDATION_FAILED':
+        // 今の定義に無い項目の誤りは、定義が変わったと見なす（UI-407）
         if (
           fieldErrors.some(
             (fe) => fe.field && !def.detailColumns.some((c) => c.column === fe.field),
           )
         ) {
-          reloadDef()
+          definitionChanged()
           return
         }
         window.setTimeout(() => summary.current?.focus(), 0)
@@ -427,8 +532,7 @@ function FormView({
         setMessage(t('tables.form.writeNotConfigured'))
         return
       case 'BUSINESS_DEFINITION_CHANGED':
-        toast.show({ message: t('tables.form.definitionChanged'), variant: 'warning' })
-        reloadDef()
+        definitionChanged()
         return
       default:
         setMessage(t(failureMessage(f)))
@@ -459,7 +563,10 @@ function FormView({
           ? t('tables.form.editTitle', { table: tableName, label })
           : t('tables.form.createTitle', { table: tableName })}
       </h1>
-      {def.detailColumns.some((c) => c.valueType === 'DATETIME_TZ') && <ZoneNotice />}
+      <div className="ms-visually-hidden" aria-live="polite">
+        {announce}
+      </div>
+      {needsZoneFor(def) && <ZoneNotice />}
       {errorCount > 0 && (
         <div ref={summary} tabIndex={-1} role="alert">
           <Alert variant="danger">{t('tables.form.summary', { n: errorCount })}</Alert>
@@ -516,18 +623,20 @@ function FormView({
               </div>
             )
           }
+          const field = fields[c.column]
           return (
             <InputFor
               key={c.column}
               column={c}
               name={name}
-              field={fields[c.column]}
+              field={field}
               error={errors[c.column]}
               update={update}
               zone={zone}
               busy={busy}
               overlap={overlaps[c.column] ?? null}
               onChange={(patch) => setField(c.column, patch)}
+              onDateCheck={(patch) => checkDateField(c, { ...field, ...patch })}
               onPick={() => setPicker(c)}
             />
           )
@@ -568,6 +677,8 @@ function FormView({
           name={labelText(picker.displayName, language, picker.column)}
           searchFields={picker.reference.picker.searchFields}
           listColumns={picker.reference.picker.listColumns}
+          labelValueType={picker.reference.labelValueType}
+          zone={zone}
           onClose={() => {
             const column = picker.column
             setPicker(null)
@@ -579,7 +690,7 @@ function FormView({
           }}
           onSelect={(value, refLabel) => {
             const column = picker.column
-            setField(column, { text: value, refLabel })
+            setField(column, { text: value, refLabel, refLoading: false })
             setPicker(null)
             window.setTimeout(
               () =>
@@ -619,6 +730,15 @@ function FormView({
   )
 }
 
+/** 真偽値の部品の誤り（項目の下に出し、aria-invalid・aria-describedby で結ぶ。UI-442）。 */
+function BoolError({ id, error }: { id: string; error?: string }) {
+  return error ? (
+    <p className="ms-error" role="alert" id={id}>
+      {error}
+    </p>
+  ) : null
+}
+
 function InputFor({
   column: c,
   name,
@@ -629,6 +749,7 @@ function InputFor({
   busy,
   overlap,
   onChange,
+  onDateCheck,
   onPick,
 }: {
   column: ColumnDef
@@ -640,10 +761,14 @@ function InputFor({
   busy: boolean
   overlap: Overlap | null
   onChange: (patch: Partial<Field>) => void
+  onDateCheck: (patch: Partial<Field>) => void
   onPick: () => void
 }) {
   const { t, language } = useI18n()
+  const errorId = useId()
+  const lookupRef = useRef<HTMLInputElement>(null)
   const label = requiredLabel(name, c.required, t)
+  const invalid = error ? { 'aria-invalid': true as const, 'aria-describedby': errorId } : {}
   const helps: string[] = []
   if (c.valueType === 'STRING' && !c.reference) {
     helps.push(t('tables.form.maxLength', { n: Math.min(c.maxLength ?? 10_000, 10_000) }))
@@ -651,12 +776,18 @@ function InputFor({
   }
   const ref = c.reference
   if (ref?.kind === 'LOOKUP' && ref.status === 'AVAILABLE') {
-    const display =
-      field.text === '' ? '' : field.refLabel ? `${field.refLabel} (${field.text})` : field.text
+    const refLabel = formatRefLabel(field.refLabel ?? null, ref.labelValueType, { t, zone })
+    const display = field.text === '' ? '' : refLabel ? `${refLabel} (${field.text})` : field.text
     return (
       <div className="ms-lookup">
         <FormField label={label} helperText={t('tables.reference.help')} error={error}>
-          <TextInput value={display} readOnly />
+          <TextInput
+            ref={lookupRef}
+            value={display}
+            readOnly
+            aria-busy={field.refLoading || undefined}
+            aria-required={c.required || undefined}
+          />
         </FormField>
         <div className="ms-actions">
           <Button
@@ -677,7 +808,11 @@ function InputFor({
               variant="ghost"
               disabled={busy}
               aria-label={t('tables.reference.clearFor', { name })}
-              onClick={() => onChange({ text: '', refLabel: null })}
+              onClick={() => {
+                // 値とラベルを消して欄へフォーカスを移す（UI-445）
+                onChange({ text: '', refLabel: null, refLoading: false })
+                lookupRef.current?.focus()
+              }}
             >
               {t('tables.reference.clear')}
             </Button>
@@ -687,10 +822,10 @@ function InputFor({
     )
   }
   if (ref?.kind === 'REFERENCE' && ref.status === 'AVAILABLE') {
-    const options = (ref.options ?? []).map((o) => ({
-      value: o.value,
-      label: o.label ? `${o.label} (${o.value})` : o.value,
-    }))
+    const options = (ref.options ?? []).map((o) => {
+      const optionLabel = formatRefLabel(o.label, ref.labelValueType, { t, zone })
+      return { value: o.value, label: optionLabel ? `${optionLabel} (${o.value})` : o.value }
+    })
     if (field.text !== '' && !options.some((o) => o.value === field.text))
       options.unshift({ value: field.text, label: field.text })
     if (options.length === 0) {
@@ -724,19 +859,25 @@ function InputFor({
       </FormField>
     )
   }
-  if (c.valueType === 'DATETIME_TZ' || c.valueType === 'DATETIME' || c.formPart === 'datetime') {
+  if (isDateTimeColumn(c)) {
     return (
       <DateTimeField
         name={c.column}
         label={label}
         value={field.text}
         onChange={(v) => onChange({ text: v, choice: undefined })}
+        onBlur={() => onDateCheck({})}
         zone={c.valueType === 'DATETIME_TZ' ? zone : null}
+        unavailable={zoneUnavailable(c, zone)}
         error={error}
         overlap={overlap}
         choice={field.choice}
-        onChoose={(choice) => onChange({ choice })}
+        onChoose={(choice) => {
+          onChange({ choice })
+          onDateCheck({ choice })
+        }}
         readOnly={busy}
+        required={c.required}
       />
     )
   }
@@ -749,12 +890,9 @@ function InputFor({
             checked={field.text === 'true'}
             disabled={busy}
             onChange={(v) => onChange({ text: v ? 'true' : 'false' })}
+            {...invalid}
           />
-          {error && (
-            <p className="ms-error" role="alert">
-              {error}
-            </p>
-          )}
+          <BoolError id={errorId} error={error} />
         </div>
       )
     case 'switch':
@@ -765,33 +903,37 @@ function InputFor({
             checked={field.text === 'true'}
             disabled={busy}
             onChange={(v) => onChange({ text: v ? 'true' : 'false' })}
+            {...invalid}
           />
-          {error && (
-            <p className="ms-error" role="alert">
-              {error}
-            </p>
-          )}
+          <BoolError id={errorId} error={error} />
         </div>
       )
     case 'radio':
+      // 誤り・必須を選択肢の組に結ぶため、RadioGroup ではなく radiogroup を組む（UI-441・UI-442）
       return (
         <div>
-          <RadioGroup
-            name={`field-${c.column}`}
-            legend={label}
-            value={field.text}
-            disabled={busy}
-            options={c.choices.map((o) => ({
-              value: o.value,
-              label: labelText(o.label, language, o.value),
-            }))}
-            onChange={(v) => onChange({ text: v })}
-          />
-          {error && (
-            <p className="ms-error" role="alert">
-              {error}
-            </p>
-          )}
+          <fieldset
+            className="mycui-radio-group"
+            role="radiogroup"
+            aria-required={c.required || undefined}
+            {...invalid}
+          >
+            <legend className="mycui-radio-group-legend">{label}</legend>
+            {c.choices.map((o) => (
+              <Radio
+                key={o.value}
+                name={`field-${c.column}`}
+                value={o.value}
+                label={labelText(o.label, language, o.value)}
+                checked={field.text === o.value}
+                disabled={busy}
+                onChange={(checked) => {
+                  if (checked) onChange({ text: o.value })
+                }}
+              />
+            ))}
+          </fieldset>
+          <BoolError id={errorId} error={error} />
         </div>
       )
     case 'select': {

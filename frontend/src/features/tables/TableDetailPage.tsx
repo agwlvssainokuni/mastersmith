@@ -25,7 +25,14 @@ import { rowLabel } from './format'
 import { getRowToken, putRowToken } from './memory'
 import { ValueText, ZoneNotice } from './parts'
 import { call, labelText, type Definition, type DetailResult, type Key } from './tablesApi'
-import { useDefinition, useTableName, useTableRef, useZoneFor, type TableRef } from './useTablePage'
+import {
+  useDefinition,
+  useForbiddenReload,
+  useTableName,
+  useTableRef,
+  useZoneFor,
+  type TableRef,
+} from './useTablePage'
 
 /** 業務データの詳細（UI-430〜UI-432）。主キーは画面のメモリの印から引く。 */
 export function TableDetailPage() {
@@ -37,7 +44,7 @@ export function TableDetailPage() {
   if (ref && !key) return <Navigate to={tablesPath('', ref.schema, ref.table, ref.item)} replace />
   if (state.status === 'failed') return <ErrorView failure={state.failure} onRetry={reload} />
   if (state.status === 'loading' || !ref || !key) return <Loading />
-  return <DetailView def={state.def} tableRef={ref} rowKey={key} />
+  return <DetailView def={state.def} tableRef={ref} rowKey={key} reloadDef={reload} />
 }
 
 function Loading() {
@@ -53,10 +60,12 @@ function DetailView({
   def,
   tableRef,
   rowKey,
+  reloadDef,
 }: {
   def: Definition
   tableRef: TableRef
   rowKey: Key
+  reloadDef: () => void
 }) {
   const { t, language } = useI18n()
   const navigate = useNavigate()
@@ -68,6 +77,8 @@ function DetailView({
   const [forbiddenKey, setForbiddenKey] = useState<string | undefined>()
   const [deleting, setDeleting] = useState(false)
   const [counter, setCounter] = useState(0)
+  const [announce, setAnnounce] = useState('')
+  const onForbidden = useForbiddenReload()
   const heading = useRef<HTMLHeadingElement>(null)
   const ctx = { t, zone }
   const listPath = tablesPath('', def.schema, def.table, tableRef.item)
@@ -85,18 +96,27 @@ function DetailView({
       if (r.ok) {
         setRow(r.data)
         setFailure(null)
+        // 定義が変わっていたら読み直して伝える（UI-407）
+        if (r.data.definitionChanged) {
+          setAnnounce(t('tables.definitionChanged'))
+          reloadDef()
+        }
       } else {
+        onForbidden(r.status)
         setFailure(failureOf(r))
       }
     })
     return () => {
       alive = false
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wait, def, rowKey, counter])
 
+  // 開いたら見出しへフォーカスを移す（読み直しでは動かさない）
+  const opened = row !== null
   useEffect(() => {
-    if (row) heading.current?.focus()
-  }, [row])
+    if (opened) heading.current?.focus()
+  }, [opened])
 
   if (failure) {
     return (
@@ -127,7 +147,8 @@ function DetailView({
     } else if (outcome === 'checkList') {
       navigate(listPath)
     } else {
-      setCounter((n) => n + 1)
+      setAnnounce(t('tables.definitionChanged'))
+      reloadDef()
     }
   }
 
@@ -136,6 +157,9 @@ function DetailView({
       <h1 ref={heading} tabIndex={-1}>
         {t('tables.detail.title', { table: tableName, label })}
       </h1>
+      <div className="ms-visually-hidden" aria-live="polite">
+        {announce}
+      </div>
       {def.detailColumns.some((c) => c.valueType === 'DATETIME_TZ') && <ZoneNotice />}
       <dl className="ms-detail">
         {def.detailColumns.map((c) => (

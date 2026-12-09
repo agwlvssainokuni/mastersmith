@@ -21,7 +21,9 @@ import type { ColumnDef } from './tablesApi'
 export function fieldReason(c: ColumnDef, text: string, update: boolean): string | null {
   const empty = text === ''
   const isBool = c.formPart === 'checkbox' || c.formPart === 'switch'
-  if (isBool) return text === 'true' || text === 'false' ? null : 'INVALID_VALUE'
+  // 任意の真偽値は空（触っていない）で始まる（UI-444）
+  if (isBool && !(empty && !c.required))
+    return text === 'true' || text === 'false' ? null : 'INVALID_VALUE'
   if (empty) {
     if (c.required) return 'REQUIRED'
     // 更新で空にした文字以外の項目は NULL になる

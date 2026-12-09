@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { useI18n } from '../../app/i18n/I18nContext'
 import { useAppState } from '../../app/session/AppStateContext'
@@ -45,12 +45,17 @@ export type DefState =
   | { status: 'failed'; failure: Failure }
   | { status: 'ready'; def: Definition }
 
-/** 定義を読む（用途つき）。403 では業務のメニューと作業ロールを読み直す。 */
+/**
+ * 定義を読む（用途つき）。403 では業務のメニューと作業ロールを読み直す（UI-406）。
+ * reload（定義が変わったときの読み直し。UI-407）は、読めている定義を残したまま読み直し、
+ * 画面の入力・一覧の状態を捨てない。
+ */
 export function useDefinition(ref: TableRef | null, purpose: 'VIEW' | 'CREATE' | 'UPDATE') {
   const { authEpoch, workRoleEpoch } = useAppState()
   const { reloadAll } = useShell()
   const [state, setState] = useState<DefState>({ status: 'loading' })
   const [counter, setCounter] = useState(0)
+  const soft = useRef(false)
   resetMemory(`${authEpoch}:${workRoleEpoch}`)
   useEffect(() => {
     if (!ref) {
@@ -61,7 +66,9 @@ export function useDefinition(ref: TableRef | null, purpose: 'VIEW' | 'CREATE' |
       return
     }
     let alive = true
-    setState({ status: 'loading' })
+    const keep = soft.current
+    soft.current = false
+    setState((prev) => (keep && prev.status === 'ready' ? prev : { status: 'loading' }))
     void call<Definition>('POST', '/api/tables/definition', {
       schema: ref.schema,
       table: ref.table,
@@ -80,8 +87,22 @@ export function useDefinition(ref: TableRef | null, purpose: 'VIEW' | 'CREATE' |
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ref?.schema, ref?.table, purpose, counter, workRoleEpoch])
-  const reload = useCallback(() => setCounter((n) => n + 1), [])
+  const reload = useCallback(() => {
+    soft.current = true
+    setCounter((n) => n + 1)
+  }, [])
   return { state, reload }
+}
+
+/** 403 を受けたら業務のメニューと作業ロールを読み直す（UI-406）。 */
+export function useForbiddenReload(): (status: number) => void {
+  const { reloadAll } = useShell()
+  return useCallback(
+    (status: number) => {
+      if (status === 403) reloadAll()
+    },
+    [reloadAll],
+  )
 }
 
 /** 時点の型を持つときは、表示のタイムゾーンを待つ（UI-410）。 */

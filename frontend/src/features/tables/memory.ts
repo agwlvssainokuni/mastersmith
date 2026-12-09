@@ -39,7 +39,10 @@ export function getRowToken(token: unknown, schema: string, table: string): Key 
 }
 
 export interface ListState {
-  conditions: Record<string, { value?: string; from?: string; to?: string; values?: string[] }>
+  conditions: Record<
+    string,
+    { value?: string; from?: string; to?: string; values?: string[]; choice?: 'earlier' | 'later' }
+  >
   sort: { column: string; direction: 'ASC' | 'DESC' } | null
   page: number
   size: number
