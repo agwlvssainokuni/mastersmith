@@ -355,3 +355,13 @@ body {
   align-items: center;
   gap: 0.5rem;
 }
+
+.ms-file {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.ms-file-label {
+  font-weight: 600;
+}

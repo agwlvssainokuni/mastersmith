@@ -193,3 +193,27 @@ export async function logout(): Promise<void> {
     listeners.forEach((l) => l.onSessionLost?.())
   }
 }
+
+/** 本文を JSON として読まずに応答を返す（ファイルの受け取り。401 の更新と送り直しは api と同じ）。通信の失敗は null。 */
+export async function apiResponse(method: string, path: string, body?: unknown,
+  headers: Record<string, string> = {}): Promise<Response | null> {
+  try {
+    let response = await send(method, path, body, headers, true)
+    if (response.status === 401) {
+      let code: string | undefined
+      try {
+        code = ((await response.clone().json()) as Problem).code
+      } catch {
+        code = undefined
+      }
+      if (code === 'AUTHENTICATION_REQUIRED') {
+        const session = await refreshSession()
+        if (!session) return response
+        response = await send(method, path, body, headers, true)
+      }
+    }
+    return response
+  } catch {
+    return null
+  }
+}

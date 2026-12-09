@@ -25,6 +25,7 @@ import { PreferencesPage } from '../../features/preferences/PreferencesPage'
 import { RegistrationPage } from '../../features/registration/RegistrationPage'
 import { GroupDetailPage, GroupListPage, RoleListPage } from '../../features/roleadmin/GroupPages'
 import { RoleDetailPage } from '../../features/roleadmin/RoleDetailPage'
+import { RoleTransferPage } from '../../features/roletransfer/RoleTransferPage'
 import { TableDetailPage } from '../../features/tables/TableDetailPage'
 import { TableCreatePage, TableEditPage } from '../../features/tables/TableFormPage'
 import { TableListPage } from '../../features/tables/TableListPage'
@@ -55,6 +56,7 @@ export const routes: AppRoute[] = [
   { pattern: '/admin/roles', access: 'admin', placement: 'shell', component: RoleListPage },
   { pattern: '/admin/roles/:roleId', access: 'admin', placement: 'shell', component: RoleDetailPage },
   { pattern: '/admin/roles/:roleId/assignments', access: 'admin', placement: 'shell', component: RoleDetailPage },
+  { pattern: '/admin/role-transfer', access: 'admin', placement: 'shell', component: RoleTransferPage },
 ]
 
 export function addRoutes(more: AppRoute[]) {
