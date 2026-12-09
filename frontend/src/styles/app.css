@@ -148,7 +148,7 @@ body {
   align-items: start;
 }
 
-@media (max-width: 767.98px) {
+@media (width <= 767.98px) {
   .ms-split {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -206,7 +206,7 @@ body {
 
 .ms-simple-table th,
 .ms-simple-table td {
-  border-bottom: 1px solid currentColor;
+  border-bottom: 1px solid currentcolor;
   padding: 0.5rem;
   text-align: left;
   vertical-align: top;
@@ -243,7 +243,7 @@ body {
 }
 
 .ms-fieldset {
-  border: 1px solid currentColor;
+  border: 1px solid currentcolor;
   border-radius: 0.25rem;
   padding: 0.5rem 0.75rem;
   margin: 0;
@@ -286,7 +286,7 @@ body {
   gap: 1rem;
 }
 
-@media (max-width: 767.98px) {
+@media (width <= 767.98px) {
   .ms-detail-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;

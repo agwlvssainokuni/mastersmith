@@ -54,7 +54,7 @@ val verifyPrepare by tasks.registering {
 }
 
 val licenseHeaderTargets = listOf("frontend/src", "frontend/index.html", "frontend/public", "frontend/vite.config.ts",
-    "frontend/scripts")
+    "frontend/scripts", "frontend/eslint.config.js", "frontend/stylelint.config.js")
 val licenseExtensions = setOf("ts", "tsx", "js", "mjs", "cjs", "css", "html", "svg", "py")
 
 val verifyLicense by tasks.registering {
@@ -91,8 +91,8 @@ val verifyFormat by tasks.registering {
 
 val verifyLint by tasks.registering {
     group = "verification"
-    description = "2: リンタ（oxlint）"
-    dependsOn(":backend:frontendLint")
+    description = "2: リンタ（oxlint・ESLint・Stylelint）"
+    dependsOn(":backend:frontendLint", ":backend:frontendEslint", ":backend:frontendStylelint")
     mustRunAfter(verifyFormat)
 }
 

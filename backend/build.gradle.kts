@@ -242,12 +242,37 @@ val frontendFormatCheck by tasks.registering(Exec::class) {
     commandLine(npm, "run", "format:check")
 }
 
+val frontendLintInstall by tasks.registering(Exec::class) {
+    group = "frontend"
+    description = "画面の ESLint・Stylelint を lockfile どおりに入れる（frontend/lint。TypeScript 6 とともに分けて置く）"
+    workingDir = frontendDir.resolve("lint")
+    commandLine(npm, "ci")
+    inputs.file(frontendDir.resolve("lint/package-lock.json"))
+    outputs.dir(frontendDir.resolve("lint/node_modules"))
+}
+
 val frontendLint by tasks.registering(Exec::class) {
     group = "verification"
     description = "画面のリンタ（oxlint）"
     dependsOn(frontendInstall)
     workingDir = frontendDir
     commandLine(npm, "run", "lint")
+}
+
+val frontendEslint by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "画面のリンタ（ESLint。フックの決まり）"
+    dependsOn(frontendInstall, frontendLintInstall)
+    workingDir = frontendDir.resolve("lint")
+    commandLine(npm, "run", "eslint")
+}
+
+val frontendStylelint by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "画面のリンタ（Stylelint）"
+    dependsOn(frontendLintInstall)
+    workingDir = frontendDir.resolve("lint")
+    commandLine(npm, "run", "stylelint")
 }
 
 // ---- カバレッジ（JaCoCo。単体＋結合。全体とすべてのパッケージごとに行 80%・分岐 70%。PLT-092） ----

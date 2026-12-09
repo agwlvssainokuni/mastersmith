@@ -31,3 +31,5 @@
 | 2026-12-10 | ログの外部エクスポートは OpenTelemetry の Logback の橋渡し（opentelemetry-logback-appender 2.34.0-alpha）を、エクスポートが有効なときだけ root に足す。4つのキーの伏せ字は、送る前の最初の LogRecordProcessor で行う | Spring Boot は送り手は作るが、Logback の出力をつながないため |
 | 2026-12-10 | SpotBugs の業務データの SQL（SQL_INJECTION_JDBC など）は、識別子を DSL の名前と照らして引用符で囲み、値をすべてバインドする作り（BIZ-016）のため、クラスとパターンで絞って理由を書いて外す。CSRF の2件（Bearer の API・/error）も同じ | 規範は SQL_ を優先度によらず失敗にするが、誤検知は理由を書いて外してよい（PLT-093） |
 | 2026-12-10 | テストの署名鍵は Gitleaks の除外に、パスと値の両方で絞って書く | 秘密情報ではない（テスト用の決まった文字列） |
+| 2026-12-10 | ESLint・Stylelint は `frontend/lint/` に別の npm のパッケージとして置き、TypeScript 6 とともに入れる。設定ファイルは `frontend/` に置いてそこから道具を読む | TypeScript 7 は JavaScript の API を持たず、typescript-eslint（parser）が動かない（peer も `<6.1`）。画面のビルドと型の検査は TypeScript 7 のまま |
+| 2026-12-10 | ESLint はフックの決まり（rules-of-hooks・exhaustive-deps）を誤りにし、React Compiler 向けの規則（effect の中の setState・描画の中の ref など、25 件）は警告として見えるようにだけする | このアプリは React Compiler を使わない。25 か所の書き換えは読み込みの順番の番号や前のデータを残す振る舞いを崩しやすく、得るものが少ない。Compiler を入れるときに直す |
