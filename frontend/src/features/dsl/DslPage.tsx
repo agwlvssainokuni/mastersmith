@@ -143,9 +143,22 @@ export function DslPage() {
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [uploadErrors, setUploadErrors] = useState<ErrorList | null>(null)
   const [historyErrors, setHistoryErrors] = useState<ErrorList | null>(null)
+  // 投入のタブの入力（タブを切り替えても残す。UI-755）
+  const [upload, setUpload] = useState<UploadInput>({ mode: 'file', file: null, text: '' })
   const seq = useRef(0)
+  const historySeq = useRef(0)
+  const tabRef = useRef(tab)
   const previewHeading = useRef<HTMLHeadingElement>(null)
 
+  const loadHistory = useCallback(() => {
+    const id = ++historySeq.current
+    setHistory(null)
+    void api<HistoryEntry[]>('GET', '/api/admin/dsl/history').then((r) => {
+      // 前の要求より後に出した要求の応答だけを使う（UI-751）
+      if (id === historySeq.current) setHistory(r.ok ? r.data : 'failed')
+    })
+  }, [])
+  /** 今の状態とプレビューを読み直す。履歴のタブを開いていれば履歴も読み直す（UI-751）。 */
   const load = useCallback(() => {
     const id = ++seq.current
     void api<Status>('GET', '/api/admin/dsl/status').then((r) => {
@@ -158,15 +171,14 @@ export function DslPage() {
         setPreview({ state: 'invalid', errors: toErrors(r) })
       else setPreview({ state: 'none' })
     })
-  }, [])
-  const loadHistory = useCallback(() => {
-    setHistory(null)
-    void api<HistoryEntry[]>('GET', '/api/admin/dsl/history').then((r) =>
-      setHistory(r.ok ? r.data : 'failed'),
-    )
-  }, [])
+    if (tabRef.current === 2) loadHistory()
+  }, [loadHistory])
 
-  useEffect(() => load(), [load])
+  useEffect(() => {
+    tabRef.current = tab
+  }, [tab])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => load(), [])
   useEffect(() => {
     if (tab === 2) loadHistory()
   }, [tab, loadHistory])
@@ -201,6 +213,7 @@ export function DslPage() {
     if (r.status === 403) return false
     if (r.problem.code === 'DSL_INVALID' && onInvalid) {
       onInvalid(toErrors(r))
+      load()
       return false
     }
     setNotice({ variant: 'danger', text: errorText(r) })
@@ -253,7 +266,16 @@ export function DslPage() {
       }
       return
     }
-    if (r.status !== 403) setNotice({ variant: 'danger', text: errorText(r) })
+    if (r.status === 403) return
+    if (r.problem.code === 'DSL_INVALID') {
+      // 保存したプレビューが今の書式で読めない（UI-754）。誤りの一覧に切り替える
+      setPreview({ state: 'invalid', errors: toErrors(r) })
+      setTab(0)
+      load()
+      return
+    }
+    setNotice({ variant: 'danger', text: errorText(r) })
+    if (r.problem.code !== 'DSL_BUSY') load()
   }
 
   const discard = async () => {
@@ -267,8 +289,23 @@ export function DslPage() {
 
   const download = async (path: string) => {
     const response = await apiResponse('GET', path)
-    if (!response || !response.ok) {
-      if (response?.status !== 403) setNotice({ variant: 'danger', text: t('dsl.err.client') })
+    if (!response) {
+      setNotice({ variant: 'danger', text: t('dsl.err.network') })
+      return
+    }
+    if (!response.ok) {
+      if (response.status === 403 || response.status === 401) return
+      const code = await problemCode(response)
+      if (code === 'DSL_PREVIEW_NOT_FOUND' || code === 'DSL_APPLIED_NOT_FOUND') {
+        // 無い（404）の後は今の状態と開いているタブを読み直す（UI-751）
+        setNotice({ variant: 'danger', text: t(`dsl.err.${code}`) })
+        load()
+        return
+      }
+      setNotice({
+        variant: 'danger',
+        text: response.status >= 500 ? t('dsl.err.server') : t('dsl.err.client'),
+      })
       return
     }
     const { star, plain } = dispositionName(response.headers.get('Content-Disposition'))
@@ -324,6 +361,8 @@ export function DslPage() {
               <UploadTab
                 busy={busy}
                 errors={uploadErrors}
+                input={upload}
+                onInput={setUpload}
                 onSubmit={(text, source) =>
                   withReplace('upload', async () => {
                     setUploadErrors(null)
@@ -429,6 +468,18 @@ export function DslPage() {
   )
 }
 
+/** 失敗の応答の `code` を読む（読めなければ undefined）。 */
+async function problemCode(response: Response): Promise<string | undefined> {
+  try {
+    const body: unknown = await response.clone().json()
+    if (body && typeof body === 'object' && 'code' in body && typeof body.code === 'string')
+      return body.code
+  } catch {
+    // 本文が JSON でない
+  }
+  return undefined
+}
+
 function toErrors(r: ApiResult<unknown>): ErrorList {
   if (r.ok) return { total: 0, errors: [] }
   const errors = Array.isArray(r.problem.errors) ? (r.problem.errors as DslErr[]) : []
@@ -530,7 +581,7 @@ function ErrorTable({ list }: { list: ErrorList }) {
   return (
     <div className="ms-page">
       <div ref={ref} tabIndex={-1} role="alert">
-        <Alert variant="danger">
+        <Alert variant="warning">
           {single ? t('dsl.errors.single') : t('dsl.errors.count', { n: list.total })}
         </Alert>
       </div>
@@ -733,12 +784,14 @@ function PreviewTab({
               ))}
             </tbody>
           </table>
-          <p>
-            {t('dsl.errors.more', {
-              n: p.summary.missingDisplayNames.length,
-              rest: p.summary.missingDisplayNameTotal - p.summary.missingDisplayNames.length,
-            })}
-          </p>
+          {p.summary.missingDisplayNameTotal > p.summary.missingDisplayNames.length && (
+            <p>
+              {t('dsl.errors.more', {
+                n: p.summary.missingDisplayNames.length,
+                rest: p.summary.missingDisplayNameTotal - p.summary.missingDisplayNames.length,
+              })}
+            </p>
+          )}
         </div>
       )}
       <h3>{t('dsl.diff')}</h3>
@@ -929,19 +982,27 @@ function MenuItemNode({
   )
 }
 
+interface UploadInput {
+  mode: 'file' | 'paste'
+  file: File | null
+  text: string
+}
+
 function UploadTab({
   busy,
   errors,
+  input,
+  onInput,
   onSubmit,
 }: {
   busy: boolean
   errors: ErrorList | null
+  input: UploadInput
+  onInput: (next: UploadInput) => void
   onSubmit: (text: string, source: 'UPLOAD' | 'PASTE') => void
 }) {
   const { t } = useI18n()
-  const [mode, setMode] = useState<'file' | 'paste'>('file')
-  const [file, setFile] = useState<File | null>(null)
-  const [text, setText] = useState('')
+  const { mode, file, text } = input
   const [error, setError] = useState<string | null>(null)
   const submit = async () => {
     if (busy) return
@@ -972,7 +1033,7 @@ function UploadTab({
           { value: 'file', label: t('dsl.upload.file') },
           { value: 'paste', label: t('dsl.upload.paste') },
         ]}
-        onChange={(v) => setMode(v as 'file' | 'paste')}
+        onChange={(v) => onInput({ ...input, mode: v as 'file' | 'paste' })}
       />
       {mode === 'file' ? (
         <>
@@ -981,7 +1042,7 @@ function UploadTab({
             <input
               type="file"
               accept=".yaml,.yml"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              onChange={(e) => onInput({ ...input, file: e.target.files?.[0] ?? null })}
             />
           </label>
           <p>
@@ -993,7 +1054,7 @@ function UploadTab({
       ) : (
         <label className="ms-file">
           <span className="ms-file-label">{t('dsl.upload.pasteLabel')}</span>
-          <Textarea rows={12} value={text} onChange={setText} />
+          <Textarea rows={12} value={text} onChange={(v) => onInput({ ...input, text: v })} />
         </label>
       )}
       {error && (

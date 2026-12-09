@@ -18,6 +18,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
+import { holdFetch } from '../../shared/admin/testHelpers'
 import { findHeading, renderApp, type Handler } from '../../test/harness'
 
 const user = (userId: number, extra: Record<string, unknown> = {}) => ({
@@ -306,6 +307,44 @@ describe('利用者の管理', () => {
     await userEvent.click(within(own).getByRole('button', { name: '保存' }))
     expect(await screen.findByText('管理 次郎さんの氏名と言語を直しました')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    // 自分の言語を変えたら、送った言語で知らせる
+    await openMenu('管理 太郎')
+    await userEvent.click(await screen.findByText('氏名・言語を直す'))
+    const again = await screen.findByRole('dialog', { name: '氏名と言語を直す' })
+    await userEvent.click(within(again).getByLabelText('English'))
+    await userEvent.click(within(again).getByRole('button', { name: '保存' }))
+    expect(
+      await screen.findByText('Updated the name and language of 管理 太郎'),
+    ).toBeInTheDocument()
+  })
+
+  it('読み直しの間は「読み込んでいます…」で、検索・ページ送りを捨てる', async () => {
+    const { calls } = renderApp('/admin/users', { routes: routes() })
+    expect(await screen.findByText('1〜4 件目 / 全 25 件')).toBeInTheDocument()
+    const release = holdFetch((url) => url.includes('/api/admin/users?page=2'))
+    await userEvent.click(screen.getByRole('button', { name: '次へ' }))
+    expect(await screen.findByText('読み込んでいます…')).toBeInTheDocument()
+    const searchButton = screen.getByRole('button', { name: '検索' })
+    expect(searchButton).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: '検索を消す' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    await userEvent.click(searchButton)
+    await userEvent.click(screen.getByRole('button', { name: '検索を消す' }))
+    await userEvent.click(screen.getByRole('button', { name: '前へ' }))
+    release()
+    expect(await screen.findByText('2 / 2ページ（全25件）')).toBeInTheDocument()
+    // 押した「次へ」が最後のページで押せなくなったので、一覧の見出しへ
+    expect(screen.getByRole('heading', { name: '利用者の一覧' })).toHaveFocus()
+    expect(listCalls(calls).map((c) => c.path)).toEqual([
+      '/api/admin/users?page=1',
+      '/api/admin/users?page=2',
+    ])
+    await userEvent.click(screen.getByRole('button', { name: '前へ' }))
+    expect(await screen.findByText('1 / 2ページ（全25件）')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '利用者の一覧' })).toHaveFocus()
   })
 
   it('ロールを見る', async () => {

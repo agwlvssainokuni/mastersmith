@@ -201,10 +201,13 @@ export function EntityListPage(p: EntityListProps) {
   const retried = useRef(false)
   const seq = useRef(0)
   const listHeading = useRef<HTMLHeadingElement>(null)
+  // 押したページ送りのボタン（読んだ先で押せなくなれば一覧の見出しへフォーカスを移す。UI-050）
+  const paged = useRef<'prev' | 'next' | null>(null)
 
   useEffect(() => {
     const id = ++seq.current
-    setStatus((s) => (s === 'ready' ? 'ready' : 'loading'))
+    // 読み直しの間も表は残し、状態を「読み込んでいます…」にする（その間の押下は捨てる）
+    setStatus('loading')
     void api<{ items: Record<string, unknown>[]; page: number; size: number; total: number }>(
       'GET',
       `${p.apiPath}?page=${page}`,
@@ -219,12 +222,30 @@ export function EntityListPage(p: EntityListProps) {
         retried.current = false
         setData(r.data)
         setStatus('ready')
-      } else if (r.status !== 403) {
-        setStatus('failed')
+        const from = paged.current
+        paged.current = null
+        if (
+          (from === 'prev' && r.data.page <= 1) ||
+          (from === 'next' && r.data.page >= pages(r.data.total, r.data.size))
+        )
+          listHeading.current?.focus()
+      } else {
+        paged.current = null
+        if (r.status !== 403) setStatus('failed')
       }
     })
   }, [page, counter, p.apiPath])
   const reload = () => setCounter((n) => n + 1)
+  const loading = status === 'loading'
+  /** 読み直しの間の押下を捨てる。 */
+  const unlessLoading = (f: () => void) => () => {
+    if (!loading) f()
+  }
+  const goTo = (target: number, from: 'prev' | 'next') => {
+    if (loading) return
+    paged.current = from
+    setPage(target)
+  }
   const kindName = t(`kind.${p.kind}`)
 
   const remove = async () => {
@@ -266,7 +287,7 @@ export function EntityListPage(p: EntityListProps) {
     <section className="ms-page">
       <div className="ms-page-head">
         <h1>{t(`${p.prefix}.heading`)}</h1>
-        <Button variant="primary" onClick={() => setCreating(true)}>
+        <Button variant="primary" onClick={unlessLoading(() => setCreating(true))}>
           {t(`${p.prefix}.create`)}
         </Button>
       </div>
@@ -336,13 +357,16 @@ export function EntityListPage(p: EntityListProps) {
                       <Dropdown
                         placement="bottom-end"
                         items={[
-                          { label: t('entity.rename'), onClick: () => setRenaming(row) },
+                          {
+                            label: t('entity.rename'),
+                            onClick: unlessLoading(() => setRenaming(row)),
+                          },
                           {
                             label: t('entity.delete'),
-                            onClick: () => {
+                            onClick: unlessLoading(() => {
                               setDeleteError(null)
                               setDeleting(row)
-                            },
+                            }),
                           },
                         ]}
                         trigger={
@@ -371,8 +395,8 @@ export function EntityListPage(p: EntityListProps) {
           <Button
             size="sm"
             variant="secondary"
-            aria-disabled={data.page <= 1 || status === 'loading'}
-            onClick={() => data.page > 1 && status !== 'loading' && setPage(data.page - 1)}
+            aria-disabled={data.page <= 1 || loading}
+            onClick={() => data.page > 1 && goTo(data.page - 1, 'prev')}
           >
             {t('table.previousPage')}
           </Button>
@@ -386,12 +410,8 @@ export function EntityListPage(p: EntityListProps) {
           <Button
             size="sm"
             variant="secondary"
-            aria-disabled={data.page >= pages(data.total, data.size) || status === 'loading'}
-            onClick={() =>
-              data.page < pages(data.total, data.size) &&
-              status !== 'loading' &&
-              setPage(data.page + 1)
-            }
+            aria-disabled={data.page >= pages(data.total, data.size) || loading}
+            onClick={() => data.page < pages(data.total, data.size) && goTo(data.page + 1, 'next')}
           >
             {t('table.nextPage')}
           </Button>
@@ -457,7 +477,8 @@ interface CandidateDialogProps {
   mode: 'users' | 'groups'
   doneLabel: string
   isDone: (id: number) => boolean
-  add: (c: Candidate) => Promise<string>
+  /** 足す。結果の文と、その候補を済みにするか（成功・すでに済み）を返す。 */
+  add: (c: Candidate) => Promise<{ text: string; done: boolean }>
   onClose: () => void
 }
 
@@ -480,6 +501,7 @@ export function CandidateDialog({
   const [done, setDone] = useState<Set<number>>(new Set())
   const [result, setResult] = useState('')
   const [busy, setBusy] = useState<number | null>(null)
+  const slow = useSlow(busy !== null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const load = async (target: number) => {
@@ -560,6 +582,11 @@ export function CandidateDialog({
       <p role="status" className="ms-help">
         {result}
       </p>
+      {slow && (
+        <p role="status" className="ms-help">
+          {t('admin.slow')}
+        </p>
+      )}
       {items.length > 0 && (
         <ul className="ms-candidates">
           {items.map((c) => {
@@ -588,9 +615,10 @@ export function CandidateDialog({
                   onClick={async () => {
                     if (already || busy !== null) return
                     setBusy(c.id)
-                    const text = await add(c)
+                    const { text, done: added } = await add(c)
                     setBusy(null)
-                    setDone((prev) => new Set(prev).add(c.id))
+                    // 足せなかった候補は済みにしない（もう一度足せる）
+                    if (added) setDone((prev) => new Set(prev).add(c.id))
                     setResult(text)
                   }}
                 >

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { Button } from 'make-you-chic-ui'
 import type { ReactNode } from 'react'
 import { useI18n } from '../../app/i18n/I18nContext'
 
@@ -23,8 +24,8 @@ export interface TreeItem {
   /** 開閉のボタンを出すか。 */
   expandable: boolean
   expanded?: boolean
-  /** 開いたときの子（読み込み中なら null）。 */
-  children?: TreeItem[] | null
+  /** 開いたときの子（読み込み中なら null、読めなかったら 'failed'）。 */
+  children?: TreeItem[] | null | 'failed'
   /** 名前の後ろに添える印（未保存など）。 */
   suffix?: ReactNode
 }
@@ -36,36 +37,32 @@ interface Props {
   onSelect: (id: string) => void
   onToggle: (id: string) => void
   loadingText: string
+  /** 子が空のときの文（既定は「子がありません」）。 */
+  emptyText?: string
+  /** 子を読めなかったときの文と［もう一度］の文。 */
+  failedText: string
+  retryText: string
+  /** 子を読み直す（［もう一度］）。 */
+  onRetry: (id: string) => void
 }
 
 /** 対象の木（スキーマ → テーブル。権限の設定と自分の権限で使う。UI-016）。 */
-export function TargetTree({ label, items, selectedId, onSelect, onToggle, loadingText }: Props) {
+export function TargetTree({ label, items, ...rest }: Props) {
   return (
     <nav aria-label={label} className="ms-tree">
       <ul>
         {items.map((item) => (
-          <Node
-            key={item.id}
-            item={item}
-            selectedId={selectedId}
-            onSelect={onSelect}
-            onToggle={onToggle}
-            loadingText={loadingText}
-          />
+          <Node key={item.id} item={item} {...rest} />
         ))}
       </ul>
     </nav>
   )
 }
 
-function Node({
-  item,
-  selectedId,
-  onSelect,
-  onToggle,
-  loadingText,
-}: Omit<Props, 'label' | 'items'> & { item: TreeItem }) {
+function Node({ item, ...rest }: Omit<Props, 'label' | 'items'> & { item: TreeItem }) {
   const { t } = useI18n()
+  const { selectedId, onSelect, onToggle, loadingText, emptyText, failedText, retryText, onRetry } =
+    rest
   return (
     <li>
       <div className="ms-tree-row">
@@ -97,26 +94,27 @@ function Node({
         </button>
       </div>
       {item.expanded && (
-        <ul>
-          {item.children === null || item.children === undefined ? (
-            <li className="ms-muted" role="status">
-              {loadingText}
-            </li>
-          ) : item.children.length === 0 ? (
-            <li className="ms-muted">{t('tree.noChildren')}</li>
-          ) : (
-            item.children.map((child) => (
-              <Node
-                key={child.id}
-                item={child}
-                selectedId={selectedId}
-                onSelect={onSelect}
-                onToggle={onToggle}
-                loadingText={loadingText}
-              />
-            ))
-          )}
-        </ul>
+        // 子の領域は「<名前>の子」と読み上げる（UI-661）
+        <div role="group" aria-label={t('tree.childrenOf', { label: item.label })}>
+          <ul>
+            {item.children === null || item.children === undefined ? (
+              <li className="ms-muted" role="status">
+                {loadingText}
+              </li>
+            ) : item.children === 'failed' ? (
+              <li className="ms-muted">
+                {failedText}{' '}
+                <Button size="sm" variant="secondary" onClick={() => onRetry(item.id)}>
+                  {retryText}
+                </Button>
+              </li>
+            ) : item.children.length === 0 ? (
+              <li className="ms-muted">{emptyText ?? t('tree.noChildren')}</li>
+            ) : (
+              item.children.map((child) => <Node key={child.id} item={child} {...rest} />)
+            )}
+          </ul>
+        </div>
       )}
     </li>
   )

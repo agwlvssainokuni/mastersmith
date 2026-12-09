@@ -45,6 +45,7 @@ export const myPermissionsMessages = {
     'tree.expand': '{{label}}を開く',
     'tree.collapse': '{{label}}を閉じる',
     'tree.noChildren': '子がありません',
+    'tree.childrenOf': '{{label}}の子',
   },
   en: {
     'mypermissions.heading': 'My permissions',
@@ -76,5 +77,6 @@ export const myPermissionsMessages = {
     'tree.expand': 'Expand {{label}}',
     'tree.collapse': 'Collapse {{label}}',
     'tree.noChildren': 'No children',
+    'tree.childrenOf': 'Children of {{label}}',
   },
 }

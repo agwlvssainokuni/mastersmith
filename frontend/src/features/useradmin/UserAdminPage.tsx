@@ -27,7 +27,7 @@ import {
   type MenuItem,
 } from 'make-you-chic-ui'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useI18n } from '../../app/i18n/I18nContext'
+import { translate, useI18n } from '../../app/i18n/I18nContext'
 import { LANGUAGES, LANGUAGE_NAMES, isLanguage, type Language } from '../../app/i18n/types'
 import { useAppState } from '../../app/session/AppStateContext'
 import { formatMinute, useDisplayTimeZone } from '../../app/time/DisplayTimeZone'
@@ -77,7 +77,7 @@ const OP_PATH: Record<Op, string> = {
 
 /** 利用者の管理（UI-500〜UI-508）。 */
 export function UserAdminPage() {
-  const { t } = useI18n()
+  const { t, language: current } = useI18n()
   const toast = useToast()
   const { updateUser } = useAppState()
   const [page, setPage] = useState(1)
@@ -96,10 +96,13 @@ export function UserAdminPage() {
   const seq = useRef(0)
   const listHeading = useRef<HTMLHeadingElement>(null)
   const focusAfter = useRef<number | null>(null)
+  // 押したページ送りのボタン（読んだ先で押せなくなれば一覧の見出しへフォーカスを移す。UI-050）
+  const paged = useRef<'prev' | 'next' | null>(null)
 
   useEffect(() => {
     const id = ++seq.current
-    setStatus((prev) => (prev === 'ready' ? 'ready' : 'loading'))
+    // 読み直しの間も表は残し、状態を「読み込んでいます…」にする（その間の検索・ページ送りは捨てる）
+    setStatus('loading')
     const params = new URLSearchParams({ page: String(page) })
     if (query) params.set('q', query)
     void api<UserPage>('GET', `/api/admin/users?${params}`).then((r) => {
@@ -111,6 +114,13 @@ export function UserAdminPage() {
         }
         setData(r.data)
         setStatus('ready')
+        const from = paged.current
+        paged.current = null
+        if (
+          (from === 'prev' && r.data.page <= 1) ||
+          (from === 'next' && r.data.page >= Math.max(1, Math.ceil(r.data.total / r.data.size)))
+        )
+          listHeading.current?.focus()
         const target = focusAfter.current
         focusAfter.current = null
         if (target !== null) {
@@ -119,19 +129,25 @@ export function UserAdminPage() {
             ;(el ?? listHeading.current)?.focus()
           }, 0)
         }
-      } else if (r.status === 400 && r.problem.code === 'VALIDATION_FAILED') {
-        setSearchError(t('useradmin.searchInvalid'))
-        setStatus('ready')
-      } else if (r.status !== 403) {
-        setStatus('failed')
+      } else {
+        paged.current = null
+        if (r.status === 400 && r.problem.code === 'VALIDATION_FAILED') {
+          setSearchError(t('useradmin.searchInvalid'))
+          setStatus('ready')
+        } else if (r.status !== 403) {
+          setStatus('failed')
+        }
       }
     })
   }, [page, query, counter, t])
 
   const reload = () => setCounter((n) => n + 1)
 
+  const loading = status === 'loading'
+
   const search = (e: FormEvent) => {
     e.preventDefault()
+    if (loading) return
     const q = trimWhiteSpace(input)
     if (codePoints(q) > 254) {
       setSearchError(t('useradmin.searchTooLong'))
@@ -230,14 +246,15 @@ export function UserAdminPage() {
           <TextInput value={input} onChange={setInput} autoComplete="off" />
         </FormField>
         <div className="ms-actions">
-          <Button type="submit" variant="primary" aria-disabled={status === 'loading'}>
+          <Button type="submit" variant="primary" aria-disabled={loading}>
             {t('useradmin.search')}
           </Button>
           <Button
             type="button"
             variant="secondary"
-            aria-disabled={status === 'loading'}
+            aria-disabled={loading}
             onClick={() => {
+              if (loading) return
               setInput('')
               setQuery('')
               setSearchError(null)
@@ -261,8 +278,10 @@ export function UserAdminPage() {
         {t('useradmin.listHeading')}
       </h2>
       <p role="status">
-        {status === 'loading' && !data
-          ? t('useradmin.loading')
+        {loading
+          ? data
+            ? t('admin.loadingAgain')
+            : t('useradmin.loading')
           : data
             ? rangeText(t, data.page, data.size, rows.length, data.total)
             : ''}
@@ -357,13 +376,10 @@ export function UserAdminPage() {
           page={data.page}
           total={data.total}
           size={data.size}
-          busy={status === 'loading'}
+          busy={loading}
           onPage={(p) => {
+            paged.current = p < data.page ? 'prev' : 'next'
             setPage(p)
-            window.setTimeout(() => {
-              const last = Math.max(1, Math.ceil(data.total / data.size))
-              if (p <= 1 || p >= last) listHeading.current?.focus()
-            }, 0)
           }}
         />
       )}
@@ -391,9 +407,14 @@ export function UserAdminPage() {
           onSaved={(name, language) => {
             setProfile(null)
             if (profile.self) updateUser({ displayName: name, language })
+            // 自分の行なら送った言語で、ほかの行なら今の言語で知らせる（古い t を使わない）
+            const toastLanguage = profile.self ? language : current
             window.setTimeout(
               () =>
-                toast.show({ message: t('useradmin.profile.done', { name }), variant: 'success' }),
+                toast.show({
+                  message: translate(toastLanguage, 'useradmin.profile.done', { name }),
+                  variant: 'success',
+                }),
               0,
             )
             focusAfter.current = profile.userId

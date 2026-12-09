@@ -172,7 +172,7 @@ describe('DSL の状態とプレビュー', () => {
     expect(screen.queryByText('dept')).not.toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
 
-    // 表示名の未設定の場所
+    // 表示名の未設定の場所（残りがあれば残りの件数を添える）
     await userEvent.click(button('場所を見る'))
     expect(screen.getByText('sales.emp.name')).toBeInTheDocument()
     expect(screen.getByText('先頭の 1件を表示しています（残り 2件）。')).toBeInTheDocument()
@@ -270,15 +270,30 @@ describe('DSL の状態とプレビュー', () => {
     expect(anchor.download).toBe('あ.yaml')
     expect(createObjectURL).toHaveBeenCalled()
 
+    // 失敗は通信・サーバー・受け付けない・無いで文を分ける（UI-759）
     download = { status: 500, body: {} }
     await userEvent.click(button('ダウンロード'))
-    expect(await screen.findByText(/操作を受け付けられませんでした/)).toBeInTheDocument()
+    expect(await screen.findByText(/サーバーで問題が起きました/)).toBeInTheDocument()
 
     download = 'network'
     await userEvent.click(button('ダウンロード'))
+    expect(await screen.findByText(/サーバーにつながりませんでした/)).toBeInTheDocument()
+
+    download = { status: 400, body: 'not json', headers: { 'Content-Type': 'text/plain' } }
+    await userEvent.click(button('ダウンロード'))
+    expect(await screen.findByText(/操作を受け付けられませんでした/)).toBeInTheDocument()
+
+    // 無い（404）の後は今の状態とプレビューを読み直す
+    download = { status: 404, body: { code: 'DSL_PREVIEW_NOT_FOUND' } }
+    const loads = calls.filter((c) => c.path === '/api/admin/dsl/status').length
+    await userEvent.click(button('ダウンロード'))
+    expect(
+      await screen.findByText(/別の管理者が適用・破棄した可能性があります/),
+    ).toBeInTheDocument()
     await waitFor(() =>
-      expect(calls.filter((c) => c.path === '/api/admin/dsl/preview/download')).toHaveLength(3),
+      expect(calls.filter((c) => c.path === '/api/admin/dsl/status').length).toBe(loads + 1),
     )
+    expect(calls.filter((c) => c.path === '/api/admin/dsl/preview/download')).toHaveLength(5)
 
     await userEvent.click(button('破棄する'))
     const dialog = await screen.findByRole('alertdialog')
@@ -423,6 +438,62 @@ describe('適用と破棄', () => {
     dialog = await screen.findByRole('alertdialog')
     await userEvent.click(within(dialog).getByRole('button', { name: '破棄する' }))
     expect(await screen.findByText(/操作を受け付けられませんでした/)).toBeInTheDocument()
+  })
+})
+
+describe('プレビューの補い', () => {
+  it('場所をすべて出したときは残りの件数を出さない', async () => {
+    renderApp('/admin/dsl', {
+      routes: routes({
+        'GET /api/admin/dsl/preview': {
+          body: {
+            ...previewData,
+            summary: { ...previewData.summary, missingDisplayNameTotal: 1 },
+          },
+        },
+      }),
+    })
+    await screen.findByText(/検証を通りました/)
+    await userEvent.click(button('場所を見る'))
+    expect(screen.getByText('sales.emp.name')).toBeInTheDocument()
+    expect(screen.queryByText(/残り/)).not.toBeInTheDocument()
+  })
+
+  it('適用が DSL_INVALID なら、今の書式で読めない表示に切り替える', async () => {
+    let previewReply: Reply = { body: previewData }
+    renderApp('/admin/dsl', {
+      routes: routes({
+        'GET /api/admin/dsl/preview': () => previewReply,
+        'POST /api/admin/dsl/apply': () => {
+          previewReply = invalid([
+            { kind: 'SEMANTIC', line: 1, column: 1, path: 'schemas', message: '意味の誤り' },
+          ])
+          return previewReply
+        },
+      }),
+    })
+    await screen.findByText(/検証を通りました/)
+    await userEvent.click(button('適用する'))
+    const dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: '適用する' }))
+    expect(await screen.findByText('このプレビューは今の書式で読めません')).toBeInTheDocument()
+    expect(screen.getByText('意味の誤り')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '適用する' })).not.toBeInTheDocument()
+  })
+
+  it('投入の入力はタブを切り替えても残る', async () => {
+    renderApp('/admin/dsl', { routes: routes() })
+    await screen.findByText(/検証を通りました/)
+    await userEvent.click(tab('投入'))
+    await userEvent.click(screen.getByLabelText('貼り付ける'))
+    fireEvent.change(screen.getByLabelText('DSL（YAML、10MB まで）'), {
+      target: { value: 'version: 2' },
+    })
+    await userEvent.click(tab('履歴'))
+    await screen.findByRole('heading', { name: '適用の履歴' })
+    await userEvent.click(tab('投入'))
+    expect(screen.getByLabelText('貼り付ける')).toBeChecked()
+    expect(screen.getByLabelText('DSL（YAML、10MB まで）')).toHaveValue('version: 2')
   })
 })
 
@@ -620,6 +691,10 @@ describe('適用の履歴', () => {
     dialog = await screen.findByRole('alertdialog')
     await userEvent.click(within(dialog).getByRole('button', { name: '置き換える' }))
     expect(await screen.findByText(/その版は履歴にありません/)).toBeInTheDocument()
+    // 戻しの失敗の後は開いている履歴のタブも読み直す（はじめ・誤りの一覧・無い版の後）
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === '/api/admin/dsl/history')).toHaveLength(3),
+    )
 
     restore = { status: 201, body: {} }
     await userEvent.click(restoreButton())
@@ -643,6 +718,27 @@ describe('適用の履歴', () => {
     )
     expect(await screen.findByText(/操作を受け付けられませんでした/)).toBeInTheDocument()
     expect(clickSpy).not.toHaveBeenCalled()
+  })
+
+  it('適用中の DSL が無い（404）なら知らせて、状態と履歴を読み直す', async () => {
+    const { calls } = renderApp('/admin/dsl', {
+      routes: routes({
+        'GET /api/admin/dsl/applied/download': {
+          status: 404,
+          body: { code: 'DSL_APPLIED_NOT_FOUND' },
+        },
+      }),
+    })
+    await screen.findByText(/検証を通りました/)
+    await userEvent.click(tab('履歴'))
+    await userEvent.click(
+      await screen.findByRole('button', { name: '適用中の DSL をダウンロード' }),
+    )
+    expect(await screen.findByText('適用中の DSL はありません')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === '/api/admin/dsl/history')).toHaveLength(2),
+    )
+    expect(calls.filter((c) => c.path === '/api/admin/dsl/status')).toHaveLength(2)
   })
 
   it('履歴を読めない・まだ無い', async () => {

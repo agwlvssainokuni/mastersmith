@@ -18,6 +18,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
+import { holdFetch, hurrySlow } from '../../shared/admin/testHelpers'
 import { findHeading, renderApp, type Handler, type Reply } from '../../test/harness'
 
 const node = (over: Record<string, unknown>) => ({
@@ -95,11 +96,22 @@ describe('ロールの詳細（権限の設定）', () => {
     expect(await screen.findByText('左の一覧で対象を選んでください。')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: '権限の設定' })).toHaveAttribute('aria-selected', 'true')
     expect(await axe(container)).toHaveNoViolations()
-    // 今の DSL に無いスキーマは開いても子が読めない
+    // 子が読めなければ「読み込めませんでした。」と［もう一度］（子の領域は「<名前>の子」）
     await userEvent.click(screen.getByRole('button', { name: '旧を開く' }))
-    expect(await screen.findByText('子がありません')).toBeInTheDocument()
+    const oldChildren = await screen.findByRole('group', { name: '旧の子' })
+    expect(await within(oldChildren).findByText(/読み込めませんでした。/)).toBeInTheDocument()
+    await userEvent.click(within(oldChildren).getByRole('button', { name: 'もう一度' }))
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path.includes('tables?schema=old')).length).toBe(2),
+    )
     await userEvent.click(screen.getByRole('button', { name: '旧を閉じる' }))
-    expect(screen.queryByText('子がありません')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '旧の子' })).not.toBeInTheDocument()
+    // 開き直すと読めなかった子を読み直す
+    await userEvent.click(screen.getByRole('button', { name: '旧を開く' }))
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path.includes('tables?schema=old')).length).toBe(3),
+    )
+    await userEvent.click(screen.getByRole('button', { name: '旧を閉じる' }))
 
     await userEvent.click(screen.getByRole('button', { name: '販売を開く' }))
     await userEvent.click(await screen.findByRole('button', { name: '品目' }))
@@ -175,6 +187,42 @@ describe('ロールの詳細（権限の設定）', () => {
     reply = { status: 409, body: { code: 'DSL_NOT_APPLIED' } }
     await saveAndSee('権限を設定する対象がありません。DSL の管理の画面で DSL を適用してください。')
     expect(screen.getByRole('link', { name: 'DSL の管理へ' })).toHaveAttribute('href', '/admin/dsl')
+  })
+
+  it('子が空なら「ありません。」', async () => {
+    renderApp('/admin/roles/1', {
+      routes: roleRoutes({ [`GET ${P}/tables`]: { body: { items: [] } } }),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: '販売を開く' }))
+    const children = await screen.findByRole('group', { name: '販売の子' })
+    expect(await within(children).findByText('ありません。')).toBeInTheDocument()
+  })
+
+  it('今の DSL に無い対象があったら、読み直して残る対象の写しだけを残す', async () => {
+    let gone = false
+    renderApp('/admin/roles/1', {
+      routes: roleRoutes({
+        [`PUT ${P}`]: () => {
+          gone = true
+          return { status: 409, body: { code: 'PERMISSION_TARGET_NOT_IN_DSL' } }
+        },
+        // 保存の拒否の後は、単価が今の DSL に無くなる
+        [`GET ${P}/columns`]: () => ({
+          body: { items: gone ? [{ ...priceColumn, inCurrentDsl: false }] : [priceColumn] },
+        }),
+      }),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: '販売を開く' }))
+    await userEvent.click(await screen.findByRole('button', { name: '品目' }))
+    await userEvent.selectOptions(await screen.findByLabelText('品目の主権限'), 'FULL')
+    await userEvent.selectOptions(await screen.findByLabelText('単価の主権限'), 'NONE')
+    expect(screen.getByText('保存していない変更: 2 件')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '保存' }))
+    expect(
+      await screen.findByText('保存しようとした対象が今の DSL にありません。'),
+    ).toBeInTheDocument()
+    expect(await screen.findByText('保存していない変更: 1 件')).toBeInTheDocument()
+    expect(screen.queryByLabelText('単価の主権限')).not.toBeInTheDocument()
   })
 
   it('スキーマの権限を保存し、継承の表示を見る', async () => {
@@ -466,7 +514,30 @@ describe('ロールの詳細（割り当て）', () => {
     expect(
       await screen.findByText('操作できませんでした。もう一度お試しください。'),
     ).toBeInTheDocument()
-    expect(calls.filter((c) => c.method === 'DELETE').length).toBe(3)
+    reply = { status: 409, body: { code: 'ROLE_BUSY' } }
+    await userEvent.click(await screen.findByRole('button', { name: '営業部を外す' }))
+    expect(
+      await screen.findByText('ほかの操作と重なりました。少し待ってからもう一度お試しください。'),
+    ).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'DELETE').length).toBe(4)
+  })
+
+  it('確かめなしで外す待ちが 5 秒を超えたら案内し、最中の押下は捨てる', async () => {
+    const { calls } = renderApp('/admin/roles/1/assignments', {
+      routes: assignRoutes({ 'DELETE /api/admin/roles/1/assignments/groups/7': { status: 204 } }),
+    })
+    await screen.findByRole('button', { name: '営業部を外す' })
+    const release = holdFetch((_url, method) => method === 'DELETE')
+    const restore = hurrySlow()
+    await userEvent.click(screen.getByRole('button', { name: '営業部を外す' }))
+    await userEvent.click(screen.getByRole('button', { name: '営業部を外す' }))
+    expect(
+      await screen.findByText('時間がかかっています。そのままお待ちください。'),
+    ).toBeInTheDocument()
+    restore()
+    release()
+    expect(await screen.findByText('営業部から営業を外しました。')).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'DELETE').length).toBe(1)
   })
 
   it('利用者を足す', async () => {
@@ -504,6 +575,13 @@ describe('ロールの詳細（割り当て）', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: '田中 五郎を足す' }))
     expect(
       await within(dialog).findByText('操作できませんでした。もう一度お試しください。'),
+    ).toBeInTheDocument()
+    reply = { status: 409, body: { code: 'ROLE_BUSY' } }
+    await userEvent.click(within(dialog).getByRole('button', { name: '田中 五郎を足す' }))
+    expect(
+      await within(dialog).findByText(
+        'ほかの操作と重なりました。少し待ってからもう一度お試しください。',
+      ),
     ).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

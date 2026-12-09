@@ -17,10 +17,10 @@
 import { Alert, Button } from 'make-you-chic-ui'
 import { useEffect, useState } from 'react'
 import { useI18n } from '../../app/i18n/I18nContext'
-import { NoticeBar, type Notice } from '../../shared/admin/adminParts'
+import { NoticeBar, useSlow, type Notice } from '../../shared/admin/adminParts'
 import { api } from '../../shared/api/apiClient'
 import { AppLink } from '../../shared/ui/AppLink'
-import { CandidateDialog, EntityListPage, NameDialog } from './entityParts'
+import { CandidateDialog, EntityListPage, NameDialog, failureText } from './entityParts'
 
 const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v)
 
@@ -98,6 +98,9 @@ export function GroupDetailPage({ params }: { params: Record<string, string | un
   const [counter, setCounter] = useState(0)
   const [renaming, setRenaming] = useState(false)
   const [adding, setAdding] = useState(false)
+  // 外している最中のメンバー（UI-048。最中の2回目の押下は捨てる）
+  const [removing, setRemoving] = useState<number | null>(null)
+  const slow = useSlow(removing !== null)
   const reload = () => setCounter((n) => n + 1)
 
   useEffect(() => {
@@ -142,7 +145,10 @@ export function GroupDetailPage({ params }: { params: Record<string, string | un
   }
   const g = group.data
   const removeMember = async (m: GroupDetail['members'][number]) => {
+    if (removing !== null) return
+    setRemoving(m.userId)
     const r = await api('DELETE', `/api/admin/groups/${id}/members/${encodeURIComponent(m.userId)}`)
+    setRemoving(null)
     if (r.ok) {
       const groupRoles = Array.isArray(roles) ? roles : []
       const after = await api<{ roleId: number }[]>(
@@ -169,7 +175,7 @@ export function GroupDetailPage({ params }: { params: Record<string, string | un
     } else if (r.problem.code === 'USER_NOT_FOUND') {
       setNotice({ variant: 'warning', text: t('groupadmin.userNotFound') })
     } else if (r.status !== 403) {
-      setNotice({ variant: 'danger', text: t('entity.error.other') })
+      setNotice({ variant: 'danger', text: failureText(t, r) })
     }
     reload()
   }
@@ -186,6 +192,11 @@ export function GroupDetailPage({ params }: { params: Record<string, string | un
         </Button>
       </div>
       <NoticeBar notice={notice} onClose={() => setNotice(null)} />
+      {slow && (
+        <p role="status" className="ms-help">
+          {t('admin.slow')}
+        </p>
+      )}
       <div className="ms-page-head">
         <h2>{t('groupadmin.members')}</h2>
         <Button variant="secondary" onClick={() => setAdding(true)}>
@@ -217,6 +228,8 @@ export function GroupDetailPage({ params }: { params: Record<string, string | un
                       size="sm"
                       variant="ghost"
                       aria-label={t('entity.removeFor', { name: m.displayName })}
+                      loading={removing === m.userId}
+                      aria-disabled={removing !== null}
                       onClick={() => void removeMember(m)}
                     >
                       {t('entity.remove')}
@@ -271,10 +284,12 @@ export function GroupDetailPage({ params }: { params: Record<string, string | un
           isDone={(uid) => memberIds.has(uid)}
           add={async (c) => {
             const r = await api('POST', `/api/admin/groups/${id}/members`, { userId: c.id })
-            if (r.ok) return t('groupadmin.memberAdded', { name: c.name })
-            if (r.problem.code === 'GROUP_NO_CHANGE') return t('groupadmin.alreadyMember')
-            if (r.problem.code === 'USER_NOT_FOUND') return t('groupadmin.userNotFound')
-            return t('entity.error.other')
+            if (r.ok) return { text: t('groupadmin.memberAdded', { name: c.name }), done: true }
+            if (r.problem.code === 'GROUP_NO_CHANGE')
+              return { text: t('groupadmin.alreadyMember'), done: true }
+            if (r.problem.code === 'USER_NOT_FOUND')
+              return { text: t('groupadmin.userNotFound'), done: false }
+            return { text: failureText(t, r), done: false }
           }}
           onClose={() => {
             setAdding(false)

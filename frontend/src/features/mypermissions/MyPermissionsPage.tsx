@@ -40,20 +40,41 @@ type Load<T> = { status: 'loading' } | { status: 'failed' } | { status: 'ready';
 
 const query = (params: Record<string, string>) => new URLSearchParams(params).toString()
 
+/** 木のテーブルの段（テーブルの節は開閉のボタンを出さない。UI-232）。 */
+function treeChildren(
+  schema: string,
+  list: PermNode[] | null | 'failed' | undefined,
+): TreeItem['children'] {
+  if (list === undefined || list === null || list === 'failed') return list
+  return list.map((tb) => ({
+    id: `${schema}\u0000${tb.tableName}`,
+    label: tb.displayName,
+    expandable: false,
+  }))
+}
+
 /** 自分の権限（UI-230〜UI-234）。 */
 export function MyPermissionsPage() {
   const { t, language } = useI18n()
   const { workRoleEpoch } = useAppState()
   const [schemas, setSchemas] = useState<Load<PermNodes>>({ status: 'loading' })
-  const [tables, setTables] = useState<Record<string, PermNode[] | null>>({})
+  const [tables, setTables] = useState<Record<string, PermNode[] | null | 'failed'>>({})
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [selected, setSelected] = useState<{ schema: string; table: string | null } | null>(null)
   const [columns, setColumns] = useState<Load<PermNodes> | null>(null)
   const [attempt, setAttempt] = useState(0)
   const heading = useRef<HTMLHeadingElement>(null)
+  // 読み直し（作業ロール・言語の切り替え）の世代。古い世代の応答は捨てる
+  const generation = useRef(0)
+  // スキーマごと・カラムの最後に出した要求の番号。後に出した要求の応答だけを使う
+  const tableSeq = useRef<Record<string, number>>({})
+  const columnSeq = useRef(0)
 
   useEffect(() => {
     let alive = true
+    generation.current += 1
+    tableSeq.current = {}
+    columnSeq.current += 1
     setSchemas({ status: 'loading' })
     setTables({})
     setExpanded(new Set())
@@ -67,18 +88,25 @@ export function MyPermissionsPage() {
     }
   }, [workRoleEpoch, language, attempt])
 
+  const loadTables = (schema: string) => {
+    const gen = generation.current
+    const id = (tableSeq.current[schema] ?? 0) + 1
+    tableSeq.current[schema] = id
+    setTables((prev) => ({ ...prev, [schema]: null }))
+    void api<PermNodes>('GET', `/api/me/permissions/tables?${query({ schema })}`).then((r) => {
+      if (gen !== generation.current || tableSeq.current[schema] !== id) return
+      setTables((prev) => ({ ...prev, [schema]: r.ok ? r.data.items : 'failed' }))
+    })
+  }
+
   const toggle = (schema: string) => {
     const next = new Set(expanded)
     if (next.has(schema)) {
       next.delete(schema)
     } else {
       next.add(schema)
-      if (!(schema in tables)) {
-        setTables((prev) => ({ ...prev, [schema]: null }))
-        void api<PermNodes>('GET', `/api/me/permissions/tables?${query({ schema })}`).then((r) =>
-          setTables((prev) => ({ ...prev, [schema]: r.ok ? r.data.items : [] })),
-        )
-      }
+      // まだ読んでいないか、前に読めなかったときは読む
+      if (tables[schema] === undefined || tables[schema] === 'failed') loadTables(schema)
     }
     setExpanded(next)
   }
@@ -86,10 +114,14 @@ export function MyPermissionsPage() {
   const select = (id: string) => {
     const [schema, table] = id.split('\u0000')
     setSelected({ schema, table: table ?? null })
+    const seq = ++columnSeq.current
     if (table !== undefined) {
       setColumns({ status: 'loading' })
       void api<PermNodes>('GET', `/api/me/permissions/columns?${query({ schema, table })}`).then(
-        (r) => setColumns(r.ok ? { status: 'ready', data: r.data } : { status: 'failed' }),
+        (r) => {
+          if (seq !== columnSeq.current) return
+          setColumns(r.ok ? { status: 'ready', data: r.data } : { status: 'failed' })
+        },
       )
     } else {
       setColumns(null)
@@ -131,19 +163,17 @@ export function MyPermissionsPage() {
     label: s.displayName,
     expandable: true,
     expanded: expanded.has(s.schemaName),
-    children:
-      tables[s.schemaName] === undefined
-        ? undefined
-        : (tables[s.schemaName]?.map((tb) => ({
-            id: `${s.schemaName}\u0000${tb.tableName}`,
-            label: tb.displayName,
-            expandable: false,
-          })) ?? null),
+    children: treeChildren(s.schemaName, tables[s.schemaName]),
   }))
   const selectedNode = selected
     ? selected.table === null
       ? data.items.find((s) => s.schemaName === selected.schema)
-      : tables[selected.schema]?.find((tb) => tb.tableName === selected.table)
+      : (() => {
+          const list = tables[selected.schema]
+          return Array.isArray(list)
+            ? list.find((tb) => tb.tableName === selected.table)
+            : undefined
+        })()
     : undefined
   return (
     <section className="ms-page">
@@ -167,6 +197,9 @@ export function MyPermissionsPage() {
             onSelect={select}
             onToggle={toggle}
             loadingText={t('mypermissions.loading')}
+            failedText={t('mypermissions.failed')}
+            retryText={t('mypermissions.retry')}
+            onRetry={loadTables}
           />
           <div className="ms-split-main">
             <h2 ref={heading} tabIndex={-1}>

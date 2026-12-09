@@ -18,6 +18,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
+import { holdFetch, hurrySlow } from '../../shared/admin/testHelpers'
 import { findHeading, renderApp, type Handler, type Reply } from '../../test/harness'
 
 const groupItems = (from: number, count: number) =>
@@ -66,6 +67,33 @@ describe('グループの一覧', () => {
     await userEvent.click(screen.getByRole('button', { name: '次へ' }))
     await userEvent.click(screen.getByRole('button', { name: '前へ' }))
     expect(await screen.findByText('1〜20 件目 / 全 25 件')).toBeInTheDocument()
+    expect(calls.filter((c) => c.path.startsWith('/api/admin/groups?')).map((c) => c.path)).toEqual(
+      ['/api/admin/groups?page=1', '/api/admin/groups?page=2', '/api/admin/groups?page=1'],
+    )
+  })
+
+  it('読み直しの間はページ送り・操作を捨て、押したボタンが押せなくなれば見出しへフォーカスを移す', async () => {
+    const { calls } = renderApp('/admin/groups', {
+      routes: { 'GET /api/admin/groups': groupList() },
+    })
+    await screen.findByText('1〜20 件目 / 全 25 件')
+    const release = holdFetch((url) => url.includes('/api/admin/groups?page=2'))
+    await userEvent.click(screen.getByRole('button', { name: '次へ' }))
+    expect(await screen.findByText('読み込んでいます…')).toBeInTheDocument()
+    // 読み直しの間も表は残り、ページ送りと操作は押せない
+    expect(screen.getByText('グループ1')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '次へ' })).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(screen.getByRole('button', { name: '前へ' }))
+    await userEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await openMenu('グループ1', '削除')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    release()
+    expect(await screen.findByText('21〜25 件目 / 全 25 件')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'グループの一覧' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: '前へ' }))
+    expect(await screen.findByText('1〜20 件目 / 全 25 件')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'グループの一覧' })).toHaveFocus()
     expect(calls.filter((c) => c.path.startsWith('/api/admin/groups?')).map((c) => c.path)).toEqual(
       ['/api/admin/groups?page=1', '/api/admin/groups?page=2', '/api/admin/groups?page=1'],
     )
@@ -442,12 +470,66 @@ describe('グループの詳細', () => {
     reply = { status: 404, body: { code: 'USER_NOT_FOUND' } }
     await userEvent.click(screen.getByRole('button', { name: '山田 一郎を外す' }))
     expect(await screen.findByText('この利用者はいません。')).toBeInTheDocument()
+    reply = { status: 409, body: { code: 'GROUP_BUSY' } }
+    await userEvent.click(screen.getByRole('button', { name: '山田 一郎を外す' }))
+    expect(
+      await screen.findByText('ほかの操作と重なりました。少し待ってからもう一度お試しください。'),
+    ).toBeInTheDocument()
     reply = 'network'
     await userEvent.click(screen.getByRole('button', { name: '山田 一郎を外す' }))
     expect(
       await screen.findByText('操作できませんでした。もう一度お試しください。'),
     ).toBeInTheDocument()
-    expect(calls.filter((c) => c.method === 'DELETE').length).toBe(5)
+    expect(calls.filter((c) => c.method === 'DELETE').length).toBe(6)
+  })
+
+  it('外す・足すの待ちが 5 秒を超えたら案内し、最中の押下は捨てる', async () => {
+    const { calls } = renderApp('/admin/groups/7', {
+      routes: groupDetail({
+        'DELETE /api/admin/groups/7/members/1': { status: 204 },
+        'GET /api/admin/users/1/roles': { body: [{ roleId: 1 }, { roleId: 2 }] },
+        'GET /api/admin/users': {
+          body: {
+            items: [{ userId: 3, displayName: '佐藤 三郎', email: 'u3@example.com' }],
+            total: 1,
+          },
+        },
+        'POST /api/admin/groups/7/members': { status: 201, body: {} },
+      }),
+    })
+    await findHeading('グループ: 営業部')
+    let release = holdFetch((url, method) => method === 'DELETE' && url.includes('/members/1'))
+    let restore = hurrySlow()
+    await userEvent.click(screen.getByRole('button', { name: '山田 一郎を外す' }))
+    await userEvent.click(screen.getByRole('button', { name: '山田 一郎を外す' }))
+    expect(
+      await screen.findByText('時間がかかっています。そのままお待ちください。'),
+    ).toBeInTheDocument()
+    restore()
+    release()
+    expect(await screen.findByText('山田 一郎さんは営業部から外れました。')).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'DELETE').length).toBe(1)
+    await waitFor(() =>
+      expect(
+        screen.queryByText('時間がかかっています。そのままお待ちください。'),
+      ).not.toBeInTheDocument(),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'メンバーを足す' }))
+    const dialog = await screen.findByRole('dialog', { name: 'メンバーを足す' })
+    await userEvent.click(within(dialog).getByRole('button', { name: '検索' }))
+    await within(dialog).findByText('1 件見つかりました。')
+    release = holdFetch((url, method) => method === 'POST' && url.includes('/members'))
+    restore = hurrySlow()
+    await userEvent.click(within(dialog).getByRole('button', { name: '佐藤 三郎を足す' }))
+    expect(
+      await within(dialog).findByText('時間がかかっています。そのままお待ちください。'),
+    ).toBeInTheDocument()
+    restore()
+    release()
+    expect(
+      await within(dialog).findByText('佐藤 三郎さんをメンバーにしました。'),
+    ).toBeInTheDocument()
   })
 
   it('メンバーを足す（検索・結果のいろいろ）', async () => {
@@ -515,6 +597,27 @@ describe('グループの詳細', () => {
     expect(
       await within(dialog).findByText('操作できませんでした。もう一度お試しください。'),
     ).toBeInTheDocument()
+    // 足せなかった候補は済みにならず、もう一度足せる
+    expect(within(dialog).getByRole('button', { name: '伊藤 六郎を足す' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    reply = { status: 409, body: { code: 'GROUP_BUSY' } }
+    await userEvent.click(within(dialog).getByRole('button', { name: '伊藤 六郎を足す' }))
+    expect(
+      await within(dialog).findByText(
+        'ほかの操作と重なりました。少し待ってからもう一度お試しください。',
+      ),
+    ).toBeInTheDocument()
+    // 足せた候補・すでにメンバーの候補は済み
+    expect(within(dialog).getByRole('button', { name: '佐藤 三郎を足す' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    expect(within(dialog).getByRole('button', { name: '高橋 四郎を足す' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     const loads = calls.filter((c) => c.path === '/api/admin/groups/7').length
     await userEvent.click(within(dialog).getAllByRole('button', { name: '閉じる' }).at(-1)!)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

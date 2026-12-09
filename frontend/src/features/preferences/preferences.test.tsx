@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -131,13 +131,17 @@ describe('パスワードの変更', () => {
       status: 400,
       body: {
         code: 'VALIDATION_FAILED',
-        fieldErrors: [{ field: 'newPassword', reason: 'TOO_SHORT' }],
+        fieldErrors: [
+          { field: 'newPassword', reason: 'TOO_SHORT' },
+          { field: 'newPasswordConfirmation', reason: 'SOMETHING_NEW' },
+        ],
       },
     }
     await userEvent.click(screen.getByRole('button', { name: '変更する' }))
-    await waitFor(() =>
-      expect(screen.getAllByText('入力を確かめてください').length).toBeGreaterThan(0),
-    )
+    // 知っている理由は項目ごとの文、知らない理由は一般の文
+    expect(await screen.findByText('12 文字以上で入力してください')).toBeInTheDocument()
+    expect(screen.getByText('入力を確かめてください')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('新しいパスワード')).toHaveFocus())
     reply = { status: 500, body: {} }
     await userEvent.click(screen.getByRole('button', { name: '変更する' }))
     expect(await screen.findByText(/パスワードを変更できませんでした/)).toBeInTheDocument()
@@ -191,6 +195,61 @@ describe('自分の権限', () => {
     await userEvent.click(screen.getByRole('button', { name: 'sales' }))
     expect(await screen.findByText('READ（見られる・直せない）')).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('テーブルの段を読めなければ［もう一度］で読み直す', async () => {
+    let fail = true
+    const { calls } = renderApp('/me/permissions', {
+      routes: {
+        'GET /api/me/permissions/schemas': {
+          body: {
+            workRole: { roleId: 1, name: '営業' },
+            items: [node('sales', null, null, 'READ')],
+          },
+        },
+        'GET /api/me/permissions/tables': () =>
+          fail
+            ? { status: 500, body: {} }
+            : { body: { workRole: null, items: [node('sales', 'emp', null, 'FULL')] } },
+        'GET /api/me/permissions/columns': () =>
+          fail ? { status: 500, body: {} } : { body: { workRole: null, items: [] } },
+      },
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'salesを開く' }))
+    const children = await screen.findByRole('group', { name: 'salesの子' })
+    expect(await within(children).findByText(/読み込めませんでした。/)).toBeInTheDocument()
+    expect(screen.queryByText('子がありません')).not.toBeInTheDocument()
+    fail = false
+    await userEvent.click(within(children).getByRole('button', { name: 'もう一度' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'emp' }))
+    expect(await screen.findByText('カラムがありません。')).toBeInTheDocument()
+    // 閉じて開き直しても、読めたものは読み直さない
+    await userEvent.click(screen.getByRole('button', { name: 'salesを閉じる' }))
+    await userEvent.click(screen.getByRole('button', { name: 'salesを開く' }))
+    expect(calls.filter((c) => c.path.startsWith('/api/me/permissions/tables'))).toHaveLength(2)
+  })
+
+  it('テーブルが無ければ「子がありません」、閉じて開き直すと失敗の後は読み直す', async () => {
+    let fail = true
+    const { calls } = renderApp('/me/permissions', {
+      routes: {
+        'GET /api/me/permissions/schemas': {
+          body: {
+            workRole: { roleId: 1, name: '営業' },
+            items: [node('sales', null, null, 'READ')],
+          },
+        },
+        'GET /api/me/permissions/tables': () =>
+          fail ? 'network' : { body: { workRole: null, items: [] } },
+      },
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'salesを開く' }))
+    expect(await screen.findByText(/読み込めませんでした。/)).toBeInTheDocument()
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'salesを閉じる' }))
+    await userEvent.click(screen.getByRole('button', { name: 'salesを開く' }))
+    expect(await screen.findByText('子がありません')).toBeInTheDocument()
+    expect(calls.filter((c) => c.path.startsWith('/api/me/permissions/tables'))).toHaveLength(2)
   })
 
   it('作業ロールが無い・読めない', async () => {

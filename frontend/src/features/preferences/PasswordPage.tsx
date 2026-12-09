@@ -20,6 +20,20 @@ import { useI18n } from '../../app/i18n/I18nContext'
 import { api } from '../../shared/api/apiClient'
 import { confirmationError, passwordError } from '../../shared/validation/userInput'
 
+/** サーバーの項目ごとの誤り（USR-008・USR-048 の理由）から文言の鍵への写し。 */
+const serverReasonKeys: Record<string, Record<string, string>> = {
+  currentPassword: { REQUIRED: 'preferences.password.error.current.required' },
+  newPassword: {
+    REQUIRED: 'preferences.password.error.new.required',
+    TOO_SHORT: 'preferences.password.error.new.tooShort',
+    TOO_LONG: 'preferences.password.error.new.tooLong',
+  },
+  newPasswordConfirmation: {
+    REQUIRED: 'preferences.password.error.confirmation.required',
+    MISMATCH: 'preferences.password.error.confirmation.mismatch',
+  },
+}
+
 /** パスワードの変更（UI-210〜UI-212）。値はメモリだけに持つ。 */
 export function PasswordPage() {
   const { t } = useI18n()
@@ -74,8 +88,11 @@ export function PasswordPage() {
       show({ currentPassword: t('preferences.password.currentMismatch') })
     } else if (r.status === 400 && r.problem.code === 'VALIDATION_FAILED') {
       const fieldErrors: Record<string, string> = {}
-      for (const fe of r.problem.fieldErrors ?? [])
-        fieldErrors[fe.field] = t('preferences.error.field')
+      for (const fe of r.problem.fieldErrors ?? []) {
+        // 知っている理由は項目ごとの文に写し、知らない理由は一般の文にする（ERR-008）
+        const key = serverReasonKeys[fe.field]?.[fe.reason]
+        fieldErrors[fe.field] = t(key ?? 'preferences.error.field')
+      }
       show(fieldErrors)
     } else {
       setFailure(t('preferences.password.failed'))

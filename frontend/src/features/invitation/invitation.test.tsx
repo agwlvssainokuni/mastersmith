@@ -97,10 +97,14 @@ describe('利用者の招待の一覧', () => {
     await userEvent.click(screen.getByRole('button', { name: '次へ' }))
     expect(await screen.findByText('2〜2 件目 / 全 2 件（2 / 2 ページ）')).toBeInTheDocument()
     expect(screen.getByText('user20@example.com')).toBeInTheDocument()
+    // 押した「次へ」が押せなくなったので、一覧の見出しへフォーカスを移す
+    const heading = screen.getByRole('heading', { name: '招待中の人' })
+    await waitFor(() => expect(heading).toHaveFocus())
     // 最後のページでは「次へ」は何もしない
     await userEvent.click(screen.getByRole('button', { name: '次へ' }))
     await userEvent.click(screen.getByRole('button', { name: '前へ' }))
     expect(await screen.findByText('1〜1 件目 / 全 2 件（1 / 2 ページ）')).toBeInTheDocument()
+    await waitFor(() => expect(heading).toHaveFocus())
     expect(listCalls(calls).map((c) => c.path)).toEqual([
       '/api/admin/invitations?page=1',
       '/api/admin/invitations?page=2',
@@ -287,6 +291,10 @@ describe('利用者を招待する', () => {
     expect(
       await within(dialog).findByText('すでに招待中です。一覧から送り直してください。'),
     ).toBeInTheDocument()
+    // 行の位置が分からなければ「一覧でこの招待を見る」は出さない
+    expect(
+      within(dialog).queryByRole('button', { name: '一覧でこの招待を見る' }),
+    ).not.toBeInTheDocument()
 
     reply = {
       status: 409,
@@ -336,6 +344,38 @@ describe('利用者を招待する', () => {
     await submit()
     await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument())
     expect(within(dialog).getByLabelText('メールアドレス（必須）')).toHaveFocus()
+  })
+
+  it('すでに招待中なら、一覧でその招待の行へ移る', async () => {
+    const { calls } = renderApp('/admin/invitations', {
+      routes: {
+        'GET /api/admin/invitations': (c) => {
+          const page = Number(new URLSearchParams(c.path.split('?')[1]).get('page'))
+          return {
+            body: pageData({ items: [invitation(page * 10)], page, size: 1, total: 2 }),
+          }
+        },
+        'POST /api/admin/invitations': {
+          status: 409,
+          body: { code: 'INVITATION_ALREADY_PENDING', invitationId: 20, page: 2 },
+        },
+      },
+    })
+    await screen.findByText('user10@example.com')
+    await userEvent.click(screen.getByRole('button', { name: '招待する' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(
+      within(dialog).getByLabelText('メールアドレス（必須）'),
+      'user20@example.com',
+    )
+    await userEvent.click(within(dialog).getByRole('button', { name: '招待する' }))
+    await userEvent.click(
+      await within(dialog).findByRole('button', { name: '一覧でこの招待を見る' }),
+    )
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await screen.findByText('user20@example.com')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('user20@example.com').closest('tr')).toHaveFocus())
+    expect(listCalls(calls).at(-1)?.path).toBe('/api/admin/invitations?page=2')
   })
 
   it('やめると閉じて招待するへ戻る', async () => {
@@ -484,5 +524,53 @@ describe('招待の取り消し', () => {
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
     await cancelOnce()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('取り消せたら前の失敗の知らせを消す', async () => {
+    let reply: Reply = { status: 500, body: {} }
+    renderApp('/admin/invitations', {
+      routes: { ...list(), 'POST /api/admin/invitations/1/cancel': () => reply },
+    })
+    await screen.findByText('user1@example.com')
+    const cancelOnce = async () => {
+      await userEvent.click(
+        screen.getByRole('button', { name: 'user1@example.com への招待を取り消す' }),
+      )
+      const dialog = await screen.findByRole('alertdialog')
+      await userEvent.click(within(dialog).getByRole('button', { name: '取り消す' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    }
+    await cancelOnce()
+    expect(
+      await screen.findByText('サーバーで問題が起きました。しばらくしてからやり直してください'),
+    ).toBeInTheDocument()
+    reply = { status: 204 }
+    await cancelOnce()
+    expect(await screen.findByText('招待を取り消しました')).toBeInTheDocument()
+    expect(
+      screen.queryByText('サーバーで問題が起きました。しばらくしてからやり直してください'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('招待を送れたら前の失敗の知らせを消す', async () => {
+    renderApp('/admin/invitations', {
+      routes: {
+        ...list(),
+        'POST /api/admin/invitations/1/resend': 'network',
+        'POST /api/admin/invitations': { status: 201, body: { sendResult: 'SENT' } },
+      },
+    })
+    await screen.findByText('user1@example.com')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'user1@example.com への招待を送り直す' }),
+    )
+    const failure = 'サーバーにつながりませんでした。通信の状態を確かめてからやり直してください'
+    expect(await screen.findByText(failure)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '招待する' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('メールアドレス（必須）'), 'new@example.com')
+    await userEvent.click(within(dialog).getByRole('button', { name: '招待する' }))
+    expect(await screen.findByText('招待を送りました')).toBeInTheDocument()
+    expect(screen.queryByText(failure)).not.toBeInTheDocument()
   })
 })

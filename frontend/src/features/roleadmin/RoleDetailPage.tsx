@@ -23,7 +23,7 @@ import { ConfirmDialog, NoticeBar, useSlow, type Notice } from '../../shared/adm
 import { api } from '../../shared/api/apiClient'
 import { AppLink } from '../../shared/ui/AppLink'
 import { TargetTree, type TreeItem } from '../../shared/ui/TargetTree'
-import { CandidateDialog } from './entityParts'
+import { CandidateDialog, failureText } from './entityParts'
 import { positiveId } from './GroupPages'
 
 interface PermNode {
@@ -140,17 +140,32 @@ function PermissionsTab({ roleId }: { roleId: number }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const base = `/api/admin/roles/${roleId}/permissions`
 
+  // 最後に出した要求の番号（スキーマの段・スキーマごとのテーブルの段・カラム）。後に出した要求の応答だけを使う
+  const schemaSeq = useRef(0)
+  const tableSeq = useRef<Record<string, number>>({})
+  const columnSeq = useRef(0)
+
+  /** スキーマの段を読む。読めたら項目を、読めなければ null を返す。 */
+  const loadSchemas = async (): Promise<PermNode[] | null> => {
+    const seq = ++schemaSeq.current
+    const r = await api<{ items: PermNode[] }>('GET', `${base}/schemas`)
+    if (seq !== schemaSeq.current) return null
+    if (r.ok) {
+      setSchemas({ status: 'ready', items: r.data.items })
+      return r.data.items
+    }
+    if (r.problem.code === 'DSL_NOT_APPLIED') setSchemas({ status: 'dslNotApplied' })
+    else if (r.status !== 403) setSchemas({ status: 'failed' })
+    return null
+  }
+
   useEffect(() => {
-    void api<{ items: PermNode[] }>('GET', `${base}/schemas`).then((r) => {
-      if (r.ok) {
-        setSchemas({ status: 'ready', items: r.data.items })
-        if (r.data.items.length === 1 && selected === null) {
-          const only = r.data.items[0].schemaName
-          setSelected({ schema: only, table: null })
-          openSchema(only, true)
-        }
-      } else if (r.problem.code === 'DSL_NOT_APPLIED') setSchemas({ status: 'dslNotApplied' })
-      else if (r.status !== 403) setSchemas({ status: 'failed' })
+    void loadSchemas().then((items) => {
+      if (items && items.length === 1 && selected === null) {
+        const only = items[0].schemaName
+        setSelected({ schema: only, table: null })
+        openSchema(only, true)
+      }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roleId, counter])
@@ -171,6 +186,20 @@ function PermissionsTab({ roleId }: { roleId: number }) {
   })
   useEffect(() => () => guardRef.current.setDirty(false), [])
 
+  /** テーブルの段を読む。読めたら項目を、読めなければ null を返す。 */
+  const loadTables = async (schema: string): Promise<PermNode[] | null> => {
+    const seq = (tableSeq.current[schema] ?? 0) + 1
+    tableSeq.current[schema] = seq
+    setTables((prev) => ({ ...prev, [schema]: null }))
+    const r = await api<{ items: PermNode[] }>(
+      'GET',
+      `${base}/tables?${new URLSearchParams({ schema })}`,
+    )
+    if (tableSeq.current[schema] !== seq) return null
+    setTables((prev) => ({ ...prev, [schema]: r.ok ? r.data.items : 'failed' }))
+    return r.ok ? r.data.items : null
+  }
+
   function openSchema(schema: string, force = false) {
     setExpanded((prev) => {
       const next = new Set(prev)
@@ -178,21 +207,23 @@ function PermissionsTab({ roleId }: { roleId: number }) {
       else next.add(schema)
       return next
     })
-    if (force || !(schema in tables)) {
-      setTables((prev) => ({ ...prev, [schema]: null }))
-      void api<{ items: PermNode[] }>(
-        'GET',
-        `${base}/tables?${new URLSearchParams({ schema })}`,
-      ).then((r) => setTables((prev) => ({ ...prev, [schema]: r.ok ? r.data.items : 'failed' })))
-    }
+    // まだ読んでいないか、前に読めなかったときは開くときに読む
+    const opening = force || !expanded.has(schema)
+    if (force || (opening && (tables[schema] === undefined || tables[schema] === 'failed')))
+      void loadTables(schema)
   }
 
-  const loadColumns = (schema: string, table: string) => {
+  /** カラムを読む。読めたら項目を、読めなければ null を返す。 */
+  const loadColumns = async (schema: string, table: string): Promise<PermNode[] | null> => {
+    const seq = ++columnSeq.current
     setColumns(null)
-    void api<{ items: PermNode[] }>(
+    const r = await api<{ items: PermNode[] }>(
       'GET',
       `${base}/columns?${new URLSearchParams({ schema, table })}`,
-    ).then((r) => setColumns(r.ok ? r.data.items : 'failed'))
+    )
+    if (seq !== columnSeq.current) return null
+    setColumns(r.ok ? r.data.items : 'failed')
+    return r.ok ? r.data.items : null
   }
 
   const select = async (treeId: string) => {
@@ -200,8 +231,11 @@ function PermissionsTab({ roleId }: { roleId: number }) {
     if (count > 0) setDrafts({})
     const [schema, table] = treeId.split('\u0000')
     setSelected({ schema, table: table ?? null })
-    if (table !== undefined) loadColumns(schema, table)
-    else setColumns(null)
+    if (table !== undefined) void loadColumns(schema, table)
+    else {
+      columnSeq.current += 1
+      setColumns(null)
+    }
     if (window.matchMedia?.('(max-width: 767.98px)').matches)
       window.setTimeout(() => heading.current?.focus(), 0)
   }
@@ -238,20 +272,16 @@ function PermissionsTab({ roleId }: { roleId: number }) {
         <span className="ms-help"> {t('roleadmin.stale')}</span>
       ) : undefined,
       children:
-        children === undefined
-          ? undefined
-          : children === null || children === 'failed'
-            ? children === null
-              ? null
-              : []
-            : children.map((tb) => ({
-                id: `${s.schemaName}\u0000${tb.tableName}`,
-                label: tb.displayName,
-                expandable: false,
-                suffix: !tb.inCurrentDsl ? (
-                  <span className="ms-help"> {t('roleadmin.stale')}</span>
-                ) : undefined,
-              })),
+        children === undefined || children === null || children === 'failed'
+          ? children
+          : children.map((tb) => ({
+              id: `${s.schemaName}\u0000${tb.tableName}`,
+              label: tb.displayName,
+              expandable: false,
+              suffix: !tb.inCurrentDsl ? (
+                <span className="ms-help"> {t('roleadmin.stale')}</span>
+              ) : undefined,
+            })),
     }
   })
   const schemaNode = selected
@@ -302,26 +332,36 @@ function PermissionsTab({ roleId }: { roleId: number }) {
       })),
     })
     setBusy(false)
-    const reloadNode = () => {
-      setCounter((n) => n + 1)
-      if (selected.table) {
-        openSchema(selected.schema, true)
-        loadColumns(selected.schema, selected.table)
-      }
+    /** 開いている節を読み直す。読み直した対象（どれかが読めなければ null）を返す。 */
+    const reloadNode = async (): Promise<PermNode[] | null> => {
+      const lists = await Promise.all([
+        loadSchemas(),
+        ...(selected.table
+          ? [loadTables(selected.schema), loadColumns(selected.schema, selected.table)]
+          : []),
+      ])
+      return lists.some((l) => l === null) ? null : lists.flatMap((l) => l ?? [])
     }
     if (r.ok) {
       setDrafts({})
       setNotice({ variant: 'success', text: t('roleadmin.saved') })
-      reloadNode()
+      void reloadNode()
     } else {
       const code = r.problem.code
       if (code === 'ROLE_NO_CHANGE') {
         setDrafts({})
         setNotice({ variant: 'info', text: t('roleadmin.noChange') })
-        reloadNode()
+        void reloadNode()
       } else if (code === 'PERMISSION_TARGET_NOT_IN_DSL') {
         setNotice({ variant: 'warning', text: t('roleadmin.notInDsl') })
-        reloadNode()
+        // 読み直して、今の DSL に残る対象の写しだけを残す（読み直せなければ写しはそのまま）
+        void reloadNode().then((fresh) => {
+          if (!fresh) return
+          const alive = new Set(fresh.filter((n) => n.inCurrentDsl).map(keyOf))
+          setDrafts((prev) =>
+            Object.fromEntries(Object.entries(prev).filter(([k]) => alive.has(k))),
+          )
+        })
       } else if (code === 'DSL_NOT_APPLIED') {
         setSchemas({ status: 'dslNotApplied' })
       } else if (code === 'ROLE_NOT_FOUND') {
@@ -350,7 +390,7 @@ function PermissionsTab({ roleId }: { roleId: number }) {
       setNotice({ variant: 'info', text: t('roleadmin.nothingToClear') })
     else if (r.status !== 403) setNotice({ variant: 'danger', text: t('entity.error.other') })
     setCounter((x) => x + 1)
-    if (selected?.table) loadColumns(selected.schema, selected.table)
+    if (selected?.table) void loadColumns(selected.schema, selected.table)
   }
 
   const inheritName = (n: PermNode) => {
@@ -459,6 +499,10 @@ function PermissionsTab({ roleId }: { roleId: number }) {
             onSelect={(x) => void select(x)}
             onToggle={(s) => openSchema(s)}
             loadingText={t('roleadmin.loading')}
+            emptyText={t('roleadmin.treeEmpty')}
+            failedText={t('entity.loadFailed')}
+            retryText={t('entity.retry')}
+            onRetry={(s) => void loadTables(s)}
           />
           <div className="ms-split-main">
             {!node ? (
@@ -579,6 +623,8 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
     text: string
   } | null>(null)
   const [busy, setBusy] = useState(false)
+  // 確かめなしで外している最中（UI-048。確かめの中の待ちは ConfirmDialog が出す）
+  const slow = useSlow(busy && confirm === null)
   const base = `/api/admin/roles/${roleId}/assignments`
   const reload = () => setCounter((n) => n + 1)
 
@@ -595,6 +641,7 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
       : t('useradmin.roles.group', { name: s.name ?? '' })
 
   const doRemoveUser = async (u: Assignments['users'][number]) => {
+    if (busy) return
     setBusy(true)
     const r = await api('DELETE', `${base}/users/${encodeURIComponent(u.userId)}`)
     setBusy(false)
@@ -606,11 +653,12 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
       })
     else if (r.problem.code === 'ROLE_NO_CHANGE')
       setNotice({ variant: 'info', text: t('roleadmin.alreadyUnassigned') })
-    else if (r.status !== 403) setNotice({ variant: 'danger', text: t('entity.error.other') })
+    else if (r.status !== 403) setNotice({ variant: 'danger', text: failureText(t, r) })
     window.setTimeout(reload, 0)
   }
 
   const removeUser = async (u: Assignments['users'][number]) => {
+    if (busy) return
     const r = await api<{ roleId: number; name: string; sources: { type: string }[] }[]>(
       'GET',
       `/api/admin/users/${encodeURIComponent(u.userId)}/roles`,
@@ -636,7 +684,10 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
   }
 
   const removeGroup = async (g: Assignments['groups'][number]) => {
+    if (busy) return
+    setBusy(true)
     const r = await api('DELETE', `${base}/groups/${encodeURIComponent(g.groupId)}`)
+    setBusy(false)
     if (r.ok)
       setNotice({
         variant: 'success',
@@ -644,7 +695,7 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
       })
     else if (r.problem.code === 'ROLE_NO_CHANGE')
       setNotice({ variant: 'info', text: t('roleadmin.alreadyUnassigned') })
-    else if (r.status !== 403) setNotice({ variant: 'danger', text: t('entity.error.other') })
+    else if (r.status !== 403) setNotice({ variant: 'danger', text: failureText(t, r) })
     reload()
   }
 
@@ -662,6 +713,11 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
   return (
     <div className="ms-page">
       <NoticeBar notice={notice} onClose={() => setNotice(null)} />
+      {slow && (
+        <p role="status" className="ms-help">
+          {t('admin.slow')}
+        </p>
+      )}
       <div className="ms-page-head">
         <h2>{t('roleadmin.users')}</h2>
         <Button variant="secondary" onClick={() => setAdding('users')}>
@@ -696,6 +752,7 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
                         size="sm"
                         variant="ghost"
                         aria-label={t('entity.removeFor', { name: u.displayName })}
+                        aria-disabled={busy}
                         onClick={() => void removeUser(u)}
                       >
                         {t('entity.remove')}
@@ -734,6 +791,7 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
                       size="sm"
                       variant="ghost"
                       aria-label={t('entity.removeFor', { name: g.name })}
+                      aria-disabled={busy}
                       onClick={() => void removeGroup(g)}
                     >
                       {t('entity.remove')}
@@ -758,11 +816,16 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
               adding === 'users' ? { userId: c.id } : { groupId: c.id },
             )
             if (r.ok)
-              return adding === 'users'
-                ? t('roleadmin.assignedUser', { name: c.name })
-                : t('roleadmin.assignedGroup', { name: c.name })
-            if (r.problem.code === 'ROLE_NO_CHANGE') return t('roleadmin.alreadyAssigned')
-            return t('entity.error.other')
+              return {
+                text:
+                  adding === 'users'
+                    ? t('roleadmin.assignedUser', { name: c.name })
+                    : t('roleadmin.assignedGroup', { name: c.name }),
+                done: true,
+              }
+            if (r.problem.code === 'ROLE_NO_CHANGE')
+              return { text: t('roleadmin.alreadyAssigned'), done: true }
+            return { text: failureText(t, r), done: false }
           }}
           onClose={() => {
             setAdding(null)

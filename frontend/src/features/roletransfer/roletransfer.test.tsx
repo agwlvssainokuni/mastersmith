@@ -18,6 +18,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
+import { roleTransferMessages } from './messages'
 import { findHeading, renderApp, type Reply } from '../../test/harness'
 
 const PATH = '/admin/role-transfer'
@@ -361,13 +362,36 @@ describe('権限の読み込み', () => {
     expect(check).toHaveAttribute('aria-disabled', 'false')
   })
 
+  it('誤りの種類の13個の理由に文言がある（UI-706）', () => {
+    const reasons = [
+      'SYNTAX',
+      'TOO_DEEP',
+      'TOO_MANY_ALIASES',
+      'TAG_NOT_ALLOWED',
+      'DUPLICATE_KEY',
+      'UNSUPPORTED_VERSION',
+      'MISSING_KEY',
+      'UNKNOWN_KEY',
+      'INVALID_VALUE',
+      'INVALID_ROLE_NAME',
+      'DUPLICATE_ROLE',
+      'INVALID_TARGET_NAME',
+      'COLUMN_AUX_NOT_ALLOWED',
+    ]
+    for (const lang of ['ja', 'en'] as const) {
+      const messages: Record<string, string> = roleTransferMessages[lang]
+      for (const r of reasons)
+        expect(messages[`roletransfer.err.${r}`], `${lang}:${r}`).toBeTruthy()
+    }
+  })
+
   it('ファイルの誤りを表で出す', async () => {
     let reply: Reply = {
       status: 400,
       body: {
         code: 'ROLE_TRANSFER_INVALID',
         errors: [
-          { reason: 'SYNTAX', line: 3, column: 5, path: null },
+          { reason: 'TAG_NOT_ALLOWED', line: 3, column: 5, path: null },
           { reason: 'MISSING_KEY', line: null, column: null, path: 'roles[0].name' },
           { reason: 'SOMETHING_NEW', line: 9, column: 1, path: '' },
         ],
@@ -383,7 +407,7 @@ describe('権限の読み込み', () => {
     const alert = await screen.findByText('ファイルに誤りがあります（3 件）。')
     await waitFor(() => expect(alert.closest('[tabindex="-1"]')).toHaveFocus())
     const region = screen.getByRole('region', { name: 'ファイルに誤りがあります（3 件）。' })
-    expect(within(region).getByText('YAML の書き方に誤りがあります')).toBeInTheDocument()
+    expect(within(region).getByText('タグ（!!str など）は使えません')).toBeInTheDocument()
     expect(within(region).getByText('必要な項目がありません')).toBeInTheDocument()
     expect(within(region).getByText('roles[0].name')).toBeInTheDocument()
     // 知らない理由は一般の文

@@ -49,6 +49,9 @@ function errorText(t: (k: string) => string, r: ApiResult<unknown>): string {
   return r.status >= 500 ? t('invitation.error.server') : t('invitation.error.client')
 }
 
+const isPositiveInt = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isInteger(v) && v > 0
+
 /** 招待を使えない理由（UI-522）。 */
 function Unavailable({ reasons }: { reasons: string[] }) {
   const { t } = useI18n()
@@ -93,6 +96,10 @@ export function InvitationPage() {
   const seq = useRef(0)
   const listHeading = useRef<HTMLHeadingElement>(null)
   const inviteButton = useRef<HTMLButtonElement>(null)
+  // 押したページ送りのボタン（読んだ先で押せなくなれば一覧の見出しへフォーカスを移す。UI-050）
+  const paged = useRef<'prev' | 'next' | null>(null)
+  // 読んだ後にフォーカスを移す招待（「一覧でこの招待を見る」。UI-523）
+  const focusRow = useRef<number | null>(null)
 
   useEffect(() => {
     const id = ++seq.current
@@ -105,8 +112,25 @@ export function InvitationPage() {
         }
         setData(r.data)
         setStatus('ready')
-      } else if (r.status !== 403) {
-        setStatus('failed')
+        const from = paged.current
+        const row = focusRow.current
+        paged.current = null
+        focusRow.current = null
+        window.setTimeout(() => {
+          if (row !== null) {
+            const el = document.querySelector<HTMLElement>(`[data-invitation="${row}"]`)
+            ;(el ?? listHeading.current)?.focus()
+          } else if (
+            (from === 'prev' && r.data.page <= 1) ||
+            (from === 'next' && r.data.page >= pages(r.data.total, r.data.size))
+          ) {
+            listHeading.current?.focus()
+          }
+        }, 0)
+      } else {
+        paged.current = null
+        focusRow.current = null
+        if (r.status !== 403) setStatus('failed')
       }
     })
   }, [page, counter])
@@ -134,6 +158,7 @@ export function InvitationPage() {
   const cancel = async () => {
     if (!cancelling) return
     setCancelBusy(true)
+    setNotice(null)
     const r = await api(
       'POST',
       `/api/admin/invitations/${encodeURIComponent(cancelling.invitationId)}/cancel`,
@@ -259,7 +284,11 @@ export function InvitationPage() {
               size="sm"
               variant="secondary"
               aria-disabled={data.page <= 1}
-              onClick={() => data.page > 1 && setPage(data.page - 1)}
+              onClick={() => {
+                if (data.page <= 1) return
+                paged.current = 'prev'
+                setPage(data.page - 1)
+              }}
             >
               {t('table.previousPage')}
             </Button>
@@ -267,7 +296,11 @@ export function InvitationPage() {
               size="sm"
               variant="secondary"
               aria-disabled={data.page >= pages(data.total, data.size)}
-              onClick={() => data.page < pages(data.total, data.size) && setPage(data.page + 1)}
+              onClick={() => {
+                if (data.page >= pages(data.total, data.size)) return
+                paged.current = 'next'
+                setPage(data.page + 1)
+              }}
             >
               {t('table.nextPage')}
             </Button>
@@ -283,10 +316,21 @@ export function InvitationPage() {
           }}
           onDone={(sendResult) => {
             setInviting(false)
-            if (sendResult === 'SENT')
+            // 成功したら前の失敗の知らせを消す（知らせは1つだけ。UI-520）
+            if (sendResult === 'SENT') {
+              setNotice(null)
               toast.show({ message: t('invitation.done.sent'), variant: 'success' })
-            else setNotice({ variant: 'warning', text: t('invitation.done.failed') })
+            } else setNotice({ variant: 'warning', text: t('invitation.done.failed') })
             window.setTimeout(reload, 0)
+          }}
+          onShowRow={(invitationId, rowPage) => {
+            setInviting(false)
+            // Modal が閉じ終わってから、その行のページを読み、行へフォーカスを移す
+            window.setTimeout(() => {
+              focusRow.current = invitationId
+              setPage(rowPage)
+              reload()
+            }, 0)
           }}
         />
       )}
@@ -311,10 +355,12 @@ function InviteDialog({
   defaultLanguage,
   onClose,
   onDone,
+  onShowRow,
 }: {
   defaultLanguage: Language
   onClose: () => void
   onDone: (sendResult: string) => void
+  onShowRow: (invitationId: number, page: number) => void
 }) {
   const { t } = useI18n()
   const [email, setEmail] = useState('')
@@ -322,6 +368,7 @@ function InviteDialog({
   const [error, setError] = useState<string | null>(null)
   const [reasons, setReasons] = useState<string[] | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  const [pending, setPending] = useState<{ invitationId: number; page: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const emailRef = useRef<HTMLInputElement>(null)
 
@@ -330,6 +377,7 @@ function InviteDialog({
     if (busy) return
     setFailure(null)
     setReasons(null)
+    setPending(null)
     if (email.trim() === '') {
       setError(t('invitation.dialog.emailRequired'))
       emailRef.current?.focus()
@@ -350,8 +398,12 @@ function InviteDialog({
     if (r.status === 400 && code === 'VALIDATION_FAILED')
       setError(t('invitation.dialog.invalidEmail'))
     else if (code === 'INVITATION_EMAIL_REGISTERED') setError(t('invitation.dialog.registered'))
-    else if (code === 'INVITATION_ALREADY_PENDING') setError(t('invitation.dialog.pending'))
-    else if (code === 'INVITATION_NOT_CONFIGURED') {
+    else if (code === 'INVITATION_ALREADY_PENDING') {
+      setError(t('invitation.dialog.pending'))
+      // その行の位置（招待の ID と一覧のページ）が分かるときだけ「一覧でこの招待を見る」を出す
+      const { invitationId, page } = r.problem
+      if (isPositiveInt(invitationId) && isPositiveInt(page)) setPending({ invitationId, page })
+    } else if (code === 'INVITATION_NOT_CONFIGURED') {
       const list = Array.isArray(r.problem.unavailableReasons)
         ? (r.problem.unavailableReasons as string[])
         : []
@@ -386,6 +438,18 @@ function InviteDialog({
             readOnly={busy}
           />
         </FormField>
+        {pending && (
+          <p>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => onShowRow(pending.invitationId, pending.page)}
+            >
+              {t('invitation.dialog.showRow')}
+            </Button>
+          </p>
+        )}
         <RadioGroup
           name="invite-language"
           legend={t('invitation.dialog.language')}
