@@ -16,6 +16,7 @@
 
 package cherry.mastersmith.business;
 
+import cherry.mastersmith.business.value.ColumnType;
 import cherry.mastersmith.business.value.ValueCodec;
 import cherry.mastersmith.business.value.ValueType;
 import cherry.mastersmith.targetdb.DbProduct;
@@ -46,6 +47,17 @@ public final class RowValues {
 
     /** 1つのセルを読む。NULL は null。 */
     public static String read(ResultSet rs, int index, ValueType type, DbProduct product) throws SQLException {
+        return read(rs, index, type, null, product);
+    }
+
+    /** 1つのセルを読む。dslDigits は DSL の型の秒の端数の桁（MySQL で使う。無ければ null）。 */
+    public static String read(ResultSet rs, int index, ColumnType columnType, DbProduct product)
+            throws SQLException {
+        return read(rs, index, columnType.valueType(), columnType.fractionDigits(), product);
+    }
+
+    private static String read(ResultSet rs, int index, ValueType type, Integer dslDigits, DbProduct product)
+            throws SQLException {
         switch (type) {
             case STRING, OTHER -> {
                 return rs.getString(index);
@@ -82,7 +94,7 @@ public final class RowValues {
                 throw new UnreadableValueException();
             }
             case DATE, DATETIME, DATETIME_TZ, TIME, TIME_TZ -> {
-                return temporal(rs, index, type, product);
+                return temporal(rs, index, type, dslDigits, product);
             }
             default -> throw new IllegalStateException("BINARY は読まない");
         }
@@ -98,7 +110,8 @@ public final class RowValues {
         }
     }
 
-    private static String temporal(ResultSet rs, int index, ValueType type, DbProduct product) throws SQLException {
+    private static String temporal(ResultSet rs, int index, ValueType type, Integer dslDigits, DbProduct product)
+            throws SQLException {
         String raw = rs.getString(index);
         if (raw == null) {
             return null;
@@ -111,8 +124,13 @@ public final class RowValues {
             // 列情報の桁は日時の型だけに当てる。時刻は値の桁のまま（PostgreSQL の timetz の例に合わせる）
             Integer digits = null;
             if (type == ValueType.DATETIME || type == ValueType.DATETIME_TZ) {
-                // MySQL のドライバーは列情報に桁を返さないため、DB が送った文字（列の桁の端数を持つ）から数える
-                digits = product == DbProduct.MYSQL ? rawFractionDigits(raw) : scale(rs, index);
+                // MySQL のドライバーは列情報に桁を返さず、timestamp の文字は端数を落とすため、DSL の型の桁を使う
+                // （無ければ DB が送った文字から数える）
+                if (product == DbProduct.MYSQL) {
+                    digits = dslDigits != null ? dslDigits : rawFractionDigits(raw);
+                } else {
+                    digits = scale(rs, index);
+                }
             }
             return switch (type) {
                 case DATE -> {

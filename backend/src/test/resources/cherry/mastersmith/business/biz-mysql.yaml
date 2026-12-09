@@ -104,3 +104,55 @@ schemas:
             list: { visible: true, order: 2, sortable: true }
             detail: { visible: true }
             validations: []
+      auto:
+        label: { ja: 採番, en: Auto }
+        view: false
+        primaryKey: [id]
+        foreignKeys: []
+        columns:
+          id:
+            label: { ja: 番号, en: ID }
+            dbType: { name: int, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          ts:
+            label: { ja: 時点, en: TS }
+            dbType: { name: timestamp(3), nullable: true }
+            formPart: datetime
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations: []
+          flag:
+            label: { ja: 印, en: Flag }
+            dbType: { name: tinyint(1), nullable: true }
+            formPart: checkbox
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 3, sortable: true }
+            detail: { visible: true }
+            validations: []
+      auto2:
+        label: { ja: 複合採番, en: Auto2 }
+        view: false
+        primaryKey: [a, b]
+        foreignKeys: []
+        columns:
+          a:
+            label: { ja: A, en: A }
+            dbType: { name: int, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          b:
+            label: { ja: B, en: B }
+            dbType: { name: int, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations: []

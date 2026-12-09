@@ -1,0 +1,265 @@
+version: 2
+menus: []
+schemas:
+  bw:
+    label: { ja: 書き込み, en: Write }
+    tables:
+      dept:
+        label: { ja: 部署, en: Dept }
+        view: false
+        primaryKey: [code]
+        foreignKeys: []
+        columns:
+          code:
+            label: { ja: コード, en: Code }
+            dbType: { name: varchar, length: 10, nullable: false }
+            formPart: text
+            search: { enabled: true, operator: EQUALS, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations:
+              - { type: required, origin: DB }
+              - { type: maxLength, value: 10, origin: DB }
+          name:
+            label: { ja: 名前, en: Name }
+            dbType: { name: varchar, length: 40, nullable: false }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations:
+              - { type: required, origin: DB }
+      emp:
+        label: { ja: 社員, en: Emp }
+        view: false
+        primaryKey: [id]
+        foreignKeys:
+          - { columns: [dept_code], referencedTable: dept, referencedColumns: [code] }
+        columns:
+          id:
+            label: { ja: 番号, en: ID }
+            dbType: { name: int4, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          email:
+            label: { ja: メール, en: Email }
+            dbType: { name: varchar, length: 100, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations:
+              - { type: unique, origin: MANUAL }
+          dept_code:
+            label: { ja: 部署, en: Dept }
+            dbType: { name: varchar, length: 10, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 3, sortable: true }
+            detail: { visible: true }
+            validations: []
+          name:
+            label: { ja: 名前, en: Name }
+            dbType: { name: varchar, length: 10, nullable: false }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 4, sortable: true }
+            detail: { visible: true }
+            validations:
+              - { type: required, origin: DB }
+              - { type: minLength, value: 2, origin: MANUAL }
+              - { type: pattern, value: "[^0-9]*", origin: MANUAL, message: { ja: 数字は使えません, en: No digits } }
+          slow:
+            label: { ja: 遅い, en: Slow }
+            dbType: { name: text, nullable: true }
+            formPart: textarea
+            search: { enabled: false, collapsed: false }
+            list: { visible: false, sortable: false }
+            detail: { visible: true }
+            validations:
+              - { type: pattern, value: "(a+)+b", origin: MANUAL }
+          amount:
+            label: { ja: 金額, en: Amount }
+            dbType: { name: numeric, precision: 5, scale: 2, nullable: true }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 5, sortable: true }
+            detail: { visible: true }
+            validations:
+              - { type: max, value: 999.99, origin: MANUAL }
+          qty:
+            label: { ja: 数量, en: Qty }
+            dbType: { name: int4, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 6, sortable: true }
+            detail: { visible: true }
+            validations:
+              - { type: min, value: 1, origin: MANUAL }
+              - { type: max, value: 100, origin: MANUAL }
+          at:
+            label: { ja: 時点, en: At }
+            dbType: { name: timestamptz(3), nullable: true }
+            formPart: datetime
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 7, sortable: true }
+            detail: { visible: true }
+            validations: []
+          local_at:
+            label: { ja: 日時, en: Local }
+            dbType: { name: timestamp, nullable: true }
+            formPart: datetime
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 8, sortable: true }
+            detail: { visible: true }
+            validations: []
+          tt:
+            label: { ja: 時刻, en: Time }
+            dbType: { name: timetz, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 9, sortable: true }
+            detail: { visible: true }
+            validations: []
+          flag:
+            label: { ja: 印, en: Flag }
+            dbType: { name: bool, nullable: true }
+            formPart: checkbox
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 10, sortable: true }
+            detail: { visible: true }
+            validations: []
+          kind:
+            label: { ja: 区分, en: Kind }
+            dbType: { name: varchar, length: 1, nullable: true }
+            formPart: select
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 11, sortable: true }
+            detail: { visible: true }
+            validations: []
+            options:
+              source: FIXED
+              items:
+                - { value: A, label: { ja: A, en: A } }
+                - { value: B, label: { ja: B, en: B } }
+          memo:
+            label: { ja: メモ, en: Memo }
+            dbType: { name: varchar, length: 10, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 12, sortable: true }
+            detail: { visible: true }
+            validations: []
+          ro:
+            label: { ja: 読むだけ, en: Read only }
+            dbType: { name: varchar, length: 10, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 13, sortable: true }
+            detail: { visible: true }
+            validations: []
+      nn:
+        label: { ja: 必須の隠れ列, en: NN }
+        view: false
+        primaryKey: [id]
+        foreignKeys: []
+        columns:
+          id:
+            label: { ja: 番号, en: ID }
+            dbType: { name: int4, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          req:
+            label: { ja: 必須, en: Req }
+            dbType: { name: varchar, length: 10, nullable: false }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: false }
+            validations: []
+      unq:
+        label: { ja: 一意, en: Unq }
+        view: false
+        primaryKey: [id]
+        foreignKeys: []
+        columns:
+          id:
+            label: { ja: 番号, en: ID }
+            dbType: { name: int4, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          code:
+            label: { ja: コード, en: Code }
+            dbType: { name: varchar, length: 10, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations: []
+      comp:
+        label: { ja: 複合, en: Comp }
+        view: false
+        primaryKey: [a, b]
+        foreignKeys: []
+        columns:
+          a:
+            label: { ja: A, en: A }
+            dbType: { name: int4, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+          b:
+            label: { ja: B, en: B }
+            dbType: { name: int4, nullable: false }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 2, sortable: true }
+            detail: { visible: true }
+            validations: []
+          v:
+            label: { ja: 値, en: V }
+            dbType: { name: text, nullable: true }
+            formPart: text
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 3, sortable: true }
+            detail: { visible: true }
+            validations: []
+      nopk:
+        label: { ja: 主キーなし, en: No PK }
+        view: false
+        primaryKey: []
+        foreignKeys: []
+        columns:
+          a:
+            label: { ja: A, en: A }
+            dbType: { name: int4, nullable: true }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []
+      v_emp:
+        label: { ja: ビュー, en: View }
+        view: true
+        primaryKey: []
+        foreignKeys: []
+        columns:
+          id:
+            label: { ja: 番号, en: ID }
+            dbType: { name: int4, nullable: true }
+            formPart: number
+            search: { enabled: false, collapsed: false }
+            list: { visible: true, order: 1, sortable: true }
+            detail: { visible: true }
+            validations: []

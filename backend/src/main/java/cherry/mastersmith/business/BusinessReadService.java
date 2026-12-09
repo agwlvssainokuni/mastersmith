@@ -554,7 +554,7 @@ public class BusinessReadService {
         Map<String, String> raw = new LinkedHashMap<>();
         for (int i = 0; i < sel.columns().size(); i++) {
             Column c = sel.columns().get(i);
-            raw.put(c.name(), RowValues.read(rs, i + 1, c.type().valueType(), settings.product()));
+            raw.put(c.name(), RowValues.read(rs, i + 1, c.type(), settings.product()));
         }
         Map<String, Object> keyMap = null;
         if (!key.isEmpty()) {

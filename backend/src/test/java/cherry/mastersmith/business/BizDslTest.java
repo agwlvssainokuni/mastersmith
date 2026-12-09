@@ -28,7 +28,7 @@ class BizDslTest {
     @Test
     void testDslsAreValid() throws Exception {
         DslLoader loader = new DslLoader(DslSchemaValidator.bundled());
-        for (String name : new String[] {"biz-postgresql.yaml", "biz-mysql.yaml"}) {
+        for (String name : new String[] {"biz-postgresql.yaml", "biz-mysql.yaml", "biz-write-postgresql.yaml"}) {
             try (InputStream in = BizDslTest.class.getResourceAsStream(name)) {
                 assertThat(loader.load(in.readAllBytes()).errors()).as(name).isEmpty();
             }

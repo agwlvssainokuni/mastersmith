@@ -158,6 +158,17 @@ public final class TableContext {
         return detailAllowed;
     }
 
+    /** DSL のカラムの型（読めないカラムも求める）。 */
+    public ColumnType typeOf(String name) {
+        Column c = readable.get(name);
+        if (c != null) {
+            return c.type();
+        }
+        ColumnDef def = table.columns().get(name);
+        return ColumnType.of(def.dbType().name(), def.formPart(), def.dbType().length(), def.dbType().precision(),
+                product);
+    }
+
     public List<Column> primaryKey() {
         return table.primaryKey().stream().map(readable::get).toList();
     }

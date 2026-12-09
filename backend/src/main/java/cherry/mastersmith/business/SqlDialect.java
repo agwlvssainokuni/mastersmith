@@ -114,14 +114,10 @@ public final class SqlDialect {
                     ps.setObject(index, utc.toLocalDateTime());
                 }
             }
-            case OffsetTime ot -> ps.setObject(index, type == ValueType.TIME_TZ && isCompareUtc()
-                    ? ot.withOffsetSameInstant(ZoneOffset.UTC) : ot);
+            // timetz は時差ごと渡す（比べるときは compareValue で UTC に直してから渡す）
+            case OffsetTime ot -> ps.setObject(index, ot);
             default -> ps.setObject(index, value);
         }
-    }
-
-    private boolean isCompareUtc() {
-        return postgres();
     }
 
     /** 比べるための値（timetz は UTC に直す）。 */

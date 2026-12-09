@@ -80,6 +80,26 @@ class BusinessTargetUnavailableIT {
         }
 
         @Test
+        void writeNotConfigured() {
+            var def = json(post("/api/tables/definition", Map.of("schema", "sales", "table", "dept_mst")))
+                    .get("definitionId");
+            Map<String, Object> id = Map.of("dslHash", def.get("dslHash").asString(), "workRoleId",
+                    def.get("workRoleId").asLong());
+            HttpResponse<String> r = post("/api/tables/rows", Map.of("schema", "sales", "table", "dept_mst",
+                    "definitionId", id, "values", Map.of("dept_code", "x".repeat(50))));
+            assertThat(json(r).get("code").asString()).isEqualTo("BUSINESS_WRITE_NOT_CONFIGURED");
+            String email = TestUsers.uniqueEmail("nocreate");
+            long other = users.create(email, false);
+            long role = roles.roleFor(other);
+            roles.set(role, "sales", null, null, "FULL", false, false);
+            String otherToken = AuthHttp.loginOk(http, email, TestUsers.PASSWORD).accessToken();
+            Map<String, Object> otherId = Map.of("dslHash", def.get("dslHash").asString(), "workRoleId", role);
+            HttpResponse<String> denied = call("POST", "/api/tables/rows", otherToken, Map.of("schema", "sales",
+                    "table", "dept_mst", "definitionId", otherId, "values", Map.of()));
+            assertThat(json(denied).get("code").asString()).isEqualTo("ACCESS_DENIED");
+        }
+
+        @Test
         void bodyLimit() {
             String big = "{\"schema\":\"sales\",\"table\":\"dept_mst\",\"pad\":\"" + "x".repeat(65_536) + "\"}";
             assertThat(post("/api/tables/rows/search", big).statusCode()).isEqualTo(413);

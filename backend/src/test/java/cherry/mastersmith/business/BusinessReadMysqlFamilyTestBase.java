@@ -49,6 +49,8 @@ abstract class BusinessReadMysqlFamilyTestBase extends ApiTestBase {
         registry.add("mastersmith.target-db.schema", () -> "biz");
         registry.add("mastersmith.target-db.username", () -> "root");
         registry.add("mastersmith.target-db.password", c::getPassword);
+        registry.add("mastersmith.target-db.write.username", () -> "root");
+        registry.add("mastersmith.target-db.write.password", c::getPassword);
     }
 
     static void createTables(JdbcDatabaseContainer<?> c) {
@@ -58,6 +60,8 @@ abstract class BusinessReadMysqlFamilyTestBase extends ApiTestBase {
                 "CREATE TABLE biz.items (id bigint unsigned PRIMARY KEY, name varchar(200), dt datetime(3),"
                         + " dt0 datetime, ts timestamp NULL, flag tinyint(1), d date, t time, price decimal(10,2))",
                 "CREATE TABLE biz.bad (id int PRIMARY KEY, flag tinyint(1))",
+                "CREATE TABLE biz.auto (id int AUTO_INCREMENT PRIMARY KEY, ts timestamp(3) NULL, flag tinyint(1))",
+                "CREATE TABLE biz.auto2 (a int AUTO_INCREMENT, b int NOT NULL DEFAULT 0, PRIMARY KEY (a, b))",
                 "SET time_zone = '+00:00'",
                 "INSERT INTO biz.items VALUES (18446744073709551615, 'max', '2026-03-08 02:30:00.120',"
                         + " '2026-03-08 02:30:00', '2026-01-01 00:00:00', 1, '2026-02-28', '838:59:59', 1.5)",
@@ -82,7 +86,7 @@ abstract class BusinessReadMysqlFamilyTestBase extends ApiTestBase {
         String email = TestUsers.uniqueEmail("biz");
         long userId = users.create(email, false);
         long roleId = roles.roleFor(userId);
-        roles.set(roleId, "biz", null, null, "READ", null, null);
+        roles.set(roleId, "biz", null, null, "FULL", true, true);
         token = AuthHttp.loginOk(http, email, TestUsers.PASSWORD).accessToken();
     }
 
@@ -112,6 +116,28 @@ abstract class BusinessReadMysqlFamilyTestBase extends ApiTestBase {
     private JsonNode search(String column, String value) {
         return ok("/api/tables/rows/search", req("items", "conditions", List.of(Map.of("column", column,
                 "value", value))));
+    }
+
+    @Test
+    void writesWithGeneratedKeys() {
+        JsonNode def = ok("/api/tables/definition", req("auto"));
+        Map<String, Object> definitionId = new LinkedHashMap<>();
+        definitionId.put("dslHash", def.get("definitionId").get("dslHash").asString());
+        definitionId.put("workRoleId", def.get("definitionId").get("workRoleId").asLong());
+        HttpResponse<String> created = call("POST", "/api/tables/rows", token, req("auto", "definitionId",
+                definitionId, "values", Map.of("ts", "2026-03-31T15:00:00Z", "flag", "true")));
+        assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
+        String id = json(created).get("key").get("id").asString();
+        JsonNode row = ok("/api/tables/rows/get", req("auto", "key", Map.of("id", id))).get("values");
+        assertThat(row.get("ts").asString()).isEqualTo("2026-03-31T15:00:00.000+00:00");
+        assertThat(row.get("flag").asString()).isEqualTo("true");
+        HttpResponse<String> both = call("POST", "/api/tables/rows", token, req("auto2", "definitionId",
+                definitionId, "values", Map.of()));
+        assertThat(both.statusCode()).as(both.body()).isEqualTo(201);
+        assertThat(json(both).has("key")).isFalse();
+        HttpResponse<String> updated = call("PATCH", "/api/tables/rows", token, req("auto", "definitionId",
+                definitionId, "key", Map.of("id", id), "values", Map.of("flag", "true")));
+        assertThat(updated.statusCode()).as("値が変わらない行も一致した1行と数える").isEqualTo(200);
     }
 
     @Test
