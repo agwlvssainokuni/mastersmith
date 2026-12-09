@@ -338,3 +338,20 @@ body {
   flex-wrap: wrap;
   gap: 0.25rem;
 }
+
+.ms-candidates {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ms-candidates li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}

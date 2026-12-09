@@ -19,6 +19,7 @@ import { invitationMessages } from '../../features/invitation/messages'
 import { myPermissionsMessages } from '../../features/mypermissions/messages'
 import { preferencesMessages } from '../../features/preferences/messages'
 import { registrationMessages } from '../../features/registration/messages'
+import { roleAdminMessages } from '../../features/roleadmin/messages'
 import { tablesMessages } from '../../features/tables/messages'
 import { userAdminMessages } from '../../features/useradmin/messages'
 import { en } from './messages/en'
@@ -35,6 +36,7 @@ const sources: { ja: Messages; en: Messages }[] = [
   tablesMessages,
   userAdminMessages,
   invitationMessages,
+  roleAdminMessages,
 ]
 
 export function registerMessages(source: { ja: Messages; en: Messages }) {
