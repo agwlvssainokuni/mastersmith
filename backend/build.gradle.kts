@@ -144,6 +144,14 @@ val frontendTest by tasks.registering(Exec::class) {
     commandLine(npm, "test")
 }
 
+val frontendCoverage by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "画面のカバレッジ（@vitest/coverage-v8。全体で行・文 80%、分岐 70%。PLT-092）"
+    dependsOn(frontendInstall)
+    workingDir = frontendDir
+    commandLine(npm, "run", "test:coverage")
+}
+
 // 画面のビルドの結果を WAR の WEB-INF/classes/static/ に入れる（PLT-002・PLT-080）
 tasks.bootWar {
     dependsOn(frontendBuild)

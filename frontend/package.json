@@ -14,7 +14,8 @@
     "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "oxlint src"
+    "lint": "oxlint src",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@fontsource/noto-sans-jp": "5.3.2",

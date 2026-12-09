@@ -231,6 +231,8 @@ export function DslPage() {
     setConfirm(null)
     setBusy(true)
     setProgress(t('dsl.progress.apply'))
+    setNotice(null)
+    setLatestAction(false)
     const r = await api('POST', '/api/admin/dsl/apply', { previewId: preview.data.previewId })
     setBusy(false)
     setProgress('')

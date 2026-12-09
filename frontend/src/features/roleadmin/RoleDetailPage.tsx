@@ -164,7 +164,12 @@ function PermissionsTab({ roleId }: { roleId: number }) {
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count])
-  useEffect(() => () => guard.setDirty(false), [guard])
+  // 画面を離れるときだけ未保存の印を消す（guard は dirty が変わるたびに作り直されるため、依存に入れない）
+  const guardRef = useRef(guard)
+  useEffect(() => {
+    guardRef.current = guard
+  })
+  useEffect(() => () => guardRef.current.setDirty(false), [])
 
   function openSchema(schema: string, force = false) {
     setExpanded((prev) => {

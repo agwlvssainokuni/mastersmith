@@ -54,7 +54,8 @@ val verifyPrepare by tasks.registering {
 }
 
 val licenseHeaderTargets = listOf("frontend/src", "frontend/index.html", "frontend/public", "frontend/vite.config.ts",
-    "frontend/scripts", "frontend/eslint.config.js", "frontend/stylelint.config.js")
+    "frontend/scripts", "frontend/eslint.config.js", "frontend/stylelint.config.js", "frontend/e2e",
+    "frontend/playwright.config.ts")
 val licenseExtensions = setOf("ts", "tsx", "js", "mjs", "cjs", "css", "html", "svg", "py")
 
 val verifyLicense by tasks.registering {
@@ -64,6 +65,7 @@ val verifyLicense by tasks.registering {
         val missing = mutableListOf<String>()
         for (target in licenseHeaderTargets) {
             val base = file(target)
+            if (!base.exists()) continue
             val files = if (base.isDirectory) base.walkTopDown().filter { it.isFile }.toList() else listOf(base)
             for (f in files) {
                 if (f.extension !in licenseExtensions) continue
@@ -119,8 +121,8 @@ val verifyIntegrationTest by tasks.registering {
 
 val verifyCoverage by tasks.registering {
     group = "verification"
-    description = "7: カバレッジ（JaCoCo の単体＋結合。全体とすべてのパッケージごとに行 80%・分岐 70%）"
-    dependsOn(":backend:coverageCheck")
+    description = "7: カバレッジ（JaCoCo の単体＋結合。全体とすべてのパッケージごとに行 80%・分岐 70%。画面は全体で行 80%・分岐 70%）"
+    dependsOn(":backend:coverageCheck", ":backend:frontendCoverage")
     mustRunAfter(verifyIntegrationTest)
 }
 
@@ -217,9 +219,9 @@ tasks.register("verify") {
 
 tasks.register("verifyQuick") {
     group = "verification"
-    description = "統合の前の速い入口（結合テストを外す）"
-    dependsOn(verifyPrepare, verifyFormat, verifyLint, verifyLicense, verifyBuild, verifyUnitTest, verifySecurity,
-        verifyArtifact)
+    description = "統合の前の速い入口（結合テスト・バックエンドのカバレッジの判定を外し、画面のテストは計測つきの1回だけ流す）"
+    dependsOn(verifyPrepare, verifyFormat, verifyLint, verifyLicense, verifyBuild, ":backend:test",
+        ":backend:frontendCoverage", verifySecurity, verifyArtifact)
 }
 
 verifyLint { mustRunAfter(verifyPrepare) }
