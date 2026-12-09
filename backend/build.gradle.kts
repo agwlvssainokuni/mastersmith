@@ -76,6 +76,73 @@ tasks.processResources {
     }
 }
 
+// ---- 画面のビルド（npm。make-you-chic-ui を lockfile どおりに入れてビルドしてから画面をビルドする。PLT-011） ----
+
+val uiKitDir = rootProject.file("vendor/make-you-chic-ui")
+val frontendDir = rootProject.file("frontend")
+val npm = if (System.getProperty("os.name").lowercase().contains("windows")) "npm.cmd" else "npm"
+
+val uiKitInstall by tasks.registering(Exec::class) {
+    group = "frontend"
+    description = "make-you-chic-ui の依存を lockfile どおりに入れる"
+    workingDir = uiKitDir
+    commandLine(npm, "ci", "--ignore-scripts")
+    inputs.file(uiKitDir.resolve("package-lock.json"))
+    outputs.dir(uiKitDir.resolve("node_modules"))
+}
+
+val uiKitBuild by tasks.registering(Exec::class) {
+    group = "frontend"
+    description = "make-you-chic-ui をビルドする"
+    dependsOn(uiKitInstall)
+    workingDir = uiKitDir
+    commandLine(npm, "run", "build")
+    inputs.dir(uiKitDir.resolve("packages/make-you-chic-ui/src"))
+    inputs.file(uiKitDir.resolve("packages/make-you-chic-ui/package.json"))
+    outputs.dir(uiKitDir.resolve("packages/make-you-chic-ui/dist"))
+}
+
+val frontendInstall by tasks.registering(Exec::class) {
+    group = "frontend"
+    description = "画面の依存を lockfile どおりに入れる"
+    dependsOn(uiKitBuild)
+    workingDir = frontendDir
+    commandLine(npm, "ci")
+    inputs.file(frontendDir.resolve("package-lock.json"))
+    inputs.dir(uiKitDir.resolve("packages/make-you-chic-ui/dist"))
+    outputs.dir(frontendDir.resolve("node_modules"))
+}
+
+val frontendBuild by tasks.registering(Exec::class) {
+    group = "frontend"
+    description = "画面をビルドする（型の検査と Vite のビルド）"
+    dependsOn(frontendInstall)
+    workingDir = frontendDir
+    commandLine(npm, "run", "build")
+    inputs.dir(frontendDir.resolve("src"))
+    inputs.dir(frontendDir.resolve("public"))
+    inputs.files(frontendDir.resolve("index.html"), frontendDir.resolve("package.json"),
+        frontendDir.resolve("vite.config.ts"), frontendDir.resolve("tsconfig.json"))
+    inputs.dir(uiKitDir.resolve("packages/make-you-chic-ui/dist"))
+    outputs.dir(frontendDir.resolve("dist"))
+}
+
+val frontendTest by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "画面の単体テスト（Vitest）"
+    dependsOn(frontendInstall)
+    workingDir = frontendDir
+    commandLine(npm, "test")
+}
+
+// 画面のビルドの結果を WAR の WEB-INF/classes/static/ に入れる（PLT-002・PLT-080）
+tasks.bootWar {
+    dependsOn(frontendBuild)
+    from(frontendDir.resolve("dist")) {
+        into("WEB-INF/classes/static")
+    }
+}
+
 tasks.bootWar {
     archiveFileName.set("mastersmith.war")
 }

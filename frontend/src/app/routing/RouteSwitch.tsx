@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { AdminForbidden } from '../pages/AdminForbidden'
@@ -53,7 +53,11 @@ export function RouteSwitch() {
   else if (decision.kind === 'forbidden') content = <AdminForbidden pathname={location.pathname} />
   else {
     const Page = decision.route.component
-    content = <Page key={decision.route.pattern} params={decision.params} />
+    content = (
+      <Suspense fallback={<p role="status">{'\u2026'}</p>}>
+        <Page key={decision.route.pattern} params={decision.params} />
+      </Suspense>
+    )
   }
   return (
     <ShellDataProvider>
