@@ -22,6 +22,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.context.annotation.Import;
 
 /** 組み込みの H2（メモリ）と実際の HTTP の待ち受けで動かす結合テストの印。 */
 @Target(ElementType.TYPE)
@@ -32,5 +33,12 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
             "spring.datasource.url=jdbc:h2:mem:it-${random.uuid};DB_CLOSE_DELAY=-1",
             // 同じ JVM で複数の文脈を動かすため、接続プールの JMX の登録を切る
             "spring.datasource.hikari.register-mbeans=false",
+            "mastersmith.auth.signing-key=" + WebIntegrationTest.SIGNING_KEY,
+            "mastersmith.auth.password-bcrypt-cost=4",
         })
-public @interface WebIntegrationTest {}
+@Import(TestClockConfig.class)
+public @interface WebIntegrationTest {
+
+    /** テストの署名鍵（32 バイトの値を Base64 にしたもの）。 */
+    String SIGNING_KEY = "dGVzdC1zaWduaW5nLWtleS1mb3ItbWFzdGVyc21pdGgtMzI=";
+}

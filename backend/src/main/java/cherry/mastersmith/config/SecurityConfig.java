@@ -28,7 +28,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -63,36 +62,23 @@ public class SecurityConfig {
     }
 
     @Bean
-    public RequestBodyLimitFilter requestBodyLimitFilter(
-            WebProperties webProperties,
-            @Value("${mastersmith.dsl.max-submit-size:10MB}") DataSize dslMaxSubmitSize,
-            ProblemResponder responder,
-            ObjectProvider<RequestBodyRejectionListener> listeners) {
-        return new RequestBodyLimitFilter(
-                webProperties.maxRequestBodySize().toBytes(),
-                dslMaxSubmitSize.toBytes(),
-                responder,
-                listeners.orderedStream().toList());
-    }
-
-    /** 本文の上限のフィルターはセキュリティの中だけで動かす（サーブレットのフィルターとして重ねて登録しない）。 */
-    @Bean
-    public FilterRegistrationBean<RequestBodyLimitFilter> requestBodyLimitFilterRegistration(
-            RequestBodyLimitFilter filter) {
-        FilterRegistrationBean<RequestBodyLimitFilter> registration = new FilterRegistrationBean<>(filter);
-        registration.setEnabled(false);
-        return registration;
-    }
-
-    @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             SecurityHeaders securityHeaders,
             ProblemAuthenticationEntryPoint entryPoint,
             ProblemAccessDeniedHandler accessDeniedHandler,
-            RequestBodyLimitFilter requestBodyLimitFilter,
+            WebProperties webProperties,
+            @Value("${mastersmith.dsl.max-submit-size:10MB}") DataSize dslMaxSubmitSize,
+            ProblemResponder responder,
+            ObjectProvider<RequestBodyRejectionListener> rejectionListeners,
             List<SecurityFilterChainCustomizer> customizers)
             throws Exception {
+        // 本文の上限のフィルターはセキュリティの中だけで動かす（Bean にしない）
+        RequestBodyLimitFilter requestBodyLimitFilter = new RequestBodyLimitFilter(
+                webProperties.maxRequestBodySize().toBytes(),
+                dslMaxSubmitSize.toBytes(),
+                responder,
+                rejectionListeners.orderedStream().toList());
         http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(c -> c.disable())
                 .cors(c -> c.disable())

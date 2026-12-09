@@ -34,12 +34,10 @@ spring:
   flyway:
     enabled: true
     validate-on-migrate: true
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate
-    properties:
-      jakarta.persistence.query.timeout: 10000
+  jdbc:
+    template:
+      # 内部DB の問い合わせの上限（PLT-042・IDB-036）
+      query-timeout: 10s
   mail:
     properties:
       mail.debug: false
@@ -138,7 +136,6 @@ logging:
     # 接続先の URL・利用者名を INFO で出すため、WARN に上げる（SEC-016）
     com.zaxxer.hikari.pool.HikariPool: WARN
     org.flywaydb.core.FlywayExecutor: WARN
-    org.hibernate.orm.connections.pooling: WARN
 
 mastersmith:
   web:
@@ -147,5 +144,16 @@ mastersmith:
     max-request-body-size: ${MASTERSMITH_WEB_MAX_REQUEST_BODY_SIZE:1MB}
   health:
     db-timeout: ${MASTERSMITH_HEALTH_DB_TIMEOUT:2s}
+  auth:
+    signing-key: ${MASTERSMITH_AUTH_SIGNING_KEY:}
+    access-token-ttl: ${MASTERSMITH_AUTH_ACCESS_TOKEN_TTL:5m}
+    refresh-token-ttl: ${MASTERSMITH_AUTH_REFRESH_TOKEN_TTL:24h}
+    lock-threshold: ${MASTERSMITH_AUTH_LOCK_THRESHOLD:5}
+    lock-duration: ${MASTERSMITH_AUTH_LOCK_DURATION:30m}
+    password-bcrypt-cost: ${MASTERSMITH_AUTH_PASSWORD_BCRYPT_COST:12}
+    initial-admin-email: ${MASTERSMITH_AUTH_INITIAL_ADMIN_EMAIL:}
+    initial-admin-password: ${MASTERSMITH_AUTH_INITIAL_ADMIN_PASSWORD:}
+    refresh-token-cleanup-retention: ${MASTERSMITH_AUTH_REFRESH_TOKEN_CLEANUP_RETENTION:7d}
+    refresh-token-cleanup-cron: ${MASTERSMITH_AUTH_REFRESH_TOKEN_CLEANUP_CRON:0 30 3 * * *}
   security:
     content-security-policy: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"

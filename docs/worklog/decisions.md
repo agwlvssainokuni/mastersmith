@@ -12,3 +12,4 @@
 | 2026-12-09 | Hikari（`com.zaxxer.hikari.pool.HikariPool`）・Flyway（`org.flywaydb.core.FlywayExecutor`）・Hibernate（`org.hibernate.orm.connections.pooling`）のロガーを WARN に上げる | これらは INFO で接続先の URL・利用者名を出すため（SEC-016）。PLT-061 の OFF の一覧には無いが、出さない決まりを守るために足す |
 | 2026-12-09 | 転送元のヘッダーは、要求に `Forwarded` があればそれを、無ければ `X-Forwarded-*` を使う。`X-Forwarded-Prefix` は使わない | Spring Framework 7.1 で両方を見る既定の作り方が削除予定になったため。仕様（PLT-025）は両方のヘッダーを挙げている |
 | 2026-12-09 | 監査の記録の失敗の ERROR（SEC-019）には、元のアプリと同じく、記録しようとした項目（入力されたメールアドレス・接続元 IP・User-Agent）をそのまま載せる。外部への送り出しでは伏せ字にする（SEC-018） | 人間の判断（仕様書が依頼者の判断としていた点） |
+| 2026-12-09 | 内部DB の読み書きは JPA（Hibernate）を使わず、Spring の JDBC（`JdbcClient`）で H2 と PostgreSQL の両方に通る SQL を書く。スキーマの検証（Hibernate の `validate`）の代わりに、表・列・制約の名前を確かめるテストを置く | 行の排他の待ちの上限（IDB-034）・「あれば更新・無ければ挿入」（IDB-026）などを SQL で明示でき、DB の種類で分けずに済むため。内部の層の分け方は規範ではない（README） |
