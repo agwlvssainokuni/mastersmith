@@ -19,6 +19,9 @@ import java.time.Instant;
 
 /**
  * 監査の行（SEC-020）。列の名前は {@code audit_events}（IDB-012）に合わせる。
+ *
+ * <p>{@code primaryKeyColumnCount}・{@code keyTruncated} は列に書かない。業務データの操作の行の記録に失敗したときの ERROR に、
+ * {@code detail}（主キーの値）の代わりに載せる（SEC-019）。
  */
 public record AuditEvent(
         Instant occurredAt,
@@ -41,7 +44,9 @@ public record AuditEvent(
         String detail,
         String targetSchema,
         String targetTable,
-        Long workRoleId) {
+        Long workRoleId,
+        Integer primaryKeyColumnCount,
+        Boolean keyTruncated) {
 
     /** 種類と結果から作り始める。 */
     public static Builder builder(AuditEventType eventType, AuditResult result) {
@@ -70,6 +75,8 @@ public record AuditEvent(
         String targetSchema;
         String targetTable;
         Long workRoleId;
+        Integer primaryKeyColumnCount;
+        Boolean keyTruncated;
         boolean system;
 
         Builder(AuditEventType eventType, AuditResult result) {
@@ -140,6 +147,13 @@ public record AuditEvent(
             return this;
         }
 
+        /** 業務データの主キーの要約（カラムの数・切り詰めの有無）。列には書かず、記録の失敗の ERROR だけに載せる（SEC-019）。 */
+        public Builder businessKeySummary(int columnCount, boolean truncated) {
+            this.primaryKeyColumnCount = columnCount;
+            this.keyTruncated = truncated;
+            return this;
+        }
+
         /** 要求の無い出来事（起動時など）。接続元 IP は {@code system}。 */
         public Builder system() {
             this.system = true;
@@ -168,7 +182,9 @@ public record AuditEvent(
                     detail,
                     targetSchema,
                     targetTable,
-                    workRoleId);
+                    workRoleId,
+                    primaryKeyColumnCount,
+                    keyTruncated);
         }
     }
 }

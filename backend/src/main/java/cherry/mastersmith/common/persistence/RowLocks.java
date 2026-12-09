@@ -19,6 +19,7 @@ import cherry.mastersmith.internaldb.InternalDbKind;
 import java.util.function.Supplier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 行の排他の読み取り（{@code SELECT … FOR UPDATE}）の待ちの上限（IDB-034）。
@@ -33,6 +34,9 @@ public class RowLocks {
 
     static final int H2_DEFAULT_LOCK_TIMEOUT_MILLIS = 2000;
 
+    /** PostgreSQL の接続ごとの待ちの上限（接続のたびに流す文と同じ値。IDB-033）。 */
+    static final String PG_CONNECTION_LOCK_TIMEOUT = "2s";
+
     private final JdbcTemplate jdbc;
     private final InternalDbKind kind;
 
@@ -41,22 +45,43 @@ public class RowLocks {
         this.kind = kind;
     }
 
-    /** 待ちの上限を上書きして読み取りを行う。 */
+    /**
+     * 待ちの上限を上書きして読み取りを行う。
+     *
+     * <p>PostgreSQL では、トランザクションの中なら {@code SET LOCAL} で上書きする（確定・取り消しで接続の 2 秒へ自然に戻る）。
+     * 待ちの上限切れ（SQLState {@code 55P03}）の後はトランザクションが中断の状態（{@code 25P02}）になり、戻す文も失敗するため、
+     * 元に戻す文の失敗は元の例外に添えるだけにし、元の例外（排他の失敗）を握りつぶさない（IDB-034・IDB-035）。
+     */
     public <T> T withLockTimeout(Supplier<T> action) {
         if (kind == InternalDbKind.POSTGRESQL) {
-            jdbc.execute("SET lock_timeout = '" + LOCK_TIMEOUT_MILLIS + "ms'");
-            try {
-                return action.get();
-            } finally {
-                jdbc.execute("SET lock_timeout = '2s'");
-            }
+            String scope = TransactionSynchronizationManager.isActualTransactionActive() ? "SET LOCAL" : "SET";
+            return run(
+                    scope + " lock_timeout = '" + LOCK_TIMEOUT_MILLIS + "ms'",
+                    action,
+                    scope + " lock_timeout = '" + PG_CONNECTION_LOCK_TIMEOUT + "'");
         }
-        jdbc.execute("SET LOCK_TIMEOUT " + LOCK_TIMEOUT_MILLIS);
+        // H2 の既定の待ちの上限（約 2 秒）へ戻す
+        return run(
+                "SET LOCK_TIMEOUT " + LOCK_TIMEOUT_MILLIS,
+                action,
+                "SET LOCK_TIMEOUT " + H2_DEFAULT_LOCK_TIMEOUT_MILLIS);
+    }
+
+    private <T> T run(String override, Supplier<T> action, String restore) {
+        jdbc.execute(override);
+        T result;
         try {
-            return action.get();
-        } finally {
-            // H2 の既定の待ちの上限（約 2 秒）へ戻す
-            jdbc.execute("SET LOCK_TIMEOUT " + H2_DEFAULT_LOCK_TIMEOUT_MILLIS);
+            result = action.get();
+        } catch (RuntimeException | Error e) {
+            try {
+                jdbc.execute(restore);
+            } catch (RuntimeException restoreFailure) {
+                // 中断したトランザクションでは戻す文も失敗する。元の例外を優先する
+                e.addSuppressed(restoreFailure);
+            }
+            throw e;
         }
+        jdbc.execute(restore);
+        return result;
     }
 }

@@ -203,6 +203,11 @@ public class AuditRecorder {
         addIfPresent(event, "targetSchema", e.targetSchema());
         addIfPresent(event, "targetTable", e.targetTable());
         addIfPresent(event, "workRoleId", e.workRoleId());
+        if (business) {
+            // 主キーの値の代わりに、主キーのカラムの数と切り詰めの有無だけを載せる（SEC-019・BIZ-054）
+            addIfPresent(event, "primaryKeyColumnCount", e.primaryKeyColumnCount());
+            addIfPresent(event, "keyTruncated", e.keyTruncated());
+        }
         event.addKeyValue("exceptionType", failure.getClass().getName());
         if (!business) {
             event.setCause(failure);

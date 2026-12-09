@@ -19,12 +19,10 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import io.micrometer.observation.ObservationFilter;
 import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.common.AttributeKey;
-import io.opentelemetry.context.Context;
 import io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender;
 import io.opentelemetry.sdk.common.CompletableResultCode;
-import io.opentelemetry.sdk.logs.LogRecordProcessor;
-import io.opentelemetry.sdk.logs.ReadWriteLogRecord;
+import io.opentelemetry.sdk.logs.data.LogRecordData;
+import io.opentelemetry.sdk.logs.export.LogRecordExporter;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.export.SpanExporter;
 import java.util.Collection;
@@ -36,8 +34,6 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
 
 /** 観測（トレース・ログ・指標）の守り（PLT-062〜PLT-065）。 */
 @Configuration(proxyBeanMethods = false)
@@ -78,20 +74,21 @@ public class ObservabilityConfig {
         };
     }
 
-    /** 外部へ送るログの個人に関する値を伏せる（送る前の最初の処理として置く）。 */
+    /**
+     * 外部へ送るログの個人に関する値を、送る直前に伏せる。
+     *
+     * <p>同じ名前で型の違う属性（文字列・数・真偽など）は別の属性として並びうるため、名前が同じものを型によらずすべて消してから、
+     * 文字列の伏せ字を置く。記録の途中（{@code LogRecordProcessor}）では属性を消せないため、送り手の手前で行う。
+     */
     @Bean
-    @Order(Ordered.HIGHEST_PRECEDENCE)
-    public LogRecordProcessor redactingLogRecordProcessor() {
-        return new LogRecordProcessor() {
+    public static BeanPostProcessor redactingLogRecordExporterPostProcessor() {
+        return new BeanPostProcessor() {
             @Override
-            public void onEmit(Context context, ReadWriteLogRecord logRecord) {
-                for (String key : REDACTED_KEYS) {
-                    AttributeKey<String> k = AttributeKey.stringKey(key);
-                    if (logRecord.getAttributes().asMap().keySet().stream()
-                            .anyMatch(a -> a.getKey().equals(key))) {
-                        logRecord.setAttribute(k, REDACTED);
-                    }
+            public Object postProcessAfterInitialization(Object bean, String beanName) {
+                if (bean instanceof LogRecordExporter exporter && !(bean instanceof RedactingLogRecordExporter)) {
+                    return new RedactingLogRecordExporter(exporter);
                 }
+                return bean;
             }
         };
     }
@@ -128,6 +125,33 @@ public class ObservabilityConfig {
         @Override
         public CompletableResultCode export(Collection<SpanData> spans) {
             return delegate.export(spans.stream().map(Sanitizers::span).toList());
+        }
+
+        @Override
+        public CompletableResultCode flush() {
+            return delegate.flush();
+        }
+
+        @Override
+        public CompletableResultCode shutdown() {
+            return delegate.shutdown();
+        }
+    }
+
+    /** 送る直前にログの記録の個人に関する値を伏せる送り手。 */
+    static final class RedactingLogRecordExporter implements LogRecordExporter {
+
+        private final LogRecordExporter delegate;
+
+        RedactingLogRecordExporter(LogRecordExporter delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public CompletableResultCode export(Collection<LogRecordData> logs) {
+            return delegate.export(logs.stream()
+                    .map(log -> Sanitizers.logRecord(log, REDACTED_KEYS, REDACTED))
+                    .toList());
         }
 
         @Override

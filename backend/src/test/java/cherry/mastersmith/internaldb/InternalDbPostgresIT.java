@@ -93,4 +93,36 @@ class InternalDbPostgresIT extends ApiTestBase {
             assertThat(waited).isBetween(Duration.ofMillis(1500), Duration.ofMillis(5000));
         }
     }
+
+    @Test
+    void forUpdateTimeoutBecomesBusyAndLockTimeoutReturnsToTwoSeconds() throws Exception {
+        String admin = TestUsers.uniqueEmail("pgadmin");
+        users.create(admin, true);
+        String token = AuthHttp.loginOk(http, admin, TestUsers.PASSWORD).accessToken();
+        long targetId = users.create(TestUsers.uniqueEmail("pgtarget"), false);
+        var pg = TargetDbContainers.postgres();
+        try (Connection holder = DriverManager.getConnection(url(), pg.getUsername(), pg.getPassword())) {
+            holder.setAutoCommit(false);
+            try (Statement s = holder.createStatement()) {
+                s.execute("SELECT * FROM users WHERE user_id = " + targetId + " FOR UPDATE");
+            }
+            Instant start = Instant.now();
+            var response = call("POST", "/api/admin/users/" + targetId + "/suspend", token, null);
+            Duration waited = Duration.between(start, Instant.now());
+            holder.rollback();
+            // FOR UPDATE の待ちの上限（3,000 ミリ秒）で切れ、混み合い（409）になる（IDB-034・IDB-035）
+            assertThat(response.statusCode()).isEqualTo(409);
+            assertThat(json(response).get("code").asString()).isEqualTo("USER_ADMIN_BUSY");
+            assertThat(waited).isBetween(Duration.ofMillis(2500), Duration.ofMillis(8000));
+        }
+        // 上限切れの後も、接続の待ちの上限は 2 秒のまま
+        for (int i = 0; i < 5; i++) {
+            assertThat(jdbc.sql("SHOW lock_timeout").query(String.class).single())
+                    .isEqualTo("2s");
+        }
+        // 排他が解けた後は同じ操作が通る
+        assertThat(call("POST", "/api/admin/users/" + targetId + "/suspend", token, null)
+                        .statusCode())
+                .isEqualTo(204);
+    }
 }

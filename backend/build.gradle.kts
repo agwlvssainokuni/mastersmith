@@ -175,10 +175,32 @@ val commonTestJvmArgs = listOf("-Duser.timezone=Asia/Tokyo", "-Dh2.compactThread
 // 対象DB の結合テストのコンテナ（Testcontainers）が colima の Docker を見つけられるようにする
 val colimaSocket = file("${System.getProperty("user.home")}/.colima/default/docker.sock")
 
-fun Test.useContainerRuntime() {
+// CI（環境変数 CI=true）か
+val runningOnCi = System.getenv("CI").equals("true", ignoreCase = true)
+
+/**
+ * コンテナの実行環境の扱い（PLT-090・PLT-096）。手元で実行環境が無いときは、コンテナを使うテストのクラスだけを警告を出して飛ばし、
+ * 飛ばしたクラスを最後に警告として並べる。required が true（CI・-PitTests の指定など）なら飛ばさずに失敗にする。
+ * 判断はテストの側の JUnit の条件（cherry.mastersmith.targetdb.ContainerRuntimeCondition。拡張の自動の登録で効かせる）が行う。
+ */
+fun Test.useContainerRuntime(required: Boolean) {
     if (System.getenv("DOCKER_HOST").isNullOrEmpty() && colimaSocket.exists()) {
         environment("DOCKER_HOST", "unix://${colimaSocket.absolutePath}")
         environment("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE", "/var/run/docker.sock")
+    }
+    val skipReport = layout.buildDirectory.file("container-runtime/$name-skipped.txt").get().asFile
+    systemProperty("junit.jupiter.extensions.autodetection.enabled", "true")
+    systemProperty("mastersmith.containers.required", required.toString())
+    systemProperty("mastersmith.containers.skipReport", skipReport.absolutePath)
+    doFirst {
+        skipReport.delete()
+    }
+    doLast {
+        if (skipReport.exists()) {
+            val classes = skipReport.readLines().filter { it.isNotBlank() }.distinct().sorted()
+            logger.warn("警告: コンテナの実行環境が無いため、次の ${classes.size} クラスのテストを飛ばしました（統合しないこと。PLT-090）:\n" +
+                classes.joinToString("\n") { "  - $it" })
+        }
     }
 }
 
@@ -197,7 +219,6 @@ val integrationTest by tasks.registering(Test::class) {
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform()
     jvmArgs(commonTestJvmArgs)
-    useContainerRuntime()
     // 並べて流す JVM の数（-PitForks=<1〜8>。CI の手動の入力から渡す）
     val forks = (findProperty("itForks") as String?)?.toIntOrNull() ?: 1
     if (forks !in 1..8) {
@@ -209,6 +230,8 @@ val integrationTest by tasks.registering(Test::class) {
     }
     // -PitTests=<クラス名の形,...> を付けたときは当たる結合テストだけを流す（verifyQuick で使う。PLT-091）
     val itTests = findProperty("itTests") as String?
+    // CI と -PitTests の指定のときは、コンテナの実行環境が無ければ飛ばさずに失敗にする（PLT-090・PLT-091）
+    useContainerRuntime(required = runningOnCi || itTests != null)
     filter {
         if (itTests == null) {
             includeTestsMatching("*IT")
@@ -234,7 +257,27 @@ val internalDbPostgresTest by tasks.registering(Test::class) {
         includeTags("internal-db-postgres")
     }
     jvmArgs(commonTestJvmArgs)
-    useContainerRuntime()
+    // 手元でコンテナの実行環境が無ければ警告を出して飛ばし、CI では失敗にする（PLT-096）
+    useContainerRuntime(required = runningOnCi)
+    // 1件も流れなければ失敗にする（タグの付け忘れ・絞り込みの誤りを見逃さない。PLT-096）。
+    // 実行環境が無くて飛ばしたときは、飛ばしたクラスの警告を出して通す
+    val skipReport = layout.buildDirectory.file("container-runtime/$name-skipped.txt").get().asFile
+    var executed = 0L
+    addTestListener(object : TestListener {
+        override fun beforeSuite(suite: TestDescriptor) {}
+        override fun beforeTest(testDescriptor: TestDescriptor) {}
+        override fun afterTest(testDescriptor: TestDescriptor, result: TestResult) {}
+        override fun afterSuite(suite: TestDescriptor, result: TestResult) {
+            if (suite.parent == null) {
+                executed = result.testCount - result.skippedTestCount
+            }
+        }
+    })
+    doLast {
+        if (executed == 0L && !skipReport.exists()) {
+            throw GradleException("内部DB の PostgreSQL の結合テストが1件も流れませんでした（タグ internal-db-postgres。PLT-096）")
+        }
+    }
 }
 
 // ---- フォーマット（palantir-java-format・インデント 4・1行 120 文字）とライセンスヘッダー（PLT-090 の 1 の段） ----

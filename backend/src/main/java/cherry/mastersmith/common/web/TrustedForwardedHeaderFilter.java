@@ -39,6 +39,26 @@ public class TrustedForwardedHeaderFilter extends OncePerRequestFilter {
         return filter;
     }
 
+    /** エラーの転送（{@code /error}）でも反映する。コンテナは元の（包む前の）要求で転送するため（ERR-002・ERR-014）。 */
+    @Override
+    protected boolean shouldNotFilterErrorDispatch() {
+        return false;
+    }
+
+    /** 非同期の処理の続き（ASYNC の転送）でも反映する。 */
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
+    /** 要求の処理の中で起きたエラーの転送（入れ子）でも反映する。 */
+    @Override
+    protected void doFilterNestedErrorDispatch(
+            HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        doFilterInternal(request, response, chain);
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {

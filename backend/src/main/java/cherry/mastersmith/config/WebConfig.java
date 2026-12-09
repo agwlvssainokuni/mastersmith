@@ -17,6 +17,7 @@ package cherry.mastersmith.config;
 
 import cherry.mastersmith.common.web.CacheControlFilter;
 import cherry.mastersmith.common.web.TrustedForwardedHeaderFilter;
+import jakarta.servlet.DispatcherType;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -34,6 +35,8 @@ public class WebConfig {
         FilterRegistrationBean<TrustedForwardedHeaderFilter> registration =
                 new FilterRegistrationBean<>(new TrustedForwardedHeaderFilter());
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        // エラーの転送（/error）の type の URL にも反映する（ERR-002）
+        registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR);
         registration.setEnabled(properties.trustForwardedHeaders());
         return registration;
     }
@@ -43,7 +46,7 @@ public class WebConfig {
         FilterRegistrationBean<CacheControlFilter> registration =
                 new FilterRegistrationBean<>(new CacheControlFilter());
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
-        registration.setDispatcherTypes(jakarta.servlet.DispatcherType.REQUEST, jakarta.servlet.DispatcherType.ERROR);
+        registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ERROR);
         return registration;
     }
 }

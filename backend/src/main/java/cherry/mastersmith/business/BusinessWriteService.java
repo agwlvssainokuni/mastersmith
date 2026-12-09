@@ -114,7 +114,13 @@ public class BusinessWriteService {
                 .businessTarget(
                         ctx.schemaName(), ctx.table().name(), ctx.definitionId().workRoleId())
                 .requestPath(path)
-                .detail(detail));
+                .detail(detail)
+                .businessKeySummary(ctx.table().primaryKey().size(), isKeyTruncated(detail)));
+    }
+
+    /** 監査の detail（BIZ-055）が主キーの値を切り詰めたものか。 */
+    static boolean isKeyTruncated(String detail) {
+        return detail != null && detail.endsWith("\"keyTruncated\":true}");
     }
 
     private void rejectOperation(long userId, TableContext ctx, Op op, boolean privileged, String path) {

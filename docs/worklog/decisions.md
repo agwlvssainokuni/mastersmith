@@ -28,7 +28,7 @@
 | 2026-12-10 | 業務データと管理の画面は React.lazy で開いたときに読む。初回の JavaScript は 512KB（上限 500KB は警告だけ）で、残りは React・ルーター・部品・文言 | 初回の読み込みを軽くする。これ以上は文言の分割などが要り、効き目に見合わない |
 | 2026-12-10 | 検査の入口（verify・verifyQuick）は、準備・フォーマット（Spotless・Prettier）・リンタ（oxlint）・ライセンスヘッダー・ビルド・単体・結合・成果物の段で作る。カバレッジの下限（JaCoCo）と安全の検査（SpotBugs・OSV-Scanner・Gitleaks）、ESLint・Stylelint は後で足す | まず統合の前の関門を通せる形にする。足していない段は残りの作業に記録する |
 | 2026-12-10 | メソッドの追跡（TRACE）の引数と戻り値は、数・真偽・列挙・集まりの数と、このアプリの record でない型で toString を自分で書いたものだけを値で出し、ほか（文字列・JSON の木・record）は「型の名前[***]」にする | 文字列の引数（パスワード・メールアドレス）や要求の本文を TRACE に出さないため。型ごとの伏せ字に頼るより漏れが少ない |
-| 2026-12-10 | ログの外部エクスポートは OpenTelemetry の Logback の橋渡し（opentelemetry-logback-appender 2.34.0-alpha）を、エクスポートが有効なときだけ root に足す。4つのキーの伏せ字は、送る前の最初の LogRecordProcessor で行う | Spring Boot は送り手は作るが、Logback の出力をつながないため |
+| 2026-12-10 | ログの外部エクスポートは OpenTelemetry の Logback の橋渡し（opentelemetry-logback-appender 2.34.0-alpha）を、エクスポートが有効なときだけ root に足す。4つのキーの伏せ字は、送り手（LogRecordExporter）を包んだものの中で、同じ名前の属性を型によらず消してから文字列で置く（2026-12-10 に LogRecordProcessor から移した） | Spring Boot は送り手は作るが、Logback の出力をつながないため。記録の途中の LogRecordProcessor では属性を消せず、文字列でない同じ名前の属性が残るため（SEC-018） |
 | 2026-12-10 | SpotBugs の業務データの SQL（SQL_INJECTION_JDBC など）は、識別子を DSL の名前と照らして引用符で囲み、値をすべてバインドする作り（BIZ-016）のため、クラスとパターンで絞って理由を書いて外す。CSRF の2件（Bearer の API・/error）も同じ | 規範は SQL_ を優先度によらず失敗にするが、誤検知は理由を書いて外してよい（PLT-093） |
 | 2026-12-10 | テストの署名鍵は Gitleaks の除外に、パスと値の両方で絞って書く | 秘密情報ではない（テスト用の決まった文字列） |
 | 2026-12-10 | ESLint・Stylelint は `frontend/lint/` に別の npm のパッケージとして置き、TypeScript 6 とともに入れる。設定ファイルは `frontend/` に置いてそこから道具を読む | TypeScript 7 は JavaScript の API を持たず、typescript-eslint（parser）が動かない（peer も `<6.1`）。画面のビルドと型の検査は TypeScript 7 のまま |
@@ -43,3 +43,4 @@
 | 2026-12-10 | 生成の `required` は、自動の採番・生成列・identity の列には付けない | DB が値を決めるため、入力を求めると作成できなくなる |
 | 2026-12-10 | 分割の送信（Content-Length なし）の大きすぎる DSL が重い処理の最中に来たときは 503 `DSL_BUSY` のままにする | DSL-072（大きさの確かめは許可より前）と DSL-073（許可は本文を読む前）が分割の送信では両立しない。Content-Length のある送り方は先に 413 になる |
 | 2026-12-10 | CI の権限は既定を `contents: read` にし、タグのリリースのジョブだけ `contents: write` にする | PLT-094 の「権限は contents: read」と「タグでリリースを作る」を両立させるため |
+| 2026-12-10 | トレースの伝え方は W3C だけ（`management.tracing.propagation.type: w3c`）にし、バゲージを切る。外部エクスポートが無効（既定）のときに受け取った `traceparent` を引き継がないのは Spring Boot の既定のままにする | PLT-062。エクスポートの切り替えは1つの設定でまとめる決まり（PLT-063）で、無効のときの伝え方は仕様に書かれていない |

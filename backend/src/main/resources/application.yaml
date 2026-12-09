@@ -97,6 +97,11 @@ management:
         mastersmith.mail.send: 100ms,250ms,500ms,1000ms,2000ms,5000ms,10000ms
   # 外部エクスポート（トレース・ログ・指標の OTLP の送信）は既定で無効。1つの設定でまとめて切り替える（PLT-063）
   tracing:
+    # 伝え方は W3C Trace Context（traceparent）だけにし、バゲージは使わない（PLT-062）
+    propagation:
+      type: w3c
+    baggage:
+      enabled: false
     sampling:
       probability: ${MASTERSMITH_TRACING_SAMPLING_PROBABILITY:1.0}
     export:

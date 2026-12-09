@@ -105,4 +105,34 @@ class AuditRecorderIT {
         assertThat(count()).isZero();
         assertThat(output.getOut()).contains("監査イベントの記録に失敗しました").contains("\"exceptionType\"");
     }
+
+    @Test
+    void businessRowFailureLogsKeySummaryWithoutValuesOrCause(CapturedOutput output) {
+        // detail の上限（16,384）を超えて書き込みを失敗させる
+        String detail = "{\"key\":{\"id\":\"ID-SECRET-123" + "x".repeat(20_000) + "\"},\"keyTruncated\":true}";
+        recorder.record(AuditEvent.builder(AuditEventType.BUSINESS_ROW_UPDATED, AuditResult.SUCCESS)
+                .businessTarget("s", "t", null)
+                .detail(detail)
+                .businessKeySummary(2, true));
+        assertThat(count()).isZero();
+        String line = java.util.Arrays.stream(output.getOut().split("\n"))
+                .filter(l -> l.contains("監査イベントの記録に失敗しました"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(line)
+                .contains("\"auditEventType\":\"BUSINESS_ROW_UPDATED\"")
+                .contains("\"primaryKeyColumnCount\":2")
+                .contains("\"keyTruncated\":true")
+                .contains("\"exceptionType\"")
+                .doesNotContain("ID-SECRET-123")
+                .doesNotContain("\"detail\"")
+                .doesNotContain("\"exception\"");
+    }
+
+    @Test
+    void nonBusinessFailureDoesNotLogKeySummary(CapturedOutput output) {
+        recorder.record(AuditEvent.builder(AuditEventType.ROLE_CREATED, AuditResult.SUCCESS)
+                .detail("y".repeat(20_000)));
+        assertThat(output.getOut()).doesNotContain("primaryKeyColumnCount").doesNotContain("keyTruncated");
+    }
 }

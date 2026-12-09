@@ -20,12 +20,20 @@ import io.micrometer.common.KeyValues;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.common.AttributesBuilder;
+import io.opentelemetry.api.common.Value;
+import io.opentelemetry.api.logs.Severity;
+import io.opentelemetry.api.trace.SpanContext;
 import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
+import io.opentelemetry.sdk.logs.data.LogRecordData;
+import io.opentelemetry.sdk.resources.Resource;
 import io.opentelemetry.sdk.trace.data.DelegatingSpanData;
 import io.opentelemetry.sdk.trace.data.EventData;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -128,5 +136,102 @@ public final class Sanitizers {
                 return status;
             }
         };
+    }
+
+    /**
+     * 外部へ送るログの属性で、伏せるキーと同じ名前の属性を型によらずすべて消し、文字列の伏せ字を1つだけ置く（PLT-063・SEC-018）。
+     * 伏せるキーが無ければ元の属性のまま返す。
+     */
+    public static Attributes redactLogAttributes(Attributes attributes, Collection<String> redactedKeys, String mask) {
+        Set<String> present = new LinkedHashSet<>();
+        attributes.forEach((key, value) -> {
+            if (redactedKeys.contains(key.getKey())) {
+                present.add(key.getKey());
+            }
+        });
+        if (present.isEmpty()) {
+            return attributes;
+        }
+        AttributesBuilder builder = attributes.toBuilder();
+        builder.removeIf(key -> present.contains(key.getKey()));
+        for (String name : present) {
+            builder.put(AttributeKey.stringKey(name), mask);
+        }
+        return builder.build();
+    }
+
+    /** ログの記録の属性を伏せたもの（ほかの項目は元のまま）。 */
+    public static LogRecordData logRecord(LogRecordData data, Collection<String> redactedKeys, String mask) {
+        Attributes original = data.getAttributes();
+        Attributes redacted = redactLogAttributes(original, redactedKeys, mask);
+        if (redacted == original) {
+            return data;
+        }
+        return new RedactedLogRecordData(data, redacted);
+    }
+
+    /** 属性だけを差し替えたログの記録。 */
+    private record RedactedLogRecordData(LogRecordData delegate, Attributes attributes) implements LogRecordData {
+
+        @Override
+        public Resource getResource() {
+            return delegate.getResource();
+        }
+
+        @Override
+        public InstrumentationScopeInfo getInstrumentationScopeInfo() {
+            return delegate.getInstrumentationScopeInfo();
+        }
+
+        @Override
+        public long getTimestampEpochNanos() {
+            return delegate.getTimestampEpochNanos();
+        }
+
+        @Override
+        public long getObservedTimestampEpochNanos() {
+            return delegate.getObservedTimestampEpochNanos();
+        }
+
+        @Override
+        public SpanContext getSpanContext() {
+            return delegate.getSpanContext();
+        }
+
+        @Override
+        public Severity getSeverity() {
+            return delegate.getSeverity();
+        }
+
+        @Override
+        public String getSeverityText() {
+            return delegate.getSeverityText();
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public io.opentelemetry.sdk.logs.data.Body getBody() {
+            return delegate.getBody();
+        }
+
+        @Override
+        public Value<?> getBodyValue() {
+            return delegate.getBodyValue();
+        }
+
+        @Override
+        public Attributes getAttributes() {
+            return attributes;
+        }
+
+        @Override
+        public int getTotalAttributeCount() {
+            return delegate.getTotalAttributeCount() - delegate.getAttributes().size() + attributes.size();
+        }
+
+        @Override
+        public String getEventName() {
+            return delegate.getEventName();
+        }
     }
 }
