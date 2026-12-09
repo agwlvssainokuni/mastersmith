@@ -24,7 +24,7 @@
 | 2026-12-09 | PostgreSQL の対象DB の接続は `stringtype=unspecified` にする（uuid などの列と文字の値を比べるため）。MySQL は `connectionTimeZone=UTC` で時点を変換させない | 完全一致に使える OTHER の検索、UTC の時点の読み書き（BIZ-076） |
 | 2026-12-09 | 画面の文言の鍵と値は、仕様に書かれた文言を使って新しく作る（元の資源ファイルは見ない） | 原則としてソースを見ない方針。付録 A は鍵の頭と置き場だけを示し、全部の値は元のソースにしかない |
 | 2026-12-09 | 画面は React 19.3・react-router 8.5・Vite 8.4・TypeScript 7.0・Vitest 5.1（最新）で作る。道の振り分けは1つの関数（decideRoute）で行い、未保存の確かめに react-router の useBlocker を使う | 依存は極力最新の方針。UI-023 の振り分けを1か所にまとめる |
-| 2026-12-09 | favicon.ico は rsvg-convert で作った 16・32・48px の PNG を詰める（`frontend/scripts/make-favicon.py`） | 手元で作り直せるようにする |
+| 2026-12-09 | favicon.ico は rsvg-convert で作った 16・32・48px の PNG を詰める（`frontend/scripts/make-favicon.py`）（2026-12-10 に取りやめ。下の行） | 手元で作り直せるようにする |
 | 2026-12-10 | 業務データと管理の画面は React.lazy で開いたときに読む。初回の JavaScript は 512KB（上限 500KB は警告だけ）で、残りは React・ルーター・部品・文言 | 初回の読み込みを軽くする。これ以上は文言の分割などが要り、効き目に見合わない |
 | 2026-12-10 | 検査の入口（verify・verifyQuick）は、準備・フォーマット（Spotless・Prettier）・リンタ（oxlint）・ライセンスヘッダー・ビルド・単体・結合・成果物の段で作る。カバレッジの下限（JaCoCo）と安全の検査（SpotBugs・OSV-Scanner・Gitleaks）、ESLint・Stylelint は後で足す | まず統合の前の関門を通せる形にする。足していない段は残りの作業に記録する |
 | 2026-12-10 | メソッドの追跡（TRACE）の引数と戻り値は、数・真偽・列挙・集まりの数と、このアプリの record でない型で toString を自分で書いたものだけを値で出し、ほか（文字列・JSON の木・record）は「型の名前[***]」にする | 文字列の引数（パスワード・メールアドレス）や要求の本文を TRACE に出さないため。型ごとの伏せ字に頼るより漏れが少ない |
@@ -44,3 +44,4 @@
 | 2026-12-10 | 分割の送信（Content-Length なし）の大きすぎる DSL が重い処理の最中に来たときは 503 `DSL_BUSY` のままにする | DSL-072（大きさの確かめは許可より前）と DSL-073（許可は本文を読む前）が分割の送信では両立しない。Content-Length のある送り方は先に 413 になる |
 | 2026-12-10 | CI の権限は既定を `contents: read` にし、タグのリリースのジョブだけ `contents: write` にする | PLT-094 の「権限は contents: read」と「タグでリリースを作る」を両立させるため |
 | 2026-12-10 | トレースの伝え方は W3C だけ（`management.tracing.propagation.type: w3c`）にし、バゲージを切る。外部エクスポートが無効（既定）のときに受け取った `traceparent` を引き継がないのは Spring Boot の既定のままにする | PLT-062。エクスポートの切り替えは1つの設定でまとめる決まり（PLT-063）で、無効のときの伝え方は仕様に書かれていない |
+| 2026-12-10 | 製品のロゴ（`app-icon.svg`・`favicon.svg`・`favicon.ico` と、画面のアイコンの部品の形）は元のアプリのものをそのまま使う。favicon を作る台本は消す | 人間の指示（製品ロゴは元のアプリを踏襲する）。素材はソースではなく、この3つのファイルだけを写した |

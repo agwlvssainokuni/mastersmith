@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-/** アプリのアイコン（金床とハンマー。飾りとして読み上げに出さない。UI-075）。 */
+/** アプリのアイコン（金床とハンマー。元のアプリと同じ形。public/app-icon.svg と同じ path。飾りとして読み上げに出さない。UI-075）。 */
 export function AppIcon({ size }: { size: number }) {
   return (
     <svg
@@ -26,8 +26,8 @@ export function AppIcon({ size }: { size: number }) {
       aria-hidden="true"
       focusable="false"
     >
-      <path d="M6 18h38l-4 8H30v6l8 10v6H14v-6l8-10v-6h-6L6 22z" />
-      <path d="M44 10l6-6 10 10-6 6-3-3-9 9-4-4 9-9z" />
+      <path d="M6 34L16 30H58V38H46V46H54V54H14V46H22V38H16Z" />
+      <path d="M17 5L34 19L27 29L10 15ZM24 10L28 14L37 4L32 1Z" />
     </svg>
   )
 }

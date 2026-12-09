@@ -76,8 +76,12 @@ val verifyLicense by tasks.registering {
                 if (!head.contains("Licensed under the Apache License, Version 2.0")) missing += f.relativeTo(rootDir).path
                 if (f.extension == "svg") {
                     val text = f.readText()
-                    val forbidden = listOf("<script", " on", "href", "style", "<?", "<![CDATA[")
-                    if (text.length > 4096 || forbidden.any { text.contains(it, ignoreCase = true) } ||
+                    // 先頭のライセンスの注記を除いた中身だけを見る（注記の文の「on」などに当たらないように）
+                    val body = text.substringAfter("-->", "")
+                    val forbidden = listOf("<script", "href", "style", "<?", "<![CDATA[")
+                    val eventAttribute = Regex("""\son[a-z]+\s*=""", RegexOption.IGNORE_CASE)
+                    if (text.length > 4096 || forbidden.any { body.contains(it, ignoreCase = true) } ||
+                        eventAttribute.containsMatchIn(body) ||
                         Regex("<!--").findAll(text).count() != 1 || !text.startsWith("<!--")) {
                         missing += "${f.relativeTo(rootDir).path}（SVG の中身が許可リストに合わない）"
                     }

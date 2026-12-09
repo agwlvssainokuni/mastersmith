@@ -17,7 +17,7 @@
 | Node.js 26 と npm | 画面のビルド（Gradle から呼ぶ） |
 | Docker（Docker Desktop・colima など） | 結合テスト（Testcontainers）・コンテナでの実行 |
 | gitleaks・osv-scanner | 安全の検査（`verify` の中で使う。CI では版を固定して入れる） |
-| Python 3 | 補助の道具（`scripts/`・`frontend/scripts/`） |
+| Python 3 | 補助の道具（`scripts/`） |
 
 サブモジュールを取り、コミットの直前の確かめ（Gitleaks・書式）を入れてから始めます。
 
