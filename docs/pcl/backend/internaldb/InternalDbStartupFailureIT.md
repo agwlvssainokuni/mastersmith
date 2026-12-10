@@ -3,7 +3,7 @@
 - 対象: `backend/src/test/java/cherry/mastersmith/internaldb/InternalDbStartupFailureIT.java`
 - 種別: 結合テスト（`SpringApplicationBuilder` でアプリ全体を起動させて失敗させ、標準出力の JSON ログを捕まえる。移行の失敗は一時の置き場の H2 のファイルで、1度起動して移行を当てた後に履歴の表を書き換えて起こす）
 - 対象クラス: `InternalDbConfig`、`InternalDbStartupFailure`、`InternalDbStartupFailureReporter`
-- 仕様メモ: 内部DB の起動に失敗したら、起動を止め、ERROR を1件だけ記録する（PLT-031・IDB-038）。接続先の誤り（空・対応しない種類）は `failureKind`・`settingName`（`spring.datasource.url`）・`supportedKinds`（`H2,POSTGRESQL`）を、接続の失敗は `failureKind`・`sqlState` を、移行の失敗は `failureKind`・`exceptionTypes`・`migrationVersion` を出す。接続先・利用者名・パスワード・例外の文はどこにも出さない。Spring Boot の既定の「Application run failed」の ERROR は `InternalDbStartupFailureReporter` が抑える。起動を止める例外は `InternalDbStartupException`（文は `Internal DB startup failed: <failureKind>`）。ERROR の行は、標準出力のうち `"level":"ERROR"` を含む行として数える。補助の `startupFailureLines` は、そのうち `InternalDbStartupFailure` のロガーの行。
+- 仕様メモ: 内部DB の起動に失敗したら、起動を止め、ERROR を1件だけ記録する（PLT-031・IDB-038）。接続先の誤り（空・対応しない種類）は `failureKind`・`settingName`（`spring.datasource.url`）・`supportedKinds`（`H2,POSTGRESQL`）を、接続の失敗は `failureKind`・`sqlState` を、移行の失敗は `failureKind`・`exceptionTypes`・`migrationVersion` を出す。接続先・利用者名・パスワード・例外の文はどこにも出さない。Spring Boot の既定の「Application run failed」の ERROR は `InternalDbStartupFailureReporter` が抑える。起動を止める例外は `InternalDbStartupException`（文は `Internal DB startup failed: <failureKind>`）。ERROR の行は、標準出力のうち `"level":"ERROR"` を含む行として数える（移行の列は、2度目の起動の前からの増えた数で数える）。移行の失敗で Flyway の `DbMigrate` が自分で ERROR を出さないよう、`application.yaml` でそのロガーを `OFF` にしている。
 
 ## 1. マトリクス型PCL
 
@@ -20,7 +20,7 @@
 | OU | OU-1 | **[起動]** | | | | | |
 | OU | OU-1.1 | └ 起動が `InternalDbStartupException`（根の原因）で失敗し、文が `Internal DB startup failed: <failureKind>` | ◯ | ◯ | ◯ | ◯ | ◯ |
 | OU | OU-2 | **[ERROR ログ]** | | | | | |
-| OU | OU-2.1 | └ ERROR の行がちょうど1件 | ◯ | ◯ | ◯ | | ◯ |
+| OU | OU-2.1 | └ ERROR の行がちょうど1件（移行の列は、2度目の起動で増えた ERROR の行が1件） | ◯ | ◯ | ◯ | ◯ | ◯ |
 | OU | OU-2.2 | └ `"message":"Internal DB startup failed"` | ◯ | ◯ | ◯ | ◯ | |
 | OU | OU-2.3 | └ `"failureKind":"UNSUPPORTED_KIND"` | ◯ | | | | |
 | OU | OU-2.4 | └ `"failureKind":"EMPTY_URL"` | | ◯ | | | |
@@ -28,7 +28,7 @@
 | OU | OU-2.6 | └ `"settingName":"spring.datasource.url"` | ◯ | ◯ | | | |
 | OU | OU-2.7 | └ `"supportedKinds":"H2,POSTGRESQL"` | ◯ | ◯ | | | |
 | OU | OU-2.8 | └ `"sqlState"` が `08` で始まる | | | ◯ | | |
-| OU | OU-2.9 | └ 内部DB の起動の失敗として分類した ERROR（`InternalDbStartupFailure` のロガー）がちょうど1件 | | | | ◯ | |
+| OU | OU-2.9 | └ その ERROR の行が `InternalDbStartupFailure` のロガーの行（Flyway の ERROR ではない） | | | | ◯ | |
 | OU | OU-2.10 | └ `"failureKind":"MIGRATION_FAILED"`・`"migrationVersion":"1"`・`exceptionTypes` に `FlywayMigrateException` | | | | ◯ | |
 | OU | OU-2.11 | └ `"failureKind":"MIGRATION_VALIDATION_FAILED"`・`"migrationVersion":"1"`・`FlywayValidateException` を含む | | | | | ◯ |
 | OU | OU-3 | **[秘匿]** | | | | | |
@@ -48,6 +48,6 @@
 - テストメソッド 5（すべて `@Test`）→ 列 5。
 - もとは OU-1.1 の `assertThatThrownBy` に型の指定が無く、C02・C03 は `message`・`settingName`・`supportedKinds` を確かめていなかった。根の原因が `InternalDbStartupException` で文に `failureKind` が入ることを全列で、C02 の `message`・`settingName`・`supportedKinds` と C03 の `message` を確かめるように直した。C03 は接続の失敗なので `settingName`・`supportedKinds` は出さない（実装）。C02 には秘匿の確かめが無い（入力に秘匿する値が無いため）。
 - 移行の失敗（`MIGRATION_FAILED`・`MIGRATION_VALIDATION_FAILED`）で止まる経路の結合テスト（C04・C05）を足した。どちらも1度起動して移行を当て、止めた後に `flyway_schema_history` を JDBC で書き換えて起こす（C04 は行を消して版 1 を当て直させ、最初の `CREATE TABLE` で失敗させる。C05 は検査値を変えて `validate-on-migrate` で食い違わせる）。それぞれ2回起動するので、ほかの列より時間がかかる。
-- C04 では、移行の失敗で Flyway（`DbMigrate`）も自分で ERROR を1件出すため、ERROR の行は2件になる。仕様メモの「ERROR を1件だけ」と食い違うので、C04 は ERROR の行の総数ではなく、分類した ERROR（`InternalDbStartupFailure` のロガー）が1件であることだけを確かめる（OU-2.1 は空欄、OU-2.9）。`[要確認: 移行の失敗のときの Flyway の ERROR を抑えるべきか（PLT-031・IDB-038 の「1件だけ」に当たるか）]`
+- 直した: もとは C04 で、移行の失敗で Flyway（`DbMigrate`）も自分で ERROR を1件出し、ERROR の行が2件になっていた（「ERROR を1件だけ」と食い違う `[要確認]` だった）。`application.yaml` で `org.flywaydb.core.internal.command.DbMigrate` のログを `OFF` にして ERROR を1件だけにし、C04 は分類した行だけを数える補助（`startupFailureLines`）をやめ、ERROR の行の総数が1件増えること（OU-2.1）と、その行が `InternalDbStartupFailure` のロガーの行であること（OU-2.9）を確かめる形にした。C05 はロガーを確かめていない。
 - C04・C05 は秘匿の確かめをしていない（接続先は一時の置き場の H2 のファイル）。C04 の `sqlState`（H2 では `42S01`）は確かめていない。C05 は `message` を確かめていない。
 - `[要確認: C03 の届かない接続先は環境（127.0.0.1 の 1 番ポート）に依存する。接続拒否で SQLState 08001 が返る前提]`

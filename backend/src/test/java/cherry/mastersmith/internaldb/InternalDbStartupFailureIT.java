@@ -69,13 +69,6 @@ class InternalDbStartupFailureIT {
         }
     }
 
-    /** 内部DB の起動の失敗として分類した ERROR の行。 */
-    private static List<String> startupFailureLines(CapturedOutput output) {
-        return errorLines(output).stream()
-                .filter(line -> line.contains("\"logger\":\"" + InternalDbStartupFailure.class.getName() + "\""))
-                .toList();
-    }
-
     private static List<String> errorLines(CapturedOutput output) {
         return Arrays.stream(output.getOut().split("\n"))
                 .filter(line -> line.contains("\"level\":\"ERROR\""))
@@ -139,7 +132,7 @@ class InternalDbStartupFailureIT {
         startAndStop(url);
         // 移行の記録だけを消すと、次の起動で版 1 を当て直そうとし、表がもうあるので失敗する
         execute(url, "DELETE FROM \"flyway_schema_history\"");
-        int before = startupFailureLines(output).size();
+        int before = errorLines(output).size();
 
         assertThatThrownBy(() -> start(
                         "--spring.datasource.url=" + url,
@@ -148,10 +141,10 @@ class InternalDbStartupFailureIT {
                 .hasRootCauseInstanceOf(InternalDbStartupException.class)
                 .rootCause()
                 .hasMessage("Internal DB startup failed: MIGRATION_FAILED");
-        // 分類した ERROR は1件。移行の失敗では Flyway（DbMigrate）も ERROR を1件出すため、ERROR の行の総数は見ない
-        // （「ERROR を1件だけ」と食い違うかは仕様の判断が要る）
-        List<String> errors = startupFailureLines(output);
+        // ERROR は分類した1件だけ（Flyway の DbMigrate は自分の ERROR を出さない。PLT-031・IDB-038）
+        List<String> errors = errorLines(output);
         assertThat(errors).hasSize(before + 1);
+        assertThat(errors.getLast()).contains("\"logger\":\"" + InternalDbStartupFailure.class.getName() + "\"");
         assertThat(errors.getLast())
                 .contains("\"message\":\"Internal DB startup failed\"")
                 .contains("\"failureKind\":\"MIGRATION_FAILED\"")

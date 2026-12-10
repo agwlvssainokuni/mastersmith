@@ -150,6 +150,9 @@ logging:
     # 接続先の URL・利用者名を INFO で出すため、WARN に上げる（SEC-016）
     com.zaxxer.hikari.pool.HikariPool: WARN
     org.flywaydb.core.FlywayExecutor: WARN
+    # 移行の失敗は ERROR を1件だけにする（PLT-031・IDB-038）。Flyway もこのロガーで ERROR を出すため止める。
+    # 移行の結果は INFO「Internal DB migration finished」（件数つき）で出す
+    org.flywaydb.core.internal.command.DbMigrate: "OFF"
 
 mastersmith:
   trace:
