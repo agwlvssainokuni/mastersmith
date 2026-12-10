@@ -41,14 +41,41 @@ export function readable(type: ValueType, value: string): boolean {
     case 'BOOLEAN':
       return value === 'true' || value === 'false'
     case 'DATE':
-      return DATE.test(value) && !Number.isNaN(Date.parse(value))
+      return DATE.test(value) && realDate(value)
     case 'TIME':
-      return TIME.test(value)
+      return TIME.test(value) && timeParts(value) !== null
     case 'TIME_TZ':
-      return TIME_TZ.test(value)
+      return TIME_TZ.test(value) && timeParts(value) !== null
     default:
       return true
   }
+}
+
+/** 暦にある日か（2026-02-30 のような日を繰り上げて読まない。年は 0001〜9999）。 */
+function realDate(value: string): boolean {
+  const [y, m, d] = value.split('-').map(Number)
+  if (y < 1 || m < 1 || m > 12 || d < 1) return false
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]
+  return d <= days
+}
+
+/**
+ * 時刻を、時差を引いた UTC の秒（日をまたいでも巻き戻さない）と小数の部分に分ける。
+ * 時は 00〜23、分・秒は 00〜59、時差は ±18:00 まで。範囲の外なら null。
+ */
+function timeParts(value: string): { seconds: number; fraction: string } | null {
+  const m = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|z|([+-])(\d{2}):(\d{2}))?$/.exec(value)
+  if (!m) return null
+  const [h, min, sec] = [Number(m[1]), Number(m[2]), Number(m[3] ?? '0')]
+  if (h > 23 || min > 59 || sec > 59) return null
+  let offset = 0
+  if (m[6]) {
+    const [oh, om] = [Number(m[7]), Number(m[8])]
+    if (om > 59 || oh * 60 + om > 18 * 60) return null
+    offset = (m[6] === '-' ? -1 : 1) * (oh * 3600 + om * 60)
+  }
+  return { seconds: h * 3600 + min * 60 + sec - offset, fraction: (m[4] ?? '').padEnd(9, '0') }
 }
 
 /** 数の大小（文字の 10 進のまま比べる）。 */
@@ -77,6 +104,15 @@ export function compareDecimal(a: string, b: string): number {
 export function compareValues(type: ValueType, a: string, b: string): number {
   if (type === 'INTEGER' || type === 'BIG_INTEGER' || type === 'DECIMAL')
     return compareDecimal(a, b)
+  if (type === 'TIME' || type === 'TIME_TZ') {
+    // 時差のある時刻は、時差を引いた UTC の時刻で比べる（文字の順では時点の順にならない）
+    const x = timeParts(a)
+    const y = timeParts(b)
+    if (x && y) {
+      if (x.seconds !== y.seconds) return x.seconds < y.seconds ? -1 : 1
+      return x.fraction === y.fraction ? 0 : x.fraction < y.fraction ? -1 : 1
+    }
+  }
   const pad = (s: string) =>
     s.replace(/(\d{2}:\d{2}:\d{2})(?:\.(\d+))?/, (_, hms, f = '') => `${hms}.${f.padEnd(9, '0')}`)
   const x = pad(a)

@@ -103,6 +103,25 @@ describe('datetime', () => {
     })
     expect(wallToInstant('9999-12-31 23:59:59', 'America/New_York').kind).toBe('format')
   })
+
+  it('年 1〜99 の日時も、その年のまま UTC の時点にする', () => {
+    // 0〜99 年を 1900 年代とみなさない
+    expect(wallToInstant('0050-06-01 12:00:00', 'UTC')).toEqual({
+      kind: 'ok',
+      value: '0050-06-01T12:00:00+00:00',
+    })
+    expect(wallToInstant('0001-01-01 00:00:00', 'UTC')).toEqual({
+      kind: 'ok',
+      value: '0001-01-01T00:00:00+00:00',
+    })
+    // UTC にすると紀元前になる時点は、飛ぶ時刻ではなく範囲の外（読めない）
+    expect(wallToInstant('0001-01-01 00:00:00', 'Asia/Tokyo').kind).toBe('format')
+    // 年 1 の中で、UTC にしても年 1 のままの時点は読める
+    expect(wallToInstant('0001-01-02 12:00:00', 'Etc/GMT-9')).toEqual({
+      kind: 'ok',
+      value: '0001-01-02T03:00:00+00:00',
+    })
+  })
 })
 
 describe('format', () => {

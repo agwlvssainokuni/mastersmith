@@ -33,10 +33,13 @@ function zoneParts(date: Date, zone: string) {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
+    era: 'short',
   }).formatToParts(date)
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value)
+  // 紀元前は「1 年」から数え直して返されるので、0 年・負の年（天文学の数え方）にする
+  const bc = /^B/i.test(parts.find((p) => p.type === 'era')?.value ?? '')
   return {
-    year: get('year'),
+    year: bc ? 1 - get('year') : get('year'),
     month: get('month'),
     day: get('day'),
     hour: get('hour'),
@@ -88,7 +91,10 @@ function utcString(ms: number, fraction: string): string {
 
 function offsetMinutes(ms: number, zone: string): number {
   const p = zoneParts(new Date(ms), zone)
-  const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second)
+  // Date.UTC は 0〜99 年を 1900 年代とみなすため、年を設定し直す
+  const local = new Date(Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second))
+  local.setUTCFullYear(p.year)
+  const asUtc = local.getTime()
   return Math.round((asUtc - Math.floor(ms / 1000) * 1000) / 60000)
 }
 
