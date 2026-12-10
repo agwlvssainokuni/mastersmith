@@ -110,12 +110,15 @@ class TargetDbSettingsTest {
 
     @Test
     void toStringHidesSecrets() {
-        String text = TargetDbSettings.evaluate(
-                        props("mysql", "db.example.com", "3306", "app", null, null, null, "w", "write-secret"))
-                .toString();
+        TargetDbSettings settings = TargetDbSettings.evaluate(
+                props("mysql", "db.example.com", "3306", "app", null, null, null, "write-user", "write-secret"));
+        // 書き込みの利用者とパスワードがそろい、書き込みが有効な設定でも隠す
+        assertThat(settings.writeEnabled()).isTrue();
+        String text = settings.toString();
         assertThat(text)
                 .doesNotContain("db.example.com")
                 .doesNotContain("secret-pass")
+                .doesNotContain("write-user")
                 .doesNotContain("write-secret")
                 .doesNotContain("3306")
                 .doesNotContain("reader");
