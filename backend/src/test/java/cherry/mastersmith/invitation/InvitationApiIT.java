@@ -96,6 +96,20 @@ class InvitationApiIT extends ApiTestBase {
                 "fontSize", "lg");
     }
 
+    /** 誤りの応答の状態コードと code を確かめる。 */
+    private void assertProblem(HttpResponse<String> r, int status, String code) {
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(status);
+        assertThat(json(r).get("code").asString()).isEqualTo(code);
+    }
+
+    private long auditCount(String type, long invitationId) {
+        return jdbc.sql("SELECT COUNT(*) FROM audit_events WHERE event_type = ? AND target_invitation_id = ?"
+                        + " AND actor_user_id = ? AND result = 'SUCCESS'")
+                .params(type, invitationId, adminId)
+                .query(Long.class)
+                .single();
+    }
+
     private String lastRegistrationFailure() {
         return jdbc.sql("SELECT failure_reason FROM audit_events WHERE event_type = 'REGISTRATION_FAILED'"
                         + " ORDER BY audit_event_id DESC FETCH FIRST 1 ROWS ONLY")
@@ -169,12 +183,13 @@ class InvitationApiIT extends ApiTestBase {
     @Test
     void validatesAndRejectsDuplicates() {
         HttpResponse<String> bad = call("POST", "/api/admin/invitations", admin, Map.of("email", "", "language", "fr"));
+        assertProblem(bad, 400, "VALIDATION_FAILED");
         assertThat(fieldErrors(bad))
                 .isEqualTo("[{\"field\":\"email\",\"reason\":\"REQUIRED\"},"
                         + "{\"field\":\"language\",\"reason\":\"INVALID_VALUE\"}]");
         String registered = TestUsers.uniqueEmail("exists");
         users.create(registered, false);
-        assertThat(json(invite(registered, "ja")).get("code").asString()).isEqualTo("INVITATION_EMAIL_REGISTERED");
+        assertProblem(invite(registered, "ja"), 409, "INVITATION_EMAIL_REGISTERED");
 
         String email = TestUsers.uniqueEmail("dup");
         long id = json(invite(email, "ja")).get("invitationId").asLong();
@@ -207,9 +222,10 @@ class InvitationApiIT extends ApiTestBase {
                         .query(String.class)
                         .single())
                 .isEqualTo("REPLACED");
-        assertThat(call("POST", "/api/registration/complete", null, completeBody(oldToken))
-                        .statusCode())
-                .isEqualTo(404);
+        assertProblem(
+                call("POST", "/api/registration/complete", null, completeBody(oldToken)),
+                404,
+                "REGISTRATION_LINK_INVALID");
         assertThat(lastRegistrationFailure()).isEqualTo("INVITATION_EXPIRED");
     }
 
@@ -221,11 +237,11 @@ class InvitationApiIT extends ApiTestBase {
         HttpResponse<String> r = call("POST", "/api/admin/invitations/" + id + "/resend", admin, null);
         assertThat(r.statusCode()).isEqualTo(200);
         assertThat(json(r).get("invitedBy").asString()).isEqualTo("招待 太郎");
+        assertThat(auditCount("INVITATION_RESENT", id)).isEqualTo(1);
         String t2 = lastToken();
         assertThat(t2).isNotEqualTo(t1);
-        assertThat(call("POST", "/api/registration/verify", null, Map.of("token", t1))
-                        .statusCode())
-                .isEqualTo(404);
+        assertProblem(
+                call("POST", "/api/registration/verify", null, Map.of("token", t1)), 404, "REGISTRATION_LINK_INVALID");
         assertThat(call("POST", "/api/registration/verify", null, Map.of("token", t2))
                         .statusCode())
                 .isEqualTo(200);
@@ -233,22 +249,19 @@ class InvitationApiIT extends ApiTestBase {
         assertThat(call("POST", "/api/admin/invitations/" + id + "/cancel", admin, null)
                         .statusCode())
                 .isEqualTo(204);
-        assertThat(call("POST", "/api/admin/invitations/" + id + "/cancel", admin, null)
-                        .statusCode())
-                .isEqualTo(404);
-        assertThat(call("POST", "/api/admin/invitations/" + id + "/resend", admin, null)
-                        .statusCode())
-                .isEqualTo(404);
-        assertThat(call("POST", "/api/registration/complete", null, completeBody(t2))
-                        .statusCode())
-                .isEqualTo(404);
+        assertThat(auditCount("INVITATION_CANCELLED", id)).isEqualTo(1);
+        assertProblem(
+                call("POST", "/api/admin/invitations/" + id + "/cancel", admin, null), 404, "INVITATION_NOT_FOUND");
+        assertProblem(
+                call("POST", "/api/admin/invitations/" + id + "/resend", admin, null), 404, "INVITATION_NOT_FOUND");
+        // 失敗した取り消し・再送は監査を残さない
+        assertThat(auditCount("INVITATION_CANCELLED", id)).isEqualTo(1);
+        assertThat(auditCount("INVITATION_RESENT", id)).isEqualTo(1);
+        assertProblem(
+                call("POST", "/api/registration/complete", null, completeBody(t2)), 404, "REGISTRATION_LINK_INVALID");
         assertThat(lastRegistrationFailure()).isEqualTo("INVITATION_CANCELLED");
-        assertThat(call("POST", "/api/admin/invitations/999999/resend", admin, null)
-                        .statusCode())
-                .isEqualTo(404);
-        assertThat(call("POST", "/api/admin/invitations/abc/resend", admin, null)
-                        .statusCode())
-                .isEqualTo(400);
+        assertProblem(call("POST", "/api/admin/invitations/999999/resend", admin, null), 404, "INVITATION_NOT_FOUND");
+        assertProblem(call("POST", "/api/admin/invitations/abc/resend", admin, null), 400, "VALIDATION_FAILED");
     }
 
     @Test
@@ -272,18 +285,21 @@ class InvitationApiIT extends ApiTestBase {
                         "auto",
                         "fontSize",
                         "md"));
-        assertThat(bad.statusCode()).isEqualTo(400);
+        assertProblem(bad, 400, "VALIDATION_FAILED");
         assertThat(fieldErrors(bad))
                 .isEqualTo("[{\"field\":\"password\",\"reason\":\"TOO_SHORT\"},"
                         + "{\"field\":\"passwordConfirmation\",\"reason\":\"MISMATCH\"},"
                         + "{\"field\":\"theme\",\"reason\":\"INVALID_VALUE\"}]");
-        assertThat(call("POST", "/api/registration/complete", null, completeBody("a".repeat(42)))
-                        .statusCode())
-                .isEqualTo(404);
+        assertProblem(
+                call("POST", "/api/registration/complete", null, completeBody("a".repeat(42))),
+                404,
+                "REGISTRATION_LINK_INVALID");
         assertThat(lastRegistrationFailure()).isEqualTo("INVITATION_NOT_FOUND");
-        assertThat(call("POST", "/api/registration/complete", null, completeBody("a".repeat(43)))
-                        .statusCode())
-                .isEqualTo(404);
+        assertProblem(
+                call("POST", "/api/registration/complete", null, completeBody("a".repeat(43))),
+                404,
+                "REGISTRATION_LINK_INVALID");
+        assertThat(lastRegistrationFailure()).isEqualTo("INVITATION_NOT_FOUND");
         Map<String, Object> row = jdbc.sql("SELECT * FROM audit_events WHERE event_type = 'REGISTRATION_FAILED'"
                         + " ORDER BY audit_event_id DESC FETCH FIRST 1 ROWS ONLY")
                 .query()
@@ -299,9 +315,10 @@ class InvitationApiIT extends ApiTestBase {
         invite(email, "ja");
         String token = lastToken();
         users.create(email, false);
-        assertThat(call("POST", "/api/registration/complete", null, completeBody(token))
-                        .statusCode())
-                .isEqualTo(404);
+        assertProblem(
+                call("POST", "/api/registration/complete", null, completeBody(token)),
+                404,
+                "REGISTRATION_LINK_INVALID");
         assertThat(lastRegistrationFailure()).isEqualTo("EMAIL_ALREADY_REGISTERED");
     }
 
@@ -315,13 +332,43 @@ class InvitationApiIT extends ApiTestBase {
                     () -> call("POST", "/api/registration/complete", null, completeBody(token)), executor);
             var f2 = CompletableFuture.supplyAsync(
                     () -> call("POST", "/api/registration/complete", null, completeBody(token)), executor);
-            assertThat(List.of(f1.get().statusCode(), f2.get().statusCode())).containsExactlyInAnyOrder(204, 404);
+            HttpResponse<String> r1 = f1.get();
+            HttpResponse<String> r2 = f2.get();
+            assertThat(List.of(r1.statusCode(), r2.statusCode())).containsExactlyInAnyOrder(204, 404);
+            HttpResponse<String> loser = r1.statusCode() == 404 ? r1 : r2;
+            assertThat(json(loser).get("code").asString()).isEqualTo("REGISTRATION_LINK_INVALID");
         }
         assertThat(jdbc.sql("SELECT COUNT(*) FROM users WHERE email = ?")
                         .param(email)
                         .query(Long.class)
                         .single())
                 .isEqualTo(1);
+    }
+
+    @Test
+    void rejectsNonAdmin() {
+        String plain = loginNew("plain", false);
+        String email = TestUsers.uniqueEmail("byplain");
+        assertProblem(
+                call("POST", "/api/admin/invitations", plain, Map.of("email", email, "language", "ja")),
+                403,
+                "ACCESS_DENIED");
+        assertProblem(call("GET", "/api/admin/invitations", plain, null), 403, "ACCESS_DENIED");
+        long id = json(invite(TestUsers.uniqueEmail("target"), "ja"))
+                .get("invitationId")
+                .asLong();
+        assertProblem(call("POST", "/api/admin/invitations/" + id + "/resend", plain, null), 403, "ACCESS_DENIED");
+        assertProblem(call("POST", "/api/admin/invitations/" + id + "/cancel", plain, null), 403, "ACCESS_DENIED");
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM invitations WHERE email = ?")
+                        .param(email)
+                        .query(Long.class)
+                        .single())
+                .isZero();
+        assertThat(jdbc.sql("SELECT state FROM invitations WHERE invitation_id = ?")
+                        .param(id)
+                        .query(String.class)
+                        .single())
+                .isEqualTo("PENDING");
     }
 
     @Test

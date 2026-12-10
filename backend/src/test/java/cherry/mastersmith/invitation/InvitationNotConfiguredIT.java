@@ -35,12 +35,17 @@ class InvitationNotConfiguredIT extends ApiTestBase {
         assertThat(json(r).get("code").asString()).isEqualTo("INVITATION_NOT_CONFIGURED");
         assertThat(json(r).get("unavailableReasons").toString())
                 .isEqualTo("[\"BASE_URL_NOT_CONFIGURED\",\"SMTP_NOT_CONFIGURED\"]");
-        assertThat(call("POST", "/api/admin/invitations", admin, Map.of("email", "", "language", "ja"))
-                        .statusCode())
-                .isEqualTo(400);
-        assertThat(call("POST", "/api/admin/invitations/999999/resend", admin, null)
-                        .statusCode())
-                .isEqualTo(503);
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM invitations WHERE email = 'someone@example.com'")
+                        .query(Long.class)
+                        .single())
+                .isZero();
+        HttpResponse<String> bad = call("POST", "/api/admin/invitations", admin, Map.of("email", "", "language", "ja"));
+        assertThat(bad.statusCode()).isEqualTo(400);
+        assertThat(json(bad).get("code").asString()).isEqualTo("VALIDATION_FAILED");
+        assertThat(fieldErrors(bad)).isEqualTo("[{\"field\":\"email\",\"reason\":\"REQUIRED\"}]");
+        HttpResponse<String> resend = call("POST", "/api/admin/invitations/999999/resend", admin, null);
+        assertThat(resend.statusCode()).isEqualTo(503);
+        assertThat(json(resend).get("code").asString()).isEqualTo("INVITATION_NOT_CONFIGURED");
         HttpResponse<String> list = call("GET", "/api/admin/invitations", admin, null);
         assertThat(list.statusCode()).isEqualTo(200);
         assertThat(json(list).get("invitationEnabled").asBoolean()).isFalse();

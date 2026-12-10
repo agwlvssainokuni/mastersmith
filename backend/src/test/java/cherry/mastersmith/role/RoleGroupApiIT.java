@@ -53,6 +53,20 @@ class RoleGroupApiIT extends ApiTestBase {
         return json(r).get("groupId").asLong();
     }
 
+    /** 誤りの応答の状態コードと code を確かめる。 */
+    private JsonNode assertProblem(HttpResponse<String> r, int status, String code) {
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(status);
+        JsonNode body = json(r);
+        assertThat(body.get("code").asString()).isEqualTo(code);
+        return body;
+    }
+
+    /** 最後の監査の行の結果（成功なら SUCCESS、失敗なら理由）。 */
+    private String lastOutcome(String type) {
+        Map<String, Object> row = lastAudit(type);
+        return row.get("FAILURE_REASON") == null ? (String) row.get("RESULT") : (String) row.get("FAILURE_REASON");
+    }
+
     private Map<String, Object> lastAudit(String type) {
         return jdbc.sql(
                         "SELECT * FROM audit_events WHERE event_type = ? ORDER BY audit_event_id DESC FETCH FIRST 1 ROWS ONLY")
@@ -78,7 +92,7 @@ class RoleGroupApiIT extends ApiTestBase {
         assertThat(lastAudit("ROLE_CREATED").get("DETAIL")).isEqualTo("{\"name\":\"" + base + "\"}");
 
         HttpResponse<String> dup = call("POST", "/api/admin/roles", admin, Map.of("name", base));
-        assertThat(json(dup).get("code").asString()).isEqualTo("ROLE_NAME_DUPLICATE");
+        assertProblem(dup, 409, "ROLE_NAME_DUPLICATE");
         assertThat(lastAudit("ROLE_CREATED").get("FAILURE_REASON")).isEqualTo("ROLE_NAME_DUPLICATE");
 
         assertThat(call("PUT", "/api/admin/roles/" + id, admin, Map.of("name", base + "部"))
@@ -86,22 +100,20 @@ class RoleGroupApiIT extends ApiTestBase {
                 .isEqualTo(204);
         assertThat(lastAudit("ROLE_RENAMED").get("DETAIL"))
                 .isEqualTo("{\"before\":\"" + base + "\",\"after\":\"" + base + "部\"}");
-        assertThat(json(call("PUT", "/api/admin/roles/" + id, admin, Map.of("name", " " + base + "部 ")))
-                        .get("code")
-                        .asString())
-                .isEqualTo("ROLE_NO_CHANGE");
-        assertThat(call("GET", "/api/admin/roles/0", admin, null).statusCode()).isEqualTo(404);
-        assertThat(call("GET", "/api/admin/roles/abc", admin, null).statusCode())
-                .isEqualTo(400);
-        assertThat(json(call("POST", "/api/admin/roles", admin, "{\"name\":"))
-                        .get("code")
-                        .asString())
-                .isEqualTo("MALFORMED_REQUEST");
+        assertProblem(
+                call("PUT", "/api/admin/roles/" + id, admin, Map.of("name", " " + base + "部 ")), 409, "ROLE_NO_CHANGE");
+        assertThat(lastOutcome("ROLE_RENAMED")).isEqualTo("NO_CHANGE");
+        assertProblem(call("GET", "/api/admin/roles/0", admin, null), 404, "ROLE_NOT_FOUND");
+        assertProblem(call("GET", "/api/admin/roles/abc", admin, null), 400, "VALIDATION_FAILED");
+        assertProblem(call("POST", "/api/admin/roles", admin, "{\"name\":"), 400, "MALFORMED_REQUEST");
 
         assertThat(call("DELETE", "/api/admin/roles/" + id, admin, null).statusCode())
                 .isEqualTo(204);
-        assertThat(call("DELETE", "/api/admin/roles/" + id, admin, null).statusCode())
-                .isEqualTo(404);
+        Map<String, Object> deleted = lastAudit("ROLE_DELETED");
+        assertThat(deleted.get("RESULT")).isEqualTo("SUCCESS");
+        assertThat(deleted.get("TARGET_ROLE_ID")).isEqualTo(id);
+        assertThat(deleted.get("DETAIL")).isEqualTo("{\"name\":\"" + base + "部\"}");
+        assertProblem(call("DELETE", "/api/admin/roles/" + id, admin, null), 404, "ROLE_NOT_FOUND");
         Map<String, Object> notFound = lastAudit("ROLE_DELETED");
         assertThat(notFound.get("FAILURE_REASON")).isEqualTo("ROLE_NOT_FOUND");
         assertThat(notFound.get("DETAIL")).isNull();
@@ -118,6 +130,7 @@ class RoleGroupApiIT extends ApiTestBase {
         };
         for (Object[] c : cases) {
             HttpResponse<String> r = call("POST", "/api/admin/roles", admin, Map.of("name", c[0]));
+            assertProblem(r, 400, "VALIDATION_FAILED");
             assertThat(fieldErrors(r)).isEqualTo("[{\"field\":\"name\",\"reason\":\"" + c[1] + "\"}]");
         }
         assertThat(call("POST", "/api/admin/roles", admin, Map.of("name", unique("a") + "​b"))
@@ -125,10 +138,10 @@ class RoleGroupApiIT extends ApiTestBase {
                 .isEqualTo(201);
         String sales = unique("Sales");
         createRole(sales);
-        assertThat(json(call("POST", "/api/admin/roles", admin, Map.of("name", sales.toLowerCase())))
-                        .get("code")
-                        .asString())
-                .isEqualTo("ROLE_NAME_DUPLICATE");
+        assertProblem(
+                call("POST", "/api/admin/roles", admin, Map.of("name", sales.toLowerCase())),
+                409,
+                "ROLE_NAME_DUPLICATE");
     }
 
     @Test
@@ -141,23 +154,31 @@ class RoleGroupApiIT extends ApiTestBase {
         assertThat(call("POST", "/api/admin/groups/" + group + "/members", admin, Map.of("userId", user))
                         .statusCode())
                 .isEqualTo(204);
+        Map<String, Object> added = lastAudit("GROUP_MEMBER_ADDED");
+        assertThat(added.get("RESULT")).isEqualTo("SUCCESS");
+        assertThat(added.get("TARGET_GROUP_ID")).isEqualTo(group);
+        assertThat(added.get("TARGET_USER_ID")).isEqualTo(user);
         assertThat(call("POST", "/api/admin/groups/" + group + "/members", admin, Map.of("userId", other))
                         .statusCode())
                 .isEqualTo(204);
-        assertThat(json(call("POST", "/api/admin/groups/" + group + "/members", admin, Map.of("userId", user)))
-                        .get("code")
-                        .asString())
-                .isEqualTo("GROUP_NO_CHANGE");
-        assertThat(fieldErrors(call("POST", "/api/admin/groups/" + group + "/members", admin, Map.of())))
-                .isEqualTo("[{\"field\":\"userId\",\"reason\":\"REQUIRED\"}]");
+        assertProblem(
+                call("POST", "/api/admin/groups/" + group + "/members", admin, Map.of("userId", user)),
+                409,
+                "GROUP_NO_CHANGE");
+        assertThat(lastOutcome("GROUP_MEMBER_ADDED")).isEqualTo("NO_CHANGE");
+        HttpResponse<String> noUser = call("POST", "/api/admin/groups/" + group + "/members", admin, Map.of());
+        assertProblem(noUser, 400, "VALIDATION_FAILED");
+        assertThat(fieldErrors(noUser)).isEqualTo("[{\"field\":\"userId\",\"reason\":\"REQUIRED\"}]");
         HttpResponse<String> missingUser =
                 call("POST", "/api/admin/groups/" + group + "/members", admin, Map.of("userId", 99999999));
-        assertThat(json(missingUser).get("code").asString()).isEqualTo("USER_NOT_FOUND");
+        assertProblem(missingUser, 404, "USER_NOT_FOUND");
         assertThat(lastAudit("GROUP_MEMBER_ADDED").get("TARGET_USER_ID")).isEqualTo(99999999L);
-        assertThat(json(call("POST", "/api/admin/groups/99999999/members", admin, Map.of("userId", 99999999)))
-                        .get("code")
-                        .asString())
-                .isEqualTo("GROUP_NOT_FOUND");
+        assertThat(lastOutcome("GROUP_MEMBER_ADDED")).isEqualTo("USER_NOT_FOUND");
+        assertProblem(
+                call("POST", "/api/admin/groups/99999999/members", admin, Map.of("userId", 99999999)),
+                404,
+                "GROUP_NOT_FOUND");
+        assertThat(lastOutcome("GROUP_MEMBER_ADDED")).isEqualTo("GROUP_NOT_FOUND");
         JsonNode detail = json(call("GET", "/api/admin/groups/" + group, admin, null));
         assertThat(detail.get("members").get(0).get("userId").asLong()).isEqualTo(user);
         assertThat(detail.get("members").get(0).get("suspended").asBoolean()).isTrue();
@@ -167,14 +188,20 @@ class RoleGroupApiIT extends ApiTestBase {
         assertThat(call("POST", "/api/admin/roles/" + role + "/assignments", admin, Map.of("groupId", group))
                         .statusCode())
                 .isEqualTo(204);
+        Map<String, Object> assigned = lastAudit("ROLE_ASSIGNED");
+        assertThat(assigned.get("RESULT")).isEqualTo("SUCCESS");
+        assertThat(assigned.get("TARGET_ROLE_ID")).isEqualTo(role);
+        assertThat(assigned.get("TARGET_GROUP_ID")).isEqualTo(group);
         HttpResponse<String> inUse = call("DELETE", "/api/admin/groups/" + group, admin, null);
-        assertThat(json(inUse).get("code").asString()).isEqualTo("GROUP_IN_USE");
+        assertProblem(inUse, 409, "GROUP_IN_USE");
         assertThat(json(inUse).get("members").asInt()).isEqualTo(2);
         assertThat(json(inUse).get("assignedRoles").asInt()).isEqualTo(1);
-        assertThat(json(call("DELETE", "/api/admin/groups/" + group + "/members/" + 99999999, admin, null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("GROUP_NO_CHANGE");
+        assertThat(lastOutcome("GROUP_DELETED")).isEqualTo("GROUP_IN_USE");
+        assertProblem(
+                call("DELETE", "/api/admin/groups/" + group + "/members/" + 99999999, admin, null),
+                409,
+                "GROUP_NO_CHANGE");
+        assertThat(lastOutcome("GROUP_MEMBER_REMOVED")).isEqualTo("NO_CHANGE");
     }
 
     @Test
@@ -188,15 +215,22 @@ class RoleGroupApiIT extends ApiTestBase {
         assertThat(call("POST", "/api/admin/roles/" + role + "/assignments", admin, Map.of("userId", u))
                         .statusCode())
                 .isEqualTo(204);
-        assertThat(json(call("POST", "/api/admin/roles/" + role + "/assignments", admin, Map.of("userId", u)))
-                        .get("code")
-                        .asString())
-                .isEqualTo("ROLE_NO_CHANGE");
-        assertThat(fieldErrors(call("POST", "/api/admin/roles/" + role + "/assignments", admin, Map.of())))
-                .isEqualTo("[{\"field\":\"userId\",\"reason\":\"REQUIRED\"}]");
-        assertThat(fieldErrors(call(
-                        "POST", "/api/admin/roles/" + role + "/assignments", admin, Map.of("userId", 1, "groupId", 2))))
-                .isEqualTo("[{\"field\":\"groupId\",\"reason\":\"INVALID_VALUE\"}]");
+        Map<String, Object> assigned = lastAudit("ROLE_ASSIGNED");
+        assertThat(assigned.get("RESULT")).isEqualTo("SUCCESS");
+        assertThat(assigned.get("TARGET_ROLE_ID")).isEqualTo(role);
+        assertThat(assigned.get("TARGET_USER_ID")).isEqualTo(u);
+        assertProblem(
+                call("POST", "/api/admin/roles/" + role + "/assignments", admin, Map.of("userId", u)),
+                409,
+                "ROLE_NO_CHANGE");
+        assertThat(lastOutcome("ROLE_ASSIGNED")).isEqualTo("NO_CHANGE");
+        HttpResponse<String> none = call("POST", "/api/admin/roles/" + role + "/assignments", admin, Map.of());
+        assertProblem(none, 400, "VALIDATION_FAILED");
+        assertThat(fieldErrors(none)).isEqualTo("[{\"field\":\"userId\",\"reason\":\"REQUIRED\"}]");
+        HttpResponse<String> both =
+                call("POST", "/api/admin/roles/" + role + "/assignments", admin, Map.of("userId", 1, "groupId", 2));
+        assertProblem(both, 400, "VALIDATION_FAILED");
+        assertThat(fieldErrors(both)).isEqualTo("[{\"field\":\"groupId\",\"reason\":\"INVALID_VALUE\"}]");
         call("POST", "/api/admin/roles/" + role + "/assignments", admin, Map.of("groupId", group));
         JsonNode assignments = json(call("GET", "/api/admin/roles/" + role + "/assignments", admin, null));
         assertThat(assignments.get("users").size()).isEqualTo(2);
@@ -211,10 +245,7 @@ class RoleGroupApiIT extends ApiTestBase {
         assertThat(assignments.get("groups").get(0).get("groupId").asLong()).isEqualTo(group);
         JsonNode rolesOfU = json(call("GET", "/api/admin/users/" + u + "/roles", admin, null));
         assertThat(rolesOfU.get(0).get("roleId").asLong()).isEqualTo(role);
-        assertThat(json(call("GET", "/api/admin/users/99999999/roles", admin, null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("USER_NOT_FOUND");
+        assertProblem(call("GET", "/api/admin/users/99999999/roles", admin, null), 404, "USER_NOT_FOUND");
         assertThat(json(call("GET", "/api/admin/groups/" + group + "/roles", admin, null))
                         .get(0)
                         .get("roleId")
@@ -223,85 +254,93 @@ class RoleGroupApiIT extends ApiTestBase {
         JsonNode list = json(call("GET", "/api/admin/roles?page=000000001", admin, null));
         assertThat(list.get("size").asInt()).isEqualTo(20);
         HttpResponse<String> inUse = call("DELETE", "/api/admin/roles/" + role, admin, null);
+        assertProblem(inUse, 409, "ROLE_IN_USE");
         assertThat(json(inUse).get("assignedUsers").asInt()).isEqualTo(1);
         assertThat(json(inUse).get("assignedGroups").asInt()).isEqualTo(1);
+        assertThat(lastOutcome("ROLE_DELETED")).isEqualTo("ROLE_IN_USE");
         assertThat(call("DELETE", "/api/admin/roles/" + role + "/assignments/users/" + u, admin, null)
                         .statusCode())
                 .isEqualTo(204);
-        assertThat(json(call("DELETE", "/api/admin/roles/" + role + "/assignments/groups/99999999", admin, null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("ROLE_NO_CHANGE");
-        assertThat(json(call("DELETE", "/api/admin/roles/99999999/assignments/groups/1", admin, null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("ROLE_NOT_FOUND");
+        Map<String, Object> unassigned = lastAudit("ROLE_UNASSIGNED");
+        assertThat(unassigned.get("RESULT")).isEqualTo("SUCCESS");
+        assertThat(unassigned.get("TARGET_ROLE_ID")).isEqualTo(role);
+        assertThat(unassigned.get("TARGET_USER_ID")).isEqualTo(u);
+        assertProblem(
+                call("DELETE", "/api/admin/roles/" + role + "/assignments/groups/99999999", admin, null),
+                409,
+                "ROLE_NO_CHANGE");
+        assertThat(lastOutcome("ROLE_UNASSIGNED")).isEqualTo("NO_CHANGE");
+        assertProblem(
+                call("DELETE", "/api/admin/roles/99999999/assignments/groups/1", admin, null), 404, "ROLE_NOT_FOUND");
     }
 
     @Test
     void nonAdminCannotUseRoleApis() {
         String user = loginNew("plainrole", false);
-        assertThat(call("GET", "/api/admin/roles", user, null).statusCode()).isEqualTo(403);
-        assertThat(call("POST", "/api/admin/groups", user, Map.of("name", "x")).statusCode())
-                .isEqualTo(403);
-        assertThat(call("GET", "/api/admin/roles", null, null).statusCode()).isEqualTo(401);
+        assertProblem(call("GET", "/api/admin/roles", user, null), 403, "ACCESS_DENIED");
+        assertProblem(call("POST", "/api/admin/groups", user, Map.of("name", "x")), 403, "ACCESS_DENIED");
+        assertProblem(call("GET", "/api/admin/roles", null, null), 401, "AUTHENTICATION_REQUIRED");
     }
 
     @Test
     void groupLifecycle() {
         String name = unique("班");
         long group = createGroup(name);
+        Map<String, Object> created = lastAudit("GROUP_CREATED");
+        assertThat(created.get("RESULT")).isEqualTo("SUCCESS");
+        assertThat(created.get("TARGET_GROUP_ID")).isEqualTo(group);
+        assertThat(created.get("DETAIL")).isEqualTo("{\"name\":\"" + name + "\"}");
         assertThat(call("GET", "/api/admin/groups?page=1", admin, null).statusCode())
                 .isEqualTo(200);
-        assertThat(json(call("POST", "/api/admin/groups", admin, Map.of("name", name)))
-                        .get("code")
-                        .asString())
-                .isEqualTo("GROUP_NAME_DUPLICATE");
+        assertProblem(call("POST", "/api/admin/groups", admin, Map.of("name", name)), 409, "GROUP_NAME_DUPLICATE");
+        assertThat(lastOutcome("GROUP_CREATED")).isEqualTo("GROUP_NAME_DUPLICATE");
         assertThat(call("PUT", "/api/admin/groups/" + group, admin, Map.of("name", name + "改"))
                         .statusCode())
                 .isEqualTo(204);
-        assertThat(json(call("PUT", "/api/admin/groups/" + group, admin, Map.of("name", name + "改")))
-                        .get("code")
-                        .asString())
-                .isEqualTo("GROUP_NO_CHANGE");
-        assertThat(fieldErrors(call("PUT", "/api/admin/groups/" + group, admin, Map.of("name", " "))))
-                .contains("name");
-        assertThat(json(call("PUT", "/api/admin/groups/99999999", admin, Map.of("name", unique("x"))))
-                        .get("code")
-                        .asString())
-                .isEqualTo("GROUP_NOT_FOUND");
-        assertThat(call("GET", "/api/admin/groups/99999999", admin, null).statusCode())
-                .isEqualTo(404);
-        assertThat(call("GET", "/api/admin/groups/99999999/roles", admin, null).statusCode())
-                .isEqualTo(404);
+        Map<String, Object> renamed = lastAudit("GROUP_RENAMED");
+        assertThat(renamed.get("RESULT")).isEqualTo("SUCCESS");
+        assertThat(renamed.get("DETAIL")).isEqualTo("{\"before\":\"" + name + "\",\"after\":\"" + name + "改\"}");
+        assertProblem(
+                call("PUT", "/api/admin/groups/" + group, admin, Map.of("name", name + "改")), 409, "GROUP_NO_CHANGE");
+        assertThat(lastOutcome("GROUP_RENAMED")).isEqualTo("NO_CHANGE");
+        HttpResponse<String> blank = call("PUT", "/api/admin/groups/" + group, admin, Map.of("name", " "));
+        assertProblem(blank, 400, "VALIDATION_FAILED");
+        assertThat(fieldErrors(blank)).isEqualTo("[{\"field\":\"name\",\"reason\":\"REQUIRED\"}]");
+        assertProblem(
+                call("PUT", "/api/admin/groups/99999999", admin, Map.of("name", unique("x"))), 404, "GROUP_NOT_FOUND");
+        assertThat(lastOutcome("GROUP_RENAMED")).isEqualTo("GROUP_NOT_FOUND");
+        assertProblem(call("GET", "/api/admin/groups/99999999", admin, null), 404, "GROUP_NOT_FOUND");
+        assertProblem(call("GET", "/api/admin/groups/99999999/roles", admin, null), 404, "GROUP_NOT_FOUND");
         long user = users.create(TestUsers.uniqueEmail("member"), false);
         call("POST", "/api/admin/groups/" + group + "/members", admin, Map.of("userId", user));
         assertThat(call("DELETE", "/api/admin/groups/" + group + "/members/" + user, admin, null)
                         .statusCode())
                 .isEqualTo(204);
-        assertThat(json(call("DELETE", "/api/admin/groups/" + group + "/members/" + user, admin, null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("GROUP_NO_CHANGE");
+        Map<String, Object> removed = lastAudit("GROUP_MEMBER_REMOVED");
+        assertThat(removed.get("RESULT")).isEqualTo("SUCCESS");
+        assertThat(removed.get("TARGET_GROUP_ID")).isEqualTo(group);
+        assertThat(removed.get("TARGET_USER_ID")).isEqualTo(user);
+        assertProblem(
+                call("DELETE", "/api/admin/groups/" + group + "/members/" + user, admin, null), 409, "GROUP_NO_CHANGE");
         long role = createRole(unique("割当"));
         call("POST", "/api/admin/roles/" + role + "/assignments", admin, Map.of("groupId", group));
         assertThat(call("DELETE", "/api/admin/roles/" + role + "/assignments/groups/" + group, admin, null)
                         .statusCode())
                 .isEqualTo(204);
+        Map<String, Object> unassigned = lastAudit("ROLE_UNASSIGNED");
+        assertThat(unassigned.get("RESULT")).isEqualTo("SUCCESS");
+        assertThat(unassigned.get("TARGET_ROLE_ID")).isEqualTo(role);
+        assertThat(unassigned.get("TARGET_GROUP_ID")).isEqualTo(group);
         assertThat(call("DELETE", "/api/admin/groups/" + group, admin, null).statusCode())
                 .isEqualTo(204);
         assertThat(lastAudit("GROUP_DELETED").get("RESULT")).isEqualTo("SUCCESS");
-        assertThat(json(call("DELETE", "/api/admin/groups/" + group, admin, null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("GROUP_NOT_FOUND");
-        assertThat(json(call("POST", "/api/admin/groups/" + group + "/members", admin, Map.of("userId", user)))
-                        .get("code")
-                        .asString())
-                .isEqualTo("GROUP_NOT_FOUND");
-        assertThat(call("GET", "/api/admin/groups?page=0", admin, null).statusCode())
-                .isEqualTo(400);
-        assertThat(call("GET", "/api/admin/roles?page=x", admin, null).statusCode())
-                .isEqualTo(400);
+        assertProblem(call("DELETE", "/api/admin/groups/" + group, admin, null), 404, "GROUP_NOT_FOUND");
+        assertThat(lastOutcome("GROUP_DELETED")).isEqualTo("GROUP_NOT_FOUND");
+        assertProblem(
+                call("POST", "/api/admin/groups/" + group + "/members", admin, Map.of("userId", user)),
+                404,
+                "GROUP_NOT_FOUND");
+        assertProblem(call("GET", "/api/admin/groups?page=0", admin, null), 400, "VALIDATION_FAILED");
+        assertProblem(call("GET", "/api/admin/roles?page=x", admin, null), 400, "VALIDATION_FAILED");
     }
 }
