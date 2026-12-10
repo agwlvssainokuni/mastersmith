@@ -71,6 +71,7 @@ class ProblemsApiIT {
     @Test
     void returnsHtmlWhenRequested() {
         HttpResponse<String> response = http.get("/api/problems/validation-failed", Map.of("Accept", "text/html"));
+        assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.headers().firstValue("Content-Type")).hasValue("text/html;charset=UTF-8");
         assertThat(response.body()).contains("<html lang=\"ja\">").contains("<dt>コード</dt><dd>VALIDATION_FAILED</dd>");
         assertThat(response.body()).doesNotContain("<script").doesNotContain("<style");
@@ -95,6 +96,7 @@ class ProblemsApiIT {
     @Test
     void usesEnglishWhenRequested() {
         HttpResponse<String> response = http.get("/api/problems/validation-failed", Map.of("Accept-Language", "en"));
+        assertThat(response.statusCode()).isEqualTo(200);
         assertThat(mapper.readTree(response.body()).get("title").asString()).isEqualTo("Validation failed");
         assertThat(response.headers().firstValue("Content-Language")).hasValue("en");
     }

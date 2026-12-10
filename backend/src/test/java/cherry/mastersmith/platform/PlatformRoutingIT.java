@@ -47,9 +47,12 @@ class PlatformRoutingIT {
 
     @Test
     void actuatorEndpointsOtherThanHealthAreNotPublished() {
-        assertThat(http.get("/actuator").statusCode()).isEqualTo(404);
-        assertThat(http.get("/actuator/info").statusCode()).isEqualTo(404);
-        assertThat(http.get("/actuator/env").statusCode()).isEqualTo(404);
+        for (String path : new String[] {"/actuator", "/actuator/info", "/actuator/env"}) {
+            HttpResponse<String> response = http.get(path);
+            assertThat(response.statusCode()).as(path).isEqualTo(404);
+            assertThat(response.body()).as(path).contains("\"code\":\"NOT_FOUND\"");
+        }
+        // 確認の部品の道は Actuator 自身が本文の無い 404 を返す（code は付かない）
         assertThat(http.get("/actuator/health/db").statusCode()).isEqualTo(404);
     }
 
@@ -81,6 +84,7 @@ class PlatformRoutingIT {
     void securityHeadersAreOnEveryResponse() {
         for (String path : new String[] {"/", "/actuator/health", "/assets/app-test1234.js"}) {
             HttpResponse<String> response = http.get(path);
+            assertThat(response.statusCode()).as(path).isEqualTo(200);
             assertThat(response.headers().firstValue("Content-Security-Policy"))
                     .as(path)
                     .hasValueSatisfying(v -> assertThat(v).contains("frame-ancestors 'none'"));

@@ -45,6 +45,12 @@ class ErrorResponsesIT {
         return mapper.readTree(response.body());
     }
 
+    /** 誤りの応答の状態コードと code の両方を確かめる。 */
+    private void assertProblem(HttpResponse<String> response, int status, String code) {
+        assertThat(response.statusCode()).isEqualTo(status);
+        assertThat(json(response).get("code").asString()).isEqualTo(code);
+    }
+
     @Test
     void unauthenticatedApiIsProblem401() {
         HttpResponse<String> response = http.get("/api/me/preferences?x=1");
@@ -67,19 +73,21 @@ class ErrorResponsesIT {
     @Test
     void titleFollowsAcceptLanguage() {
         HttpResponse<String> response = http.get("/api/me/preferences", Map.of("Accept-Language", "en"));
+        assertProblem(response, 401, "AUTHENTICATION_REQUIRED");
         assertThat(json(response).get("title").asString()).isEqualTo("Authentication required");
     }
 
     @Test
     void accessLevelsForAnonymousRequests() {
-        assertThat(http.get("/api/me/navigation").statusCode()).isEqualTo(401);
-        assertThat(http.get("/api/admin/users").statusCode()).isEqualTo(401);
-        assertThat(http.get("/api/registration/verify").statusCode()).isEqualTo(401);
-        assertThat(http.send("PUT", "/api/appearance", "{}", Map.of("Content-Type", "application/json"))
-                        .statusCode())
-                .isEqualTo(401);
-        assertThat(http.get("/api/no-such-api").statusCode()).isEqualTo(401);
-        assertThat(http.get("/api/Admin/check").statusCode()).isEqualTo(401);
+        assertProblem(http.get("/api/me/navigation"), 401, "AUTHENTICATION_REQUIRED");
+        assertProblem(http.get("/api/admin/users"), 401, "AUTHENTICATION_REQUIRED");
+        assertProblem(http.get("/api/registration/verify"), 401, "AUTHENTICATION_REQUIRED");
+        assertProblem(
+                http.send("PUT", "/api/appearance", "{}", Map.of("Content-Type", "application/json")),
+                401,
+                "AUTHENTICATION_REQUIRED");
+        assertProblem(http.get("/api/no-such-api"), 401, "AUTHENTICATION_REQUIRED");
+        assertProblem(http.get("/api/Admin/check"), 401, "AUTHENTICATION_REQUIRED");
         assertThat(http.get("/actuator/health").statusCode()).isEqualTo(200);
         assertThat(http.get("/").statusCode()).isEqualTo(200);
     }
@@ -88,7 +96,7 @@ class ErrorResponsesIT {
     void unauthenticatedLargeBodyIs401NotPayloadTooLarge() {
         HttpResponse<String> response = http.send(
                 "PUT", "/api/me/preferences", "x".repeat(2_000_000), Map.of("Content-Type", "application/json"));
-        assertThat(response.statusCode()).isEqualTo(401);
+        assertProblem(response, 401, "AUTHENTICATION_REQUIRED");
     }
 
     @Test

@@ -41,42 +41,42 @@ class RequestEdgesIT extends ApiTestBase {
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
     }
 
+    /** 誤りの応答の状態コードと code の両方を確かめる。 */
+    private void assertProblem(HttpResponse<String> response, int status, String code) {
+        assertThat(response.statusCode()).isEqualTo(status);
+        assertThat(json(response).get("code").asString()).isEqualTo(code);
+    }
+
     @Test
     void chunkedBodiesAreCountedAgainstTheLimit() throws Exception {
         String token = loginNew("chunk", false);
         String big = "{\"currentPassword\":\"" + "x".repeat(1_100_000) + "\"}";
         HttpResponse<String> tooLarge = chunked("/api/me/password", token, big.getBytes(StandardCharsets.UTF_8));
-        assertThat(tooLarge.statusCode()).isEqualTo(413);
+        assertProblem(tooLarge, 413, "PAYLOAD_TOO_LARGE");
+        // 上限の内なら本文が読まれ、入力の検証（必須の欠け）で 400 になる
         HttpResponse<String> small = chunked("/api/me/password", token, "{}".getBytes(StandardCharsets.UTF_8));
-        assertThat(small.statusCode()).isEqualTo(400);
+        assertProblem(small, 400, "VALIDATION_FAILED");
     }
 
     @Test
     void commonErrorResponses() {
         String token = loginNew("edges", true);
-        assertThat(json(call("DELETE", "/api/me/preferences", token, null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("METHOD_NOT_ALLOWED");
-        assertThat(json(http.send(
-                                "PUT",
-                                "/api/me/preferences",
-                                "x",
-                                Map.of("Authorization", "Bearer " + token, "Content-Type", "text/plain")))
-                        .get("code")
-                        .asString())
-                .isEqualTo("UNSUPPORTED_MEDIA_TYPE");
-        assertThat(json(call("PUT", "/api/me/preferences", token, "{\"x\":"))
-                        .get("code")
-                        .asString())
-                .isEqualTo("MALFORMED_REQUEST");
-        assertThat(call("GET", "/api/admin/users?page=x", token, null).statusCode())
-                .isEqualTo(400);
-        assertThat(call("GET", "/api/admin/users/abc/roles", token, null).statusCode())
-                .isEqualTo(400);
-        assertThat(call("GET", "/api/no-such", token, null).statusCode()).isEqualTo(404);
-        assertThat(http.get("/api/problems/no-such").statusCode()).isEqualTo(404);
-        assertThat(http.get("/api/problems/validation-failed?lang=en").statusCode())
-                .isEqualTo(200);
+        assertProblem(call("DELETE", "/api/me/preferences", token, null), 405, "METHOD_NOT_ALLOWED");
+        assertProblem(
+                http.send(
+                        "PUT",
+                        "/api/me/preferences",
+                        "x",
+                        Map.of("Authorization", "Bearer " + token, "Content-Type", "text/plain")),
+                415,
+                "UNSUPPORTED_MEDIA_TYPE");
+        assertProblem(call("PUT", "/api/me/preferences", token, "{\"x\":"), 400, "MALFORMED_REQUEST");
+        assertProblem(call("GET", "/api/admin/users?page=x", token, null), 400, "VALIDATION_FAILED");
+        assertProblem(call("GET", "/api/admin/users/abc/roles", token, null), 400, "VALIDATION_FAILED");
+        assertProblem(call("GET", "/api/no-such", token, null), 404, "NOT_FOUND");
+        assertProblem(http.get("/api/problems/no-such"), 404, "NOT_FOUND");
+        HttpResponse<String> described = http.get("/api/problems/validation-failed?lang=en");
+        assertThat(described.statusCode()).isEqualTo(200);
+        assertThat(json(described).get("code").asString()).isEqualTo("VALIDATION_FAILED");
     }
 }

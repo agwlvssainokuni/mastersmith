@@ -36,11 +36,12 @@ class AppearanceIT {
             assertThat(r.statusCode()).isEqualTo(200);
             assertThat(r.body()).isEqualTo("{\"brandColor\":\"blue\",\"fontFamily\":\"sans\"}");
             assertThat(r.headers().firstValue("Cache-Control")).hasValue("no-store");
-            assertThat(call("PUT", "/api/appearance", null, Map.of()).statusCode())
-                    .isEqualTo(401);
-            assertThat(http.get("/api/appearance", Map.of("Authorization", "Bearer abc"))
-                            .statusCode())
-                    .isEqualTo(401);
+            HttpResponse<String> put = call("PUT", "/api/appearance", null, Map.of());
+            assertThat(put.statusCode()).isEqualTo(401);
+            assertThat(json(put).get("code").asString()).isEqualTo("AUTHENTICATION_REQUIRED");
+            HttpResponse<String> badToken = http.get("/api/appearance", Map.of("Authorization", "Bearer abc"));
+            assertThat(badToken.statusCode()).isEqualTo(401);
+            assertThat(json(badToken).get("code").asString()).isEqualTo("AUTHENTICATION_REQUIRED");
         }
     }
 
@@ -51,8 +52,9 @@ class AppearanceIT {
     class Configured extends ApiTestBase {
         @Test
         void returnsConfigured() {
-            assertThat(http.get("/api/appearance").body())
-                    .isEqualTo("{\"brandColor\":\"green\",\"fontFamily\":\"serif\"}");
+            HttpResponse<String> r = http.get("/api/appearance");
+            assertThat(r.statusCode()).isEqualTo(200);
+            assertThat(r.body()).isEqualTo("{\"brandColor\":\"green\",\"fontFamily\":\"serif\"}");
         }
     }
 

@@ -97,6 +97,7 @@ class ForwardedHeadersErrorDispatchIT {
         HttpResponse<String> response =
                 http.send("GET", SEND_ERROR_PATH, null, Map.of("Forwarded", "proto=https;host=std.example.com"));
         assertThat(response.statusCode()).isEqualTo(404);
+        assertThat(mapper.readTree(response.body()).get("code").asString()).isEqualTo("NOT_FOUND");
         assertThat(type(response)).isEqualTo("https://std.example.com/api/problems/not-found");
     }
 
@@ -108,6 +109,7 @@ class ForwardedHeadersErrorDispatchIT {
                 null,
                 Map.of("X-Forwarded-Proto", "https", "X-Forwarded-Host", "app.example.com"));
         assertThat(response.statusCode()).isEqualTo(401);
+        assertThat(mapper.readTree(response.body()).get("code").asString()).isEqualTo("AUTHENTICATION_REQUIRED");
         assertThat(type(response)).isEqualTo("https://app.example.com/api/problems/authentication-required");
     }
 }
