@@ -31,7 +31,9 @@ class MeApiIT extends ApiTestBase {
 
     @Test
     void readsAndSavesPreferences() {
-        String token = loginNew("pref", false);
+        String email = TestUsers.uniqueEmail("pref");
+        long id = users.create(email, false);
+        String token = AuthHttp.loginOk(http, email, TestUsers.PASSWORD).accessToken();
         JsonNode initial = json(call("GET", "/api/me/preferences", token, null));
         assertThat(initial.propertyNames())
                 .containsExactly("displayName", "language", "theme", "fontSize", "displayTimeZone");
@@ -58,7 +60,18 @@ class MeApiIT extends ApiTestBase {
                         "x@example.com"));
         assertThat(saved.statusCode()).isEqualTo(200);
         assertThat(json(saved).get("displayName").asString()).isEqualTo("花子");
+        assertThat(json(saved).get("language").asString()).isEqualTo("en");
+        assertThat(json(saved).get("theme").asString()).isEqualTo("dark");
+        assertThat(json(saved).get("fontSize").asString()).isEqualTo("lg");
         assertThat(json(saved).get("displayTimeZone").asString()).isEqualTo("Asia/Tokyo");
+        // 変えられない項目（admin・email）は送っても無視される
+        Map<String, Object> row = jdbc.sql("SELECT email, admin_flag FROM users WHERE user_id = ?")
+                .param(id)
+                .query()
+                .singleRow();
+        assertThat(row.get("EMAIL")).isEqualTo(email);
+        assertThat(row.get("ADMIN_FLAG")).isEqualTo(false);
+        assertThat(call("GET", "/api/admin/check", token, null).statusCode()).isEqualTo(403);
 
         HttpResponse<String> keep = call(
                 "PUT",
@@ -95,6 +108,7 @@ class MeApiIT extends ApiTestBase {
                         "displayTimeZone",
                         "+09:00"));
         assertThat(r.statusCode()).isEqualTo(400);
+        assertThat(json(r).get("code").asString()).isEqualTo("VALIDATION_FAILED");
         assertThat(fieldErrors(r))
                 .isEqualTo("[{\"field\":\"displayName\",\"reason\":\"REQUIRED\"},"
                         + "{\"field\":\"language\",\"reason\":\"INVALID_VALUE\"},"
@@ -107,6 +121,8 @@ class MeApiIT extends ApiTestBase {
                     token,
                     "{\"displayName\":\"a\",\"language\":\"ja\",\"theme\":\"light\",\"fontSize\":\"sm\","
                             + "\"displayTimeZone\":" + tz + "}");
+            assertThat(bad.statusCode()).as(tz).isEqualTo(400);
+            assertThat(json(bad).get("code").asString()).isEqualTo("VALIDATION_FAILED");
             assertThat(fieldErrors(bad))
                     .as(tz)
                     .isEqualTo("[{\"field\":\"displayTimeZone\",\"reason\":\"INVALID_VALUE\"}]");
@@ -139,6 +155,8 @@ class MeApiIT extends ApiTestBase {
             if (c[1] == null) {
                 assertThat(r.statusCode()).isEqualTo(200);
             } else {
+                assertThat(r.statusCode()).isEqualTo(400);
+                assertThat(json(r).get("code").asString()).isEqualTo("VALIDATION_FAILED");
                 assertThat(fieldErrors(r)).isEqualTo("[{\"field\":\"displayName\",\"reason\":\"" + c[1] + "\"}]");
             }
         }
@@ -213,6 +231,8 @@ class MeApiIT extends ApiTestBase {
                 "/api/me/password",
                 token,
                 Map.of("currentPassword", "", "newPassword", "short", "newPasswordConfirmation", "other"));
+        assertThat(bad.statusCode()).isEqualTo(400);
+        assertThat(json(bad).get("code").asString()).isEqualTo("VALIDATION_FAILED");
         assertThat(fieldErrors(bad))
                 .isEqualTo("[{\"field\":\"currentPassword\",\"reason\":\"REQUIRED\"},"
                         + "{\"field\":\"newPassword\",\"reason\":\"TOO_SHORT\"},"

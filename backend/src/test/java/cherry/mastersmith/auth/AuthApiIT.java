@@ -72,6 +72,12 @@ class AuthApiIT {
         return mapper.readTree(response.body());
     }
 
+    /** 誤りの応答の状態コードと code を確かめる。 */
+    private void assertProblem(HttpResponse<String> r, int status, String code) {
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(status);
+        assertThat(json(r).get("code").asString()).isEqualTo(code);
+    }
+
     private long auditCount(String type, String email) {
         return jdbc.sql("SELECT COUNT(*) FROM audit_events WHERE event_type = ? AND entered_email = ?")
                 .params(type, email)
@@ -155,9 +161,10 @@ class AuthApiIT {
                         .get("code")
                         .asString())
                 .isEqualTo("MALFORMED_REQUEST");
-        assertThat(http.send("POST", "/api/auth/login", "x", Map.of("Content-Type", "text/plain"))
-                        .statusCode())
-                .isEqualTo(415);
+        assertProblem(
+                http.send("POST", "/api/auth/login", "x", Map.of("Content-Type", "text/plain")),
+                415,
+                "UNSUPPORTED_MEDIA_TYPE");
         HttpResponse<String> get = http.get("/api/auth/login");
         assertThat(get.statusCode()).isEqualTo(405);
         assertThat(json(get).get("code").asString()).isEqualTo("METHOD_NOT_ALLOWED");
@@ -169,7 +176,7 @@ class AuthApiIT {
     void passwordOver72BytesCountsAsMismatch() {
         String email = TestUsers.uniqueEmail("long");
         users.create(email, false);
-        assertThat(AuthHttp.login(http, email, "a".repeat(73)).statusCode()).isEqualTo(401);
+        assertProblem(AuthHttp.login(http, email, "a".repeat(73)), 401, "AUTHENTICATION_FAILED");
         assertThat(lastAudit("LOGIN_FAILED", email).get("FAILURE_REASON")).isEqualTo("PASSWORD_MISMATCH");
     }
 
@@ -187,8 +194,8 @@ class AuthApiIT {
         assertThat(json(reuse).get("code").asString()).isEqualTo("REFRESH_FAILED");
         assertThat(reuse.headers().allValues("Set-Cookie").getFirst()).contains("Max-Age=0");
         assertThat(AuthHttp.refresh(http, c2).statusCode()).isEqualTo(200);
-        assertThat(AuthHttp.refresh(http, null).statusCode()).isEqualTo(401);
-        assertThat(AuthHttp.refresh(http, "unknown-value").statusCode()).isEqualTo(401);
+        assertProblem(AuthHttp.refresh(http, null), 401, "REFRESH_FAILED");
+        assertProblem(AuthHttp.refresh(http, "unknown-value"), 401, "REFRESH_FAILED");
     }
 
     @Test
@@ -217,7 +224,7 @@ class AuthApiIT {
         clock.advance(Duration.ofHours(24).minusSeconds(1));
         assertThat(AuthHttp.refresh(http, a.refreshCookie()).statusCode()).isEqualTo(200);
         clock.advance(Duration.ofSeconds(1));
-        assertThat(AuthHttp.refresh(http, b.refreshCookie()).statusCode()).isEqualTo(401);
+        assertProblem(AuthHttp.refresh(http, b.refreshCookie()), 401, "REFRESH_FAILED");
     }
 
     @Test
@@ -238,7 +245,7 @@ class AuthApiIT {
                 "/api/auth/session/logout",
                 null,
                 Map.of("Origin", "http://evil.example.com", "Cookie", "mastersmith_refresh=" + s.refreshCookie()));
-        assertThat(evil.statusCode()).isEqualTo(403);
+        assertProblem(evil, 403, "ORIGIN_NOT_ALLOWED");
         HttpResponse<String> upper = http.send(
                 "POST",
                 "/api/auth/session/refresh",
@@ -255,8 +262,12 @@ class AuthApiIT {
         try (var executor = Executors.newFixedThreadPool(2)) {
             var f1 = CompletableFuture.supplyAsync(() -> AuthHttp.refresh(http, s.refreshCookie()), executor);
             var f2 = CompletableFuture.supplyAsync(() -> AuthHttp.refresh(http, s.refreshCookie()), executor);
-            List<Integer> statuses = List.of(f1.get().statusCode(), f2.get().statusCode());
+            HttpResponse<String> r1 = f1.get();
+            HttpResponse<String> r2 = f2.get();
+            List<Integer> statuses = List.of(r1.statusCode(), r2.statusCode());
             assertThat(statuses).containsExactlyInAnyOrder(200, 401);
+            HttpResponse<String> loser = r1.statusCode() == 401 ? r1 : r2;
+            assertThat(json(loser).get("code").asString()).isEqualTo("REFRESH_FAILED");
         }
     }
 
@@ -270,7 +281,7 @@ class AuthApiIT {
         assertThat(out.statusCode()).isEqualTo(204);
         assertThat(out.headers().allValues("Set-Cookie").getFirst()).contains("Max-Age=0");
         assertThat(auditCount("LOGGED_OUT", email)).isEqualTo(1);
-        assertThat(AuthHttp.refresh(http, a.refreshCookie()).statusCode()).isEqualTo(401);
+        assertProblem(AuthHttp.refresh(http, a.refreshCookie()), 401, "REFRESH_FAILED");
         assertThat(http.get("/api/admin/check", bearer(a.accessToken())).statusCode())
                 .isEqualTo(204);
         assertThat(AuthHttp.logout(http, a.refreshCookie()).statusCode()).isEqualTo(204);
@@ -285,18 +296,13 @@ class AuthApiIT {
         String email = TestUsers.uniqueEmail("token");
         long userId = users.create(email, false);
         Session s = AuthHttp.loginOk(http, email, TestUsers.PASSWORD);
-        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode())
-                .isEqualTo(403);
+        assertProblem(http.get("/api/admin/check", bearer(s.accessToken())), 403, "ACCESS_DENIED");
         clock.advance(Duration.ofMinutes(5).minusSeconds(1));
-        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode())
-                .isEqualTo(403);
+        assertProblem(http.get("/api/admin/check", bearer(s.accessToken())), 403, "ACCESS_DENIED");
         clock.advance(Duration.ofSeconds(1));
-        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode())
-                .isEqualTo(401);
+        assertProblem(http.get("/api/admin/check", bearer(s.accessToken())), 401, "AUTHENTICATION_REQUIRED");
         clock.reset();
-        assertThat(http.get("/api/me/preferences?access_token=" + s.accessToken())
-                        .statusCode())
-                .isEqualTo(401);
+        assertProblem(http.get("/api/me/preferences?access_token=" + s.accessToken()), 401, "AUTHENTICATION_REQUIRED");
 
         String[] parts = s.accessToken().split("\\.");
         String tamperedPayload = java.util.Base64.getUrlEncoder()
@@ -311,15 +317,13 @@ class AuthApiIT {
             assertThat(json(r).get("code").asString()).isEqualTo("AUTHENTICATION_REQUIRED");
         }
         // 認証を求めない道でも、壊れたトークンなら 401
-        assertThat(http.get("/api/problems/not-found", bearer("abc")).statusCode())
-                .isEqualTo(401);
+        assertProblem(http.get("/api/problems/not-found", bearer("abc")), 401, "AUTHENTICATION_REQUIRED");
 
         users.setSuspended(userId, true);
-        assertThat(http.get("/api/me/preferences", bearer(s.accessToken())).statusCode())
-                .isEqualTo(401);
-        assertThat(AuthHttp.login(http, email, TestUsers.PASSWORD).statusCode()).isEqualTo(401);
+        assertProblem(http.get("/api/me/preferences", bearer(s.accessToken())), 401, "AUTHENTICATION_REQUIRED");
+        assertProblem(AuthHttp.login(http, email, TestUsers.PASSWORD), 401, "AUTHENTICATION_FAILED");
         assertThat(lastAudit("LOGIN_FAILED", email).get("FAILURE_REASON")).isEqualTo("ACCOUNT_SUSPENDED");
-        assertThat(AuthHttp.refresh(http, s.refreshCookie()).statusCode()).isEqualTo(401);
+        assertProblem(AuthHttp.refresh(http, s.refreshCookie()), 401, "REFRESH_FAILED");
         Long revoked = jdbc.sql("SELECT COUNT(*) FROM refresh_tokens WHERE user_id = ? AND revoked_at IS NOT NULL")
                 .param(userId)
                 .query(Long.class)
@@ -335,16 +339,14 @@ class AuthApiIT {
         HttpResponse<String> nf = http.get("/api/no-such-api", bearer(s.accessToken()));
         assertThat(nf.statusCode()).isEqualTo(404);
         assertThat(json(nf).get("code").asString()).isEqualTo("NOT_FOUND");
-        assertThat(http.get("/api/admin/no-such-api", bearer(s.accessToken())).statusCode())
-                .isEqualTo(404);
-        assertThat(http.get("/api/admin/", bearer(s.accessToken())).statusCode())
-                .isEqualTo(404);
+        assertProblem(http.get("/api/admin/no-such-api", bearer(s.accessToken())), 404, "NOT_FOUND");
+        assertProblem(http.get("/api/admin/", bearer(s.accessToken())), 404, "NOT_FOUND");
         HttpResponse<String> put = http.send(
                 "PUT",
                 "/api/admin/check",
                 "{}",
                 Map.of("Authorization", "Bearer " + s.accessToken(), "Content-Type", "application/json"));
-        assertThat(put.statusCode()).isEqualTo(405);
+        assertProblem(put, 405, "METHOD_NOT_ALLOWED");
         assertThat(put.headers().firstValue("Allow"))
                 .hasValueSatisfying(v -> assertThat(v).contains("GET"));
     }
@@ -363,8 +365,8 @@ class AuthApiIT {
         HttpResponse<String> exact = http.send("PUT", "/api/me/preferences", "x".repeat(1_048_576), headers);
         assertThat(exact.statusCode()).isNotEqualTo(413);
         HttpResponse<String> nonAdminDsl = http.send("POST", "/api/admin/dsl/preview", "x".repeat(10_485_761), headers);
-        assertThat(nonAdminDsl.statusCode()).isEqualTo(403);
+        assertProblem(nonAdminDsl, 403, "ACCESS_DENIED");
         HttpResponse<String> search = http.send("POST", "/api/tables/rows/search", "x".repeat(65_537), headers);
-        assertThat(search.statusCode()).isEqualTo(413);
+        assertProblem(search, 413, "PAYLOAD_TOO_LARGE");
     }
 }

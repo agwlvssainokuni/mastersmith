@@ -54,19 +54,29 @@ class RefreshTokenCleanupIT {
         }
     }
 
+    private long count(String where, Object... params) {
+        return jdbc.sql("SELECT COUNT(*) FROM refresh_tokens WHERE " + where)
+                .params(params)
+                .query(Long.class)
+                .single();
+    }
+
     @Test
     void deletesRowsExpiredBeyondRetentionInBatches() {
         clock.reset();
-        jdbc.sql("DELETE FROM refresh_tokens").update();
         long userId = users.create(TestUsers.uniqueEmail("cleanup"), false);
         Instant now = clock.instant();
+        // 同じ内部DB を使うほかのテストの行は消さずに数える（保持期間を過ぎたものだけが一緒に消える）
+        Object threshold = JdbcTimes.toDb(now.minus(Duration.ofDays(7)));
+        long othersExpired = count("user_id <> ? AND expires_at < ?", userId, threshold);
+        long othersTotal = count("user_id <> ?", userId);
         insert(userId, now.minus(Duration.ofDays(8)), 2500);
         insert(userId, now.minus(Duration.ofDays(6)), 3);
         insert(userId, now.plus(Duration.ofHours(1)), 2);
-        assertThat(cleanup.run()).isEqualTo(2500);
-        Long left = jdbc.sql("SELECT COUNT(*) FROM refresh_tokens")
-                .query(Long.class)
-                .single();
-        assertThat(left).isEqualTo(5);
+        assertThat(cleanup.run()).isEqualTo(2500 + othersExpired);
+        assertThat(count("user_id = ?", userId)).isEqualTo(5);
+        assertThat(count("user_id = ? AND expires_at < ?", userId, JdbcTimes.toDb(now)))
+                .isEqualTo(3);
+        assertThat(count("user_id <> ?", userId)).isEqualTo(othersTotal - othersExpired);
     }
 }

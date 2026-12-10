@@ -16,7 +16,9 @@
 package cherry.mastersmith.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import cherry.mastersmith.common.error.ApiException;
 import cherry.mastersmith.support.ApiTestBase;
 import cherry.mastersmith.support.AuthHttp;
 import cherry.mastersmith.support.TestUsers;
@@ -29,13 +31,44 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
 @WebIntegrationTest
 class UserAdminApiIT extends ApiTestBase {
 
     record Actor(long id, String email, String token) {}
+
+    @Autowired
+    UserAdminService service;
+
+    /** 管理者の印を全部外すテストが外した利用者（後片付けで戻す）。 */
+    private List<Long> clearedAdmins;
+
+    @AfterEach
+    void restoreClearedAdmins() {
+        if (clearedAdmins != null) {
+            for (long id : clearedAdmins) {
+                users.setAdmin(id, true);
+            }
+            clearedAdmins = null;
+        }
+    }
+
+    /** 誤りの応答の状態コードと code を確かめる。 */
+    private void assertProblem(HttpResponse<String> r, int status, String code) {
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(status);
+        assertThat(json(r).get("code").asString()).isEqualTo(code);
+    }
+
+    private void assertRejected(UserAdminService.Operation op, long actor, long target, String code) {
+        assertThatThrownBy(() -> service.operate(op, actor, target))
+                .as(op.name())
+                .isInstanceOfSatisfying(
+                        ApiException.class, e -> assertThat(e.code()).isEqualTo(code));
+    }
 
     private Actor admin(String prefix) {
         String email = TestUsers.uniqueEmail(prefix);
@@ -104,7 +137,7 @@ class UserAdminApiIT extends ApiTestBase {
         HttpResponse<String> tooLong = call("GET", "/api/admin/users?q=" + "a".repeat(255), a.token(), null);
         assertThat(fieldErrors(tooLong)).isEqualTo("[{\"field\":\"q\",\"reason\":\"TOO_LONG\"}]");
         HttpResponse<String> both = call("GET", "/api/admin/users?page=0&q=" + "a".repeat(255), a.token(), null);
-        assertThat(both.statusCode()).isEqualTo(400);
+        assertProblem(both, 400, "VALIDATION_FAILED");
         assertThat(json(both).has("fieldErrors")).isFalse();
         for (String page : new String[] {"0", "-1", "a", "", "1234567890"}) {
             assertThat(call("GET", "/api/admin/users?page=" + page, a.token(), null)
@@ -192,15 +225,14 @@ class UserAdminApiIT extends ApiTestBase {
         assertThat(auditReason("USER_ADMIN_GRANTED", b)).isEqualTo("SUCCESS");
         assertThat(call("GET", "/api/admin/check", bSession.accessToken(), null).statusCode())
                 .isEqualTo(204);
-        assertThat(json(call("POST", "/api/admin/users/" + b + "/grant-admin", a.token(), null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("USER_ADMIN_NO_CHANGE");
+        assertProblem(
+                call("POST", "/api/admin/users/" + b + "/grant-admin", a.token(), null), 409, "USER_ADMIN_NO_CHANGE");
         assertThat(auditReason("USER_ADMIN_GRANTED", b)).isEqualTo("NO_CHANGE");
 
         assertThat(call("POST", "/api/admin/users/" + b + "/revoke-admin", a.token(), null)
                         .statusCode())
                 .isEqualTo(204);
+        assertThat(auditReason("USER_ADMIN_REVOKED", b)).isEqualTo("SUCCESS");
         assertThat(call("GET", "/api/admin/users", bSession.accessToken(), null).statusCode())
                 .isEqualTo(403);
         assertThat(call("GET", "/api/me/preferences", bSession.accessToken(), null)
@@ -210,27 +242,28 @@ class UserAdminApiIT extends ApiTestBase {
         assertThat(call("POST", "/api/admin/users/" + b + "/suspend", a.token(), null)
                         .statusCode())
                 .isEqualTo(204);
+        assertThat(auditReason("USER_SUSPENDED", b)).isEqualTo("SUCCESS");
         assertThat(call("GET", "/api/me/preferences", bSession.accessToken(), null)
                         .statusCode())
                 .isEqualTo(401);
         assertThat(AuthHttp.refresh(http, bSession.refreshCookie()).statusCode())
                 .isEqualTo(401);
-        assertThat(json(call("POST", "/api/admin/users/" + b + "/grant-admin", a.token(), null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("USER_ADMIN_TARGET_SUSPENDED");
+        assertProblem(
+                call("POST", "/api/admin/users/" + b + "/grant-admin", a.token(), null),
+                409,
+                "USER_ADMIN_TARGET_SUSPENDED");
+        assertThat(auditReason("USER_ADMIN_GRANTED", b)).isEqualTo("TARGET_SUSPENDED");
 
         assertThat(call("POST", "/api/admin/users/" + b + "/resume", a.token(), null)
                         .statusCode())
                 .isEqualTo(204);
+        assertThat(auditReason("USER_RESUMED", b)).isEqualTo("SUCCESS");
         assertThat(AuthHttp.login(http, bEmail, TestUsers.PASSWORD).statusCode())
                 .isEqualTo(200);
         assertThat(AuthHttp.refresh(http, bSession.refreshCookie()).statusCode())
                 .isEqualTo(401);
-        assertThat(json(call("POST", "/api/admin/users/" + b + "/resume", a.token(), null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("USER_ADMIN_NO_CHANGE");
+        assertProblem(call("POST", "/api/admin/users/" + b + "/resume", a.token(), null), 409, "USER_ADMIN_NO_CHANGE");
+        assertThat(auditReason("USER_RESUMED", b)).isEqualTo("NO_CHANGE");
     }
 
     @Test
@@ -238,18 +271,22 @@ class UserAdminApiIT extends ApiTestBase {
         Actor a = admin("self");
         for (String op : new String[] {"grant-admin", "revoke-admin", "suspend", "resume"}) {
             HttpResponse<String> r = call("POST", "/api/admin/users/" + a.id() + "/" + op, a.token(), null);
-            assertThat(json(r).get("code").asString()).as(op).isEqualTo("USER_ADMIN_SELF_OPERATION");
+            assertProblem(r, 409, "USER_ADMIN_SELF_OPERATION");
         }
+        assertThat(auditReason("USER_ADMIN_GRANTED", a.id())).isEqualTo("SELF_OPERATION");
+        assertThat(auditReason("USER_ADMIN_REVOKED", a.id())).isEqualTo("SELF_OPERATION");
+        assertThat(auditReason("USER_SUSPENDED", a.id())).isEqualTo("SELF_OPERATION");
+        assertThat(auditReason("USER_RESUMED", a.id())).isEqualTo("SELF_OPERATION");
         HttpResponse<String> missing = call("POST", "/api/admin/users/0/suspend", a.token(), null);
         assertThat(missing.statusCode()).isEqualTo(404);
         assertThat(json(missing).get("code").asString()).isEqualTo("USER_NOT_FOUND");
         assertThat(auditReason("USER_SUSPENDED", 0)).isEqualTo("USER_NOT_FOUND");
         assertThat(call("POST", "/api/admin/users/abc/suspend", a.token(), null).statusCode())
                 .isEqualTo(400);
-        assertThat(json(call("POST", "/api/admin/users/" + a.id() + "/reset-login-failures", a.token(), null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("USER_ADMIN_NO_CHANGE");
+        assertProblem(
+                call("POST", "/api/admin/users/" + a.id() + "/reset-login-failures", a.token(), null),
+                409,
+                "USER_ADMIN_NO_CHANGE");
     }
 
     @Test
@@ -269,7 +306,35 @@ class UserAdminApiIT extends ApiTestBase {
     }
 
     @Test
+    void rejectsNonAdmin() {
+        String token = loginNew("plain", false);
+        long target = users.create(TestUsers.uniqueEmail("t"), false);
+        assertProblem(call("GET", "/api/admin/users", token, null), 403, "ACCESS_DENIED");
+        assertProblem(
+                call(
+                        "PUT",
+                        "/api/admin/users/" + target + "/profile",
+                        token,
+                        Map.of("displayName", "x", "language", "en")),
+                403,
+                "ACCESS_DENIED");
+        for (String op : new String[] {"grant-admin", "suspend"}) {
+            assertProblem(call("POST", "/api/admin/users/" + target + "/" + op, token, null), 403, "ACCESS_DENIED");
+        }
+        Map<String, Object> row = jdbc.sql("SELECT display_name, admin_flag, suspended FROM users WHERE user_id = ?")
+                .param(target)
+                .query()
+                .singleRow();
+        assertThat(row.get("DISPLAY_NAME")).isNotEqualTo("x");
+        assertThat(row.get("ADMIN_FLAG")).isEqualTo(false);
+        assertThat(row.get("SUSPENDED")).isEqualTo(false);
+    }
+
+    @Test
     void protectsLastActiveAdmin() {
+        clearedAdmins = jdbc.sql("SELECT user_id FROM users WHERE admin_flag = TRUE")
+                .query(Long.class)
+                .list();
         jdbc.sql("UPDATE users SET admin_flag = FALSE").update();
         Actor a = admin("lastA");
         Actor b = admin("lastB");
@@ -277,13 +342,30 @@ class UserAdminApiIT extends ApiTestBase {
         long c = users.create(cEmail, true);
         users.setSuspended(c, true);
         // 有効な管理者は A と B
-        assertThat(json(call("POST", "/api/admin/users/" + c + "/revoke-admin", a.token(), null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("USER_ADMIN_TARGET_SUSPENDED");
+        assertProblem(
+                call("POST", "/api/admin/users/" + c + "/revoke-admin", a.token(), null),
+                409,
+                "USER_ADMIN_TARGET_SUSPENDED");
         assertThat(call("POST", "/api/admin/users/" + b.id() + "/revoke-admin", a.token(), null)
                         .statusCode())
                 .isEqualTo(204);
+        // 有効な管理者は A だけ。HTTP では管理者でない者の要求は手前で 403 になるため、受け付けた後に
+        // 要求した者（B）が管理者でなくなった場合を、本体のサービスを直に呼んで1つずつ順に確かめる。
+        // 最後の有効な管理者の判定は、要求した者が管理者かどうかの判定より先に効く。
+        assertRejected(UserAdminService.Operation.REVOKE_ADMIN, b.id(), a.id(), "USER_ADMIN_LAST_ADMIN");
+        assertThat(auditReason("USER_ADMIN_REVOKED", a.id())).isEqualTo("LAST_ACTIVE_ADMIN");
+        assertRejected(UserAdminService.Operation.SUSPEND, b.id(), a.id(), "USER_ADMIN_LAST_ADMIN");
+        assertThat(auditReason("USER_SUSPENDED", a.id())).isEqualTo("LAST_ACTIVE_ADMIN");
+        Map<String, Object> aRow = jdbc.sql("SELECT admin_flag, suspended FROM users WHERE user_id = ?")
+                .param(a.id())
+                .query()
+                .singleRow();
+        assertThat(aRow.get("ADMIN_FLAG")).isEqualTo(true);
+        assertThat(aRow.get("SUSPENDED")).isEqualTo(false);
+        // 最後の管理者にかからない操作では、管理者でない者は ACCESS_DENIED（監査は NOT_ADMIN）
+        long d = users.create(TestUsers.uniqueEmail("lastD"), false);
+        assertRejected(UserAdminService.Operation.GRANT_ADMIN, b.id(), d, "ACCESS_DENIED");
+        assertThat(auditReason("USER_ADMIN_GRANTED", d)).isEqualTo("NOT_ADMIN");
         assertThat(call("POST", "/api/admin/users/" + b.id() + "/suspend", a.token(), null)
                         .statusCode())
                 .isEqualTo(204);
@@ -306,9 +388,15 @@ class UserAdminApiIT extends ApiTestBase {
                     () -> call("POST", "/api/admin/users/" + b.id() + "/suspend", a.token(), null), executor);
             var f2 = CompletableFuture.supplyAsync(
                     () -> call("POST", "/api/admin/users/" + a.id() + "/suspend", bToken, null), executor);
-            List<Integer> statuses = List.of(f1.join().statusCode(), f2.join().statusCode());
+            HttpResponse<String> r1 = f1.join();
+            HttpResponse<String> r2 = f2.join();
+            List<Integer> statuses = List.of(r1.statusCode(), r2.statusCode());
             assertThat(statuses).contains(204);
             assertThat(statuses).doesNotHaveDuplicates();
+            HttpResponse<String> loser = r1.statusCode() == 204 ? r2 : r1;
+            // 負けた側は、排他の後に最後の管理者と分かる・排他を待てない・先に停止されて認証で拒まれる、のどれか
+            assertThat(loser.statusCode() + " " + json(loser).get("code").asString())
+                    .isIn("409 USER_ADMIN_LAST_ADMIN", "409 USER_ADMIN_BUSY", "401 AUTHENTICATION_REQUIRED");
         }
         Long active = jdbc.sql("SELECT COUNT(*) FROM users WHERE admin_flag = TRUE AND suspended = FALSE")
                 .query(Long.class)

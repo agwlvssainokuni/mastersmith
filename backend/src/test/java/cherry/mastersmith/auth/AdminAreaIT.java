@@ -24,6 +24,7 @@ import cherry.mastersmith.support.HttpTestClient;
 import cherry.mastersmith.support.MutableClock;
 import cherry.mastersmith.support.TestUsers;
 import cherry.mastersmith.support.WebIntegrationTest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -50,23 +51,35 @@ class AdminAreaIT {
 
     HttpTestClient http;
 
+    /** テストの始めの監査の行の番号の最大（これより後の行だけを見る。ほかのテストの行は消さない）。 */
+    long startId;
+
     @BeforeEach
     void setUp() {
         http = new HttpTestClient(port);
         clock.reset();
-        jdbc.sql("DELETE FROM audit_events WHERE event_type = 'ACCESS_DENIED'").update();
+        startId = jdbc.sql("SELECT COALESCE(MAX(audit_event_id), 0) FROM audit_events")
+                .query(Long.class)
+                .single();
     }
 
     private List<Map<String, Object>> denials() {
-        return jdbc.sql("SELECT * FROM audit_events WHERE event_type = 'ACCESS_DENIED' ORDER BY audit_event_id")
+        return jdbc.sql("SELECT * FROM audit_events WHERE event_type = 'ACCESS_DENIED' AND audit_event_id > ?"
+                        + " ORDER BY audit_event_id")
+                .param(startId)
                 .query()
                 .listOfRows();
     }
 
+    private void assertCode(HttpResponse<String> r, int status, String code) {
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(status);
+        assertThat(r.body()).contains("\"code\":\"" + code + "\"");
+    }
+
     @Test
     void anonymousAndInvalidTokensAreAudited() {
-        assertThat(http.get("/api/admin/check?x=1").statusCode()).isEqualTo(401);
-        assertThat(http.get("/api/admin/check", bearer("abc")).statusCode()).isEqualTo(401);
+        assertCode(http.get("/api/admin/check?x=1"), 401, "AUTHENTICATION_REQUIRED");
+        assertCode(http.get("/api/admin/check", bearer("abc")), 401, "AUTHENTICATION_REQUIRED");
         List<Map<String, Object>> rows = denials();
         assertThat(rows).hasSize(2);
         assertThat(rows.get(0).get("FAILURE_REASON")).isEqualTo("TOKEN_MISSING");
@@ -74,6 +87,9 @@ class AdminAreaIT {
         assertThat(rows.get(0).get("RESULT")).isEqualTo("FAILURE");
         assertThat(rows.get(0).get("ENTERED_EMAIL")).isNull();
         assertThat(rows.get(1).get("FAILURE_REASON")).isEqualTo("TOKEN_MALFORMED");
+        assertThat(rows.get(1).get("REQUEST_PATH")).isEqualTo("/api/admin/check");
+        assertThat(rows.get(1).get("RESULT")).isEqualTo("FAILURE");
+        assertThat(rows.get(1).get("ENTERED_EMAIL")).isNull();
     }
 
     @Test
@@ -88,9 +104,8 @@ class AdminAreaIT {
         users.create(email, false);
         Session s = AuthHttp.loginOk(http, email, TestUsers.PASSWORD);
         var r = http.get("/api/admin/users?q=a", bearer(s.accessToken()));
-        assertThat(r.statusCode()).isEqualTo(403);
-        assertThat(r.body()).contains("\"code\":\"ACCESS_DENIED\"");
-        assertThat(http.get("/api/admin", bearer(s.accessToken())).statusCode()).isEqualTo(403);
+        assertCode(r, 403, "ACCESS_DENIED");
+        assertCode(http.get("/api/admin", bearer(s.accessToken())), 403, "ACCESS_DENIED");
         assertThat(http.get("/api/Admin/check", bearer(s.accessToken())).statusCode())
                 .isEqualTo(404);
         List<Map<String, Object>> rows = denials();
@@ -122,12 +137,10 @@ class AdminAreaIT {
         long id = users.create(email, true);
         Session s = AuthHttp.loginOk(http, email, TestUsers.PASSWORD);
         users.setSuspended(id, true);
-        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode())
-                .isEqualTo(401);
+        assertCode(http.get("/api/admin/check", bearer(s.accessToken())), 401, "AUTHENTICATION_REQUIRED");
         users.setSuspended(id, false);
         clock.advance(Duration.ofMinutes(6));
-        assertThat(http.get("/api/admin/check", bearer(s.accessToken())).statusCode())
-                .isEqualTo(401);
+        assertCode(http.get("/api/admin/check", bearer(s.accessToken())), 401, "AUTHENTICATION_REQUIRED");
         assertThat(denials()).isEmpty();
     }
 }
