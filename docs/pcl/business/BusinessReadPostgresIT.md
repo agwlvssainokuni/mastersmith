@@ -22,7 +22,7 @@
 | IN | IN-2.4 | └ 前に受け取ったのと同じ定義の ID |  |  |  |  |  | ◯ |  |  |
 | OU | OU-1 | **[HTTP 状態]** |  |  |  |  |  |  |  |  |
 | OU | OU-1.1 | └ 200 | ◯ | ◯ | ◯ |  | ◯ | ◯ | ◯ | ◯ |
-| OU | OU-1.2 | └ 400（`fieldErrors` なし・`definitionChanged` false） |  |  |  | ◯ |  |  |  |  |
+| OU | OU-1.2 | └ 400 `VALIDATION_FAILED`（`fieldErrors` なし・`definitionChanged` false） |  |  |  | ◯ |  |  |  |  |
 | OU | OU-2 | **[定義の全体]** |  |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ 応答に `secret` の名も値も含まない | ◯ |  |  |  |  |  |  |  |
 | OU | OU-2.2 | └ `definitionChanged` が false | ◯ |  |  |  |  | ◯ |  |  |
@@ -59,13 +59,13 @@
 | IN | IN-1.5 | └ DSL にあり対象DB に無い表（`ghost` の一覧） |  |  |  |  | ◯ |  |  |
 | IN | IN-1.6 | └ ビューの詳細（key が文字 `bad`） |  |  |  |  |  | ◯ |  |
 | IN | IN-1.7 | └ DSL が当たっていない（DSL を消してから一覧） |  |  |  |  |  |  | ◯ |
-| OU | OU-1 | **[応答]** |  |  |  |  |  |  |  |
-| OU | OU-1.1 | └ `BUSINESS_TABLE_NOT_FOUND` | ◯ | ◯ |  |  |  |  |  |
-| OU | OU-1.2 | └ `ACCESS_DENIED` |  |  | ◯ |  |  |  |  |
-| OU | OU-1.3 | └ 401 |  |  |  | ◯ |  |  |  |
-| OU | OU-1.4 | └ `BUSINESS_TARGET_DB_MISMATCH` |  |  |  |  | ◯ |  |  |
-| OU | OU-1.5 | └ `BUSINESS_ROW_OPERATION_NOT_ALLOWED`（key の検査より先） |  |  |  |  |  | ◯ |  |
-| OU | OU-1.6 | └ `BUSINESS_DSL_NOT_APPLIED` |  |  |  |  |  |  | ◯ |
+| OU | OU-1 | **[応答（HTTP 状態と code）]** |  |  |  |  |  |  |  |
+| OU | OU-1.1 | └ 404 `BUSINESS_TABLE_NOT_FOUND` | ◯ | ◯ |  |  |  |  |  |
+| OU | OU-1.2 | └ 403 `ACCESS_DENIED` |  |  | ◯ |  |  |  |  |
+| OU | OU-1.3 | └ 401 `AUTHENTICATION_REQUIRED` |  |  |  | ◯ |  |  |  |
+| OU | OU-1.4 | └ 409 `BUSINESS_TARGET_DB_MISMATCH` |  |  |  |  | ◯ |  |  |
+| OU | OU-1.5 | └ 409 `BUSINESS_ROW_OPERATION_NOT_ALLOWED`（key の検査より先） |  |  |  |  |  | ◯ |  |
+| OU | OU-1.6 | └ 404 `BUSINESS_DSL_NOT_APPLIED` |  |  |  |  |  |  | ◯ |
 
 ### 1-3. ページと値（searchPagesAndValues）
 
@@ -128,7 +128,7 @@
 | OU | OU-2.4 | └ `total` が 1 |  |  |  |  |  | ◯ | ◯ | ◯ | ◯ | ◯ |  |  |  |
 | OU | OU-2.5 | └ `total` が 25（空の条件は無いものとする） |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |
 | OU | OU-2.6 | └ `total` が 0（値を SQL として解釈しない） |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |
-| OU | OU-2.7 | └ `BUSINESS_TABLE_NOT_FOUND`（名を SQL として解釈しない） |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |
+| OU | OU-2.7 | └ 404 `BUSINESS_TABLE_NOT_FOUND`（名を SQL として解釈しない） |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |
 
 ### 1-5. 検索の誤り（searchErrors）
 
@@ -151,7 +151,7 @@
 | IN | IN-3.2 | └ masked のカラム（pw） |  |  |  |  |  | ◯ |  |
 | IN | IN-3.3 | └ 権限の無いカラム（secret） |  |  |  |  |  |  | ◯ |
 | OU | OU-1 | **[HTTP 状態]** |  |  |  |  |  |  |  |
-| OU | OU-1.1 | └ 400 | ◯ |  | ◯ |  |  |  |  |
+| OU | OU-1.1 | └ 400 `VALIDATION_FAILED` | ◯ |  | ◯ |  | ◯ | ◯ | ◯ |
 | OU | OU-1.2 | └ 200 |  | ◯ |  | ◯ |  |  |  |
 | OU | OU-2 | **[`fieldErrors`（条件の順）]** |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ price の `RANGE_REVERSED` | ◯ |  |  |  |  |  |  |
@@ -202,9 +202,10 @@
 | OU | OU-2.1 | └ id の `KEY_MISMATCH` |  | ◯ |  |  |  |  |  |
 | OU | OU-2.2 | └ name の `KEY_MISMATCH` と field が空の `KEY_MISMATCH`（権限の無い secret の名を出さない） |  |  | ◯ |  |  |  |  |
 | OU | OU-2.3 | └ id の `INVALID_VALUE` |  |  |  | ◯ |  |  | ◯ |
-| OU | OU-3 | **[code]** |  |  |  |  |  |  |  |
-| OU | OU-3.1 | └ `BUSINESS_ROW_NOT_FOUND` |  |  |  |  | ◯ |  |  |
-| OU | OU-3.2 | └ `BUSINESS_ROW_NOT_UNIQUE` |  |  |  |  |  | ◯ |  |
+| OU | OU-3 | **[HTTP 状態と code]** |  |  |  |  |  |  |  |
+| OU | OU-3.1 | └ 404 `BUSINESS_ROW_NOT_FOUND` |  |  |  |  | ◯ |  |  |
+| OU | OU-3.2 | └ 409 `BUSINESS_ROW_NOT_UNIQUE` |  |  |  |  |  | ◯ |  |
+| OU | OU-3.3 | └ 400 `VALIDATION_FAILED` |  | ◯ | ◯ | ◯ |  |  | ◯ |
 
 ### 1-8. 読めない値（unreadableStoredValueIsMismatch）
 
@@ -225,18 +226,18 @@
 - C01: `definition（items の定義の全体）` — 権限の無いカラムを出さず、操作・主キー・書き込みの設定を返す
 - C02: `definition（items の listColumns）` — 一覧のカラムの並びと属性
 - C03: `definition（items の searchFields・並び）` — 検索項目・並べられるカラム・既定の並び
-- C04: `definition（purpose が不正）` — 400、fieldErrors なし
+- C04: `definition（purpose が不正）` — 400 VALIDATION_FAILED、fieldErrors なし
 - C05: `definition（定義の ID の役割が違う）` — definitionChanged が true
 - C06: `definition（同じ定義の ID）` — definitionChanged が false
 - C07: `definition（ビュー v_items）` — VIEW・LIST のみ
 - C08: `definition（主キーの無い nopk）` — NO_PRIMARY_KEY・LIST と CREATE
-- C09: `tableChecks（DSL に無い表の定義）` — BUSINESS_TABLE_NOT_FOUND
-- C10: `tableChecks（schema なしの一覧）` — BUSINESS_TABLE_NOT_FOUND
-- C11: `tableChecks（権限 NONE の表）` — ACCESS_DENIED
-- C12: `tableChecks（トークンなし）` — 401
-- C13: `tableChecks（DB に無い表 ghost）` — BUSINESS_TARGET_DB_MISMATCH
-- C14: `tableChecks（ビューの詳細）` — BUSINESS_ROW_OPERATION_NOT_ALLOWED
-- C15: `definitionWithoutDsl` — DSL が無いと BUSINESS_DSL_NOT_APPLIED
+- C09: `tableChecks（DSL に無い表の定義）` — 404 BUSINESS_TABLE_NOT_FOUND
+- C10: `tableChecks（schema なしの一覧）` — 404 BUSINESS_TABLE_NOT_FOUND
+- C11: `tableChecks（権限 NONE の表）` — 403 ACCESS_DENIED
+- C12: `tableChecks（トークンなし）` — 401 AUTHENTICATION_REQUIRED
+- C13: `tableChecks（DB に無い表 ghost）` — 409 BUSINESS_TARGET_DB_MISMATCH
+- C14: `tableChecks（ビューの詳細）` — 409 BUSINESS_ROW_OPERATION_NOT_ALLOWED
+- C15: `definitionWithoutDsl` — DSL が無いと 404 BUSINESS_DSL_NOT_APPLIED
 - C16: `searchPagesAndValues（page 2・size 20）` — 最後のページの 5件
 - C17: `searchPagesAndValues（page 3・size 20）` — データの無いページは 0件、total は変わらない
 - C18: `searchPagesAndValues（page 2.0・size 50.0）` — 小数点つきの整数を受ける
@@ -258,21 +259,21 @@
 - C34: `searchConditions（SQL を含む表名）` — 名を SQL として解釈しない
 - C35: `searchErrors（7つの誤った条件を一度に）` — 誤りを条件の順にまとめて返す
 - C36: `searchErrors（name に 1,000字）` — 上限ちょうどは受ける
-- C37: `searchErrors（page・size の不正な 6組）` — 400、fieldErrors なし
+- C37: `searchErrors（page・size の不正な 6組）` — 400 VALIDATION_FAILED、fieldErrors なし
 - C38: `searchErrors（page 1,000,000・size 100）` — 上限ちょうどは受ける
-- C39: `searchErrors（direction が小文字）` — name の INVALID_VALUE
-- C40: `searchErrors（masked の pw で並べる）` — pw の NOT_ALLOWED
-- C41: `searchErrors（権限の無い secret で並べる）` — 名を出さず NOT_ALLOWED
+- C39: `searchErrors（direction が小文字）` — 400・name の INVALID_VALUE
+- C40: `searchErrors（masked の pw で並べる）` — 400・pw の NOT_ALLOWED
+- C41: `searchErrors（権限の無い secret で並べる）` — 400・名を出さず NOT_ALLOWED
 - C42: `sorting（name の降順）` — NULL が先頭
 - C43: `sorting（既定の並び）` — at の降順・NULL が先・同じ値は主キーの昇順
 - C44: `sorting（nopk の一覧）` — 主キーの無い表も一覧できる
 - C45: `detail（id 1）` — 10,000字の切り詰め、uid を返し、secret・pw を出さない
-- C46: `detail（空の key）` — KEY_MISMATCH
-- C47: `detail（余分なカラムつきの key）` — KEY_MISMATCH、権限の無い名を出さない
-- C48: `detail（key が x）` — INVALID_VALUE
-- C49: `detail（key が 999）` — BUSINESS_ROW_NOT_FOUND
-- C50: `detail（dup の k = 1）` — BUSINESS_ROW_NOT_UNIQUE
-- C51: `detail（key が int4 の範囲外）` — INVALID_VALUE
+- C46: `detail（空の key）` — 400・KEY_MISMATCH
+- C47: `detail（余分なカラムつきの key）` — 400・KEY_MISMATCH、権限の無い名を出さない
+- C48: `detail（key が x）` — 400・INVALID_VALUE
+- C49: `detail（key が 999）` — 404 BUSINESS_ROW_NOT_FOUND
+- C50: `detail（dup の k = 1）` — 409 BUSINESS_ROW_NOT_UNIQUE
+- C51: `detail（key が int4 の範囲外）` — 400・INVALID_VALUE
 - C52: `unreadableStoredValueIsMismatch（一覧）` — 読めない値で 409
 - C53: `unreadableStoredValueIsMismatch（詳細）` — 読めない値で 409
 - C54: `unreadableStoredValueIsMismatch（10.00 の行）` — 端数 0 は整数として読める
@@ -284,7 +285,7 @@
 - C35 は7つの誤りを1回の要求で確かめているので1列。誤りは条件の順に並び、DSL に無いカラム・権限の無いカラムは field を空にして名を出さない。
 - C37 は 6組をループで確かめ、IN・OU が同じなので1列にまとめた。
 - C27 の空文字の選択肢は、本体（`BusinessReadService` の CHOICE の条件）では空の値を除いてから選択肢と照らすので、`NOT_A_CHOICE` にならず NEW の1件になる。テストは結果の件数（1）だけを見ており、空文字が除かれたことを直接には確かめていない。
-- C39〜C41 は HTTP 状態を見ず、`fieldErrors` だけを確かめている。C11・C13・C14 なども code だけ。
+- 誤りの応答は、HTTP 状態と code の両方を確かめる（補助の `problem` は「状態 code」の形の文字を返す。`fieldErrors` を見るところは補助の `validationErrors` で 400 `VALIDATION_FAILED` も確かめる）。以前は C39〜C41・C46〜C48・C51 が `fieldErrors` だけ、C09〜C11・C13〜C15・C34・C49・C50 が code だけ、C04・C12・C37 が状態だけだったのを直した。
 - C15 は DSL を消したあと finally で当て直す（後のテストのための後始末で、確認事項ではない）。
 - `tableChecks` の C11 は、`dup` 表の権限を NONE にしたうえで一覧を呼んでいる。DSL にある表の権限の無い場合で、TABLE_NOT_FOUND と区別している。
 - 未網羅: 書き込み（`BusinessWritePostgresIT` の分担）、参照の項目（`BusinessReferencePostgresIT` の分担）、size 20・50 以外の正常な値（100 は C38 で確かめている）。

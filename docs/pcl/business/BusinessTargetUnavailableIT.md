@@ -29,12 +29,16 @@
 | OU | OU-1 | **[HTTP 状態]** |  |  |  |  |  |  |  |  |  |
 | OU | OU-1.1 | └ 200 | ◯ |  |  |  |  |  |  |  |  |
 | OU | OU-1.2 | └ 401 |  |  |  |  |  |  | ◯ |  |  |
-| OU | OU-1.3 | └ 413（本文の上限を超えた） |  |  |  |  |  | ◯ |  |  |  |
-| OU | OU-1.4 | └ 503（上限ちょうどは受け付けて、接続できないところまで進む） |  | ◯ | ◯ |  |  |  |  | ◯ | ◯ |
+| OU | OU-1.3 | └ 403 |  |  |  |  | ◯ |  |  |  |  |
+| OU | OU-1.4 | └ 409 |  |  |  | ◯ |  |  |  |  |  |
+| OU | OU-1.5 | └ 413（本文の上限を超えた） |  |  |  |  |  | ◯ |  |  |  |
+| OU | OU-1.6 | └ 503（上限ちょうどは受け付けて、接続できないところまで進む） |  | ◯ | ◯ |  |  |  |  | ◯ | ◯ |
 | OU | OU-2 | **[エラーの code]** |  |  |  |  |  |  |  |  |  |
-| OU | OU-2.1 | └ `BUSINESS_TARGET_DB_UNAVAILABLE` |  | ◯ |  |  |  |  |  |  | ◯ |
-| OU | OU-2.2 | └ `BUSINESS_WRITE_NOT_CONFIGURED`（値の検査より先） |  |  |  | ◯ |  |  |  |  |  |
-| OU | OU-2.3 | └ `ACCESS_DENIED`（作成の権限の確認が、書き込みの設定の確認より先） |  |  |  |  | ◯ |  |  |  |  |
+| OU | OU-2.1 | └ `AUTHENTICATION_REQUIRED` |  |  |  |  |  |  | ◯ |  |  |
+| OU | OU-2.2 | └ `PAYLOAD_TOO_LARGE` |  |  |  |  |  | ◯ |  |  |  |
+| OU | OU-2.3 | └ `BUSINESS_TARGET_DB_UNAVAILABLE` |  | ◯ | ◯ |  |  |  |  | ◯ | ◯ |
+| OU | OU-2.4 | └ `BUSINESS_WRITE_NOT_CONFIGURED`（値の検査より先） |  |  |  | ◯ |  |  |  |  |  |
+| OU | OU-2.5 | └ `ACCESS_DENIED`（作成の権限の確認が、書き込みの設定の確認より先） |  |  |  |  | ◯ |  |  |  |  |
 | OU | OU-3 | **[定義の内容]** |  |  |  |  |  |  |  |  |  |
 | OU | OU-3.1 | └ `writeConfigured` が false | ◯ |  |  |  |  |  |  |  |  |
 | OU | OU-3.2 | └ `operations` が `[LIST, DETAIL]`（作成・更新・削除を出さない） | ◯ |  |  |  |  |  |  |  |  |
@@ -45,20 +49,21 @@
 
 - C01: `NotConfigured.definitionWorksButListIsUnavailable（定義）` — 未設定でも定義は 200、書き込み不可・LIST/DETAIL のみ
 - C02: `NotConfigured.definitionWorksButListIsUnavailable（一覧）` — 一覧は 503 `BUSINESS_TARGET_DB_UNAVAILABLE`
-- C03: `NotConfigured.definitionWorksButListIsUnavailable（詳細）` — 詳細も 503
-- C04: `NotConfigured.writeNotConfigured（作成の権限あり）` — 不正な値でも `BUSINESS_WRITE_NOT_CONFIGURED`
-- C05: `NotConfigured.writeNotConfigured（作成の権限なしの別の利用者）` — `ACCESS_DENIED`
-- C06: `NotConfigured.bodyLimit（上限超え・認証あり）` — 413
-- C07: `NotConfigured.bodyLimit（上限超え・認証なし）` — 認証が先で 401
-- C08: `NotConfigured.bodyLimit（上限ちょうど）` — 受け付けて 503 まで進む
+- C03: `NotConfigured.definitionWorksButListIsUnavailable（詳細）` — 詳細も 503 `BUSINESS_TARGET_DB_UNAVAILABLE`
+- C04: `NotConfigured.writeNotConfigured（作成の権限あり）` — 不正な値でも 409 `BUSINESS_WRITE_NOT_CONFIGURED`
+- C05: `NotConfigured.writeNotConfigured（作成の権限なしの別の利用者）` — 403 `ACCESS_DENIED`
+- C06: `NotConfigured.bodyLimit（上限超え・認証あり）` — 413 `PAYLOAD_TOO_LARGE`
+- C07: `NotConfigured.bodyLimit（上限超え・認証なし）` — 認証が先で 401 `AUTHENTICATION_REQUIRED`
+- C08: `NotConfigured.bodyLimit（上限ちょうど）` — 受け付けて 503 `BUSINESS_TARGET_DB_UNAVAILABLE` まで進む
 - C09: `Unreachable.unavailableWithoutLeakingCredentials` — 接続できず 503、資格情報・ホストを漏らさない
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - テストメソッド 4件（`NotConfigured` に 3件、`Unreachable` に 1件）。1つのメソッドの中で別の API・別の利用者・別の本文の大きさを確かめているものは列に分けた（`definitionWorksButListIsUnavailable` 3列、`writeNotConfigured` 2列、`bodyLimit` 3列、`unavailableWithoutLeakingCredentials` 1列、計 9列）。
-- C04 の値（`dept_code` に小文字 `x` を 50字）は DSL の maxLength 10・パターン `^[A-Z0-9]+$` のどちらにも合わないので、書き込みの設定の確認が値の検査より先に行われることを確かめている、と読んだ。HTTP 状態は見ていない（code だけ）。
-- C05 も HTTP 状態は見ていない（code だけ）。作成不可の利用者は自分の役割の ID を `workRoleId` に入れて送っている。
+- C04 の値（`dept_code` に小文字 `x` を 50字）は DSL の maxLength 10・パターン `^[A-Z0-9]+$` のどちらにも合わないので、書き込みの設定の確認が値の検査より先に行われることを確かめている、と読んだ。
+- 誤りの応答は、HTTP 状態と code の両方を確かめる（`Base` の補助の `problem` は「状態 code」の形の文字を返す）。以前は C04・C05 が code だけ、C03・C06〜C08 が状態だけだったのを直した。
+- C05 の作成不可の利用者は自分の役割の ID を `workRoleId` に入れて送っている。
 - C07 は認証の確認が本文の上限の確認より先であることを示す。
-- C08 は 503 の code までは見ていない。
+- 各テストの後に、適用した DSL を消して読み直す（`Base` の `@AfterEach`。`NotConfigured` はほかの結合テストと同じ Spring の文脈を使うため、DSL を残さない）。後始末で、確認事項ではない。
 - 未網羅: 接続できない（`Unreachable`）ときの詳細・書き込みの API、未設定のときの更新・削除の API、本文の上限の書き込みの API（4 MiB）は `BusinessWritePostgresIT` の `largeBodyLimit` の分担。
 

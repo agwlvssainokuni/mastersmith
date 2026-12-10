@@ -135,8 +135,15 @@ class BusinessReadPostgresIT extends ApiTestBase {
         return json(r);
     }
 
-    private String code(HttpResponse<String> r) {
-        return json(r).get("code").asString();
+    /** 誤りの応答の HTTP 状態と code（"404 BUSINESS_ROW_NOT_FOUND" の形。両方を一度に確かめる）。 */
+    private String problem(HttpResponse<String> r) {
+        return r.statusCode() + " " + json(r).get("code").asString();
+    }
+
+    /** 400 VALIDATION_FAILED であることを確かめてから fieldErrors を返す。 */
+    private String validationErrors(HttpResponse<String> r) {
+        assertThat(problem(r)).as(r.body()).isEqualTo("400 VALIDATION_FAILED");
+        return fieldErrors(r);
     }
 
     @Test
@@ -199,7 +206,7 @@ class BusinessReadPostgresIT extends ApiTestBase {
         assertThat(def.get("defaultSort").toString()).isEqualTo("[{\"column\":\"at\",\"direction\":\"DESC\"}]");
 
         HttpResponse<String> bad = post("/api/tables/definition", req("items", "purpose", "view"));
-        assertThat(bad.statusCode()).isEqualTo(400);
+        assertThat(problem(bad)).isEqualTo("400 VALIDATION_FAILED");
         assertThat(json(bad).has("fieldErrors")).isFalse();
         assertThat(json(bad).get("definitionChanged").asBoolean()).isFalse();
         Map<String, Object> other = new LinkedHashMap<>();
@@ -226,17 +233,17 @@ class BusinessReadPostgresIT extends ApiTestBase {
 
     @Test
     void tableChecks() {
-        assertThat(code(post("/api/tables/definition", req("no_such")))).isEqualTo("BUSINESS_TABLE_NOT_FOUND");
-        assertThat(code(post("/api/tables/rows/search", Map.of("table", "items"))))
-                .isEqualTo("BUSINESS_TABLE_NOT_FOUND");
+        assertThat(problem(post("/api/tables/definition", req("no_such")))).isEqualTo("404 BUSINESS_TABLE_NOT_FOUND");
+        assertThat(problem(post("/api/tables/rows/search", Map.of("table", "items"))))
+                .isEqualTo("404 BUSINESS_TABLE_NOT_FOUND");
         roles.set(roleId, "biz", "dup", null, "NONE", null, null);
-        assertThat(code(post("/api/tables/rows/search", req("dup")))).isEqualTo("ACCESS_DENIED");
-        assertThat(call("POST", "/api/tables/rows/search", null, req("items")).statusCode())
-                .isEqualTo(401);
+        assertThat(problem(post("/api/tables/rows/search", req("dup")))).isEqualTo("403 ACCESS_DENIED");
+        assertThat(problem(call("POST", "/api/tables/rows/search", null, req("items"))))
+                .isEqualTo("401 AUTHENTICATION_REQUIRED");
         HttpResponse<String> ghost = post("/api/tables/rows/search", req("ghost"));
-        assertThat(code(ghost)).isEqualTo("BUSINESS_TARGET_DB_MISMATCH");
-        assertThat(code(post("/api/tables/rows/get", req("v_items", "key", "bad"))))
-                .isEqualTo("BUSINESS_ROW_OPERATION_NOT_ALLOWED");
+        assertThat(problem(ghost)).isEqualTo("409 BUSINESS_TARGET_DB_MISMATCH");
+        assertThat(problem(post("/api/tables/rows/get", req("v_items", "key", "bad"))))
+                .isEqualTo("409 BUSINESS_ROW_OPERATION_NOT_ALLOWED");
     }
 
     private List<String> names(JsonNode res) {
@@ -392,8 +399,8 @@ class BusinessReadPostgresIT extends ApiTestBase {
                         .get("total")
                         .asLong())
                 .isZero();
-        assertThat(code(post("/api/tables/rows/search", Map.of("schema", "biz", "table", "items\"; --"))))
-                .isEqualTo("BUSINESS_TABLE_NOT_FOUND");
+        assertThat(problem(post("/api/tables/rows/search", Map.of("schema", "biz", "table", "items\"; --"))))
+                .isEqualTo("404 BUSINESS_TABLE_NOT_FOUND");
     }
 
     @Test
@@ -411,8 +418,7 @@ class BusinessReadPostgresIT extends ApiTestBase {
                                 Map.of("column", "id", "value", "1a"),
                                 Map.of("column", "name", "value", "z".repeat(1_001)),
                                 Map.of("column", "price", "from", "1"))));
-        assertThat(r.statusCode()).isEqualTo(400);
-        assertThat(fieldErrors(r))
+        assertThat(validationErrors(r))
                 .isEqualTo(
                         "[{\"field\":\"price\",\"reason\":\"RANGE_REVERSED\"},"
                                 + "{\"field\":\"status\",\"reason\":\"NOT_A_CHOICE\"},{\"field\":\"\",\"reason\":\"NOT_ALLOWED\"},"
@@ -430,19 +436,19 @@ class BusinessReadPostgresIT extends ApiTestBase {
                 .isZero();
         for (Object[] ps : new Object[][] {{1_000_001, 20}, {0, 20}, {1.5, 20}, {1, 10}, {1, 30}, {1, 101}}) {
             HttpResponse<String> bad = post("/api/tables/rows/search", req("items", "page", ps[0], "size", ps[1]));
-            assertThat(bad.statusCode()).as(ps[0] + "/" + ps[1]).isEqualTo(400);
+            assertThat(problem(bad)).as(ps[0] + "/" + ps[1]).isEqualTo("400 VALIDATION_FAILED");
             assertThat(json(bad).has("fieldErrors")).isFalse();
         }
         assertThat(post("/api/tables/rows/search", req("items", "page", 1_000_000, "size", 100))
                         .statusCode())
                 .isEqualTo(200);
-        assertThat(fieldErrors(post(
+        assertThat(validationErrors(post(
                         "/api/tables/rows/search",
                         req("items", "sort", Map.of("column", "name", "direction", "desc")))))
                 .isEqualTo("[{\"field\":\"name\",\"reason\":\"INVALID_VALUE\"}]");
-        assertThat(fieldErrors(post("/api/tables/rows/search", req("items", "sort", Map.of("column", "pw")))))
+        assertThat(validationErrors(post("/api/tables/rows/search", req("items", "sort", Map.of("column", "pw")))))
                 .isEqualTo("[{\"field\":\"pw\",\"reason\":\"NOT_ALLOWED\"}]");
-        assertThat(fieldErrors(post("/api/tables/rows/search", req("items", "sort", Map.of("column", "secret")))))
+        assertThat(validationErrors(post("/api/tables/rows/search", req("items", "sort", Map.of("column", "secret")))))
                 .isEqualTo("[{\"field\":\"\",\"reason\":\"NOT_ALLOWED\"}]");
     }
 
@@ -470,22 +476,22 @@ class BusinessReadPostgresIT extends ApiTestBase {
         assertThat(one.get("truncatedColumns").toString()).isEqualTo("[\"note\"]");
         assertThat(one.get("values").get("uid").asString()).isEqualTo("a3bb189e-8bf9-3888-9912-ace4e6543002");
         assertThat(one.toString()).doesNotContain("SECRET").doesNotContain("PW-VALUE");
-        assertThat(fieldErrors(post("/api/tables/rows/get", req("items", "key", Map.of()))))
+        assertThat(validationErrors(post("/api/tables/rows/get", req("items", "key", Map.of()))))
                 .isEqualTo("[{\"field\":\"id\",\"reason\":\"KEY_MISMATCH\"}]");
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("id", "1");
         extra.put("name", "x");
         extra.put("secret", "y");
-        assertThat(fieldErrors(post("/api/tables/rows/get", req("items", "key", extra))))
+        assertThat(validationErrors(post("/api/tables/rows/get", req("items", "key", extra))))
                 .isEqualTo("[{\"field\":\"name\",\"reason\":\"KEY_MISMATCH\"},{\"field\":\"\",\"reason\":"
                         + "\"KEY_MISMATCH\"}]");
-        assertThat(fieldErrors(post("/api/tables/rows/get", req("items", "key", Map.of("id", "x")))))
+        assertThat(validationErrors(post("/api/tables/rows/get", req("items", "key", Map.of("id", "x")))))
                 .isEqualTo("[{\"field\":\"id\",\"reason\":\"INVALID_VALUE\"}]");
-        assertThat(code(post("/api/tables/rows/get", req("items", "key", Map.of("id", "999")))))
-                .isEqualTo("BUSINESS_ROW_NOT_FOUND");
-        assertThat(code(post("/api/tables/rows/get", req("dup", "key", Map.of("k", "1")))))
-                .isEqualTo("BUSINESS_ROW_NOT_UNIQUE");
-        assertThat(fieldErrors(post("/api/tables/rows/get", req("items", "key", Map.of("id", "3000000000")))))
+        assertThat(problem(post("/api/tables/rows/get", req("items", "key", Map.of("id", "999")))))
+                .isEqualTo("404 BUSINESS_ROW_NOT_FOUND");
+        assertThat(problem(post("/api/tables/rows/get", req("dup", "key", Map.of("k", "1")))))
+                .isEqualTo("409 BUSINESS_ROW_NOT_UNIQUE");
+        assertThat(validationErrors(post("/api/tables/rows/get", req("items", "key", Map.of("id", "3000000000")))))
                 .isEqualTo("[{\"field\":\"id\",\"reason\":\"INVALID_VALUE\"}]");
     }
 
@@ -499,11 +505,9 @@ class BusinessReadPostgresIT extends ApiTestBase {
         dsl.apply(intPrice);
         HttpResponse<String> r = post(
                 "/api/tables/rows/search", req("items", "conditions", List.of(Map.of("column", "id", "value", "1"))));
-        assertThat(r.statusCode()).as(r.body()).isEqualTo(409);
-        assertThat(code(r)).isEqualTo("BUSINESS_TARGET_DB_MISMATCH");
+        assertThat(problem(r)).as(r.body()).isEqualTo("409 BUSINESS_TARGET_DB_MISMATCH");
         HttpResponse<String> detail = post("/api/tables/rows/get", req("items", "key", Map.of("id", "1")));
-        assertThat(detail.statusCode()).as(detail.body()).isEqualTo(409);
-        assertThat(code(detail)).isEqualTo("BUSINESS_TARGET_DB_MISMATCH");
+        assertThat(problem(detail)).as(detail.body()).isEqualTo("409 BUSINESS_TARGET_DB_MISMATCH");
         // 整数の値（10.00）は整数として読める
         JsonNode ten = ok(
                         "/api/tables/rows/search",
@@ -517,7 +521,8 @@ class BusinessReadPostgresIT extends ApiTestBase {
     void definitionWithoutDsl() {
         dsl.clear();
         try {
-            assertThat(code(post("/api/tables/rows/search", req("no_such")))).isEqualTo("BUSINESS_DSL_NOT_APPLIED");
+            assertThat(problem(post("/api/tables/rows/search", req("no_such"))))
+                    .isEqualTo("404 BUSINESS_DSL_NOT_APPLIED");
         } finally {
             try {
                 dsl.apply(yaml());

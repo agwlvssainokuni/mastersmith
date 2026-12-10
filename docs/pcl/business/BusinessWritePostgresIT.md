@@ -34,7 +34,8 @@
 | OU | OU-1 | **[HTTP 状態・code]** |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-1.1 | └ 201、`key` に生成された id | ◯ |  |  |  |  |  |  |  |  |  |
 | OU | OU-1.2 | └ 200 |  |  | ◯ | ◯ | ◯ |  |  |  |  | ◯ |
-| OU | OU-1.3 | └ `BUSINESS_ROW_NOT_FOUND` |  |  |  |  |  | ◯ | ◯ |  |  |  |
+| OU | OU-1.3 | └ 404 `BUSINESS_ROW_NOT_FOUND` |  |  |  |  |  | ◯ | ◯ |  |  |  |
+| OU | OU-1.4 | └ 201 |  |  |  |  |  |  |  | ◯ | ◯ |  |
 | OU | OU-2 | **[作成の応答の key]** |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ 送った主キー（`{"code":"D9"}`） |  |  |  |  |  |  |  | ◯ |  |  |
 | OU | OU-2.2 | └ `key` を返さない |  |  |  |  |  |  |  |  | ◯ |  |
@@ -80,7 +81,8 @@
 | IN | IN-2.1 | └ 値なし |  |  |  |  |  |  | ◯ |  |  |
 | IN | IN-2.2 | └ 主キー（id）を変える |  |  |  |  |  |  |  | ◯ |  |
 | OU | OU-1 | **[HTTP 状態]** |  |  |  |  |  |  |  |  |  |
-| OU | OU-1.1 | └ 400 | ◯ |  |  |  |  |  |  |  |  |
+| OU | OU-1.1 | └ 400 `VALIDATION_FAILED` | ◯ | ◯ | ◯ | ◯ | ◯ |  | ◯ | ◯ |  |
+| OU | OU-1.2 | └ 201 |  |  |  |  |  | ◯ |  |  |  |
 | OU | OU-2 | **[`fieldErrors`（送った値の順）]** |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ email `TOO_LONG`、name `TOO_SHORT`、amount `TOO_MANY_DIGITS`、qty `OUT_OF_RANGE`、at `TOO_MANY_DIGITS`、flag `INVALID_VALUE`、kind `NOT_A_CHOICE`、ro `NOT_ALLOWED`、field 空の `NOT_ALLOWED`（no_such の名を出さない）、id `INVALID_VALUE` の 10件 | ◯ |  |  |  |  |  |  |  |  |
 | OU | OU-2.2 | └ memo（絵文字 10字）は誤りにしない | ◯ |  |  |  |  |  |  |  |  |
@@ -114,11 +116,11 @@
 | IN | IN-3.3 | └ 主キーの無い表（nopk）の更新 |  |  |  | ◯ |  |  |  |  |  |
 | IN | IN-3.4 | └ emp の更新 |  |  |  |  |  |  | ◯ |  |  |
 | IN | IN-3.5 | └ emp の削除 |  |  |  |  |  |  |  | ◯ |  |
-| OU | OU-1 | **[code]** |  |  |  |  |  |  |  |  |  |
-| OU | OU-1.1 | └ `BUSINESS_DEFINITION_CHANGED` | ◯ | ◯ |  |  |  |  |  |  |  |
-| OU | OU-1.2 | └ `BUSINESS_ROW_OPERATION_NOT_ALLOWED` |  |  | ◯ | ◯ |  |  |  |  | ◯ |
-| OU | OU-1.3 | └ `AUTHENTICATION_REQUIRED` |  |  |  |  | ◯ |  |  |  |  |
-| OU | OU-1.4 | └ `ACCESS_DENIED` |  |  |  |  |  | ◯ | ◯ | ◯ |  |
+| OU | OU-1 | **[HTTP 状態と code]** |  |  |  |  |  |  |  |  |  |
+| OU | OU-1.1 | └ 409 `BUSINESS_DEFINITION_CHANGED` | ◯ | ◯ |  |  |  |  |  |  |  |
+| OU | OU-1.2 | └ 409 `BUSINESS_ROW_OPERATION_NOT_ALLOWED` |  |  | ◯ | ◯ |  |  |  |  | ◯ |
+| OU | OU-1.3 | └ 401 `AUTHENTICATION_REQUIRED` |  |  |  |  | ◯ |  |  |  |  |
+| OU | OU-1.4 | └ 403 `ACCESS_DENIED` |  |  |  |  |  | ◯ | ◯ | ◯ |  |
 | OU | OU-2 | **[監査の記録]** |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ failure_reason `BUSINESS_ROW_OP_NOT_ALLOWED`、detail が null |  |  | ◯ |  |  |  |  |  |  |
 
@@ -135,10 +137,10 @@
 | IN | IN-1.6 | └ 詳細に出さない NOT NULL のカラム（nn.req）を送らずに作成 |  |  |  |  |  | ◯ |  |
 | IN | IN-1.7 | └ DB の CHECK 制約（amount < 900）に反する更新（950） |  |  |  |  |  |  | ◯ |
 | OU | OU-1 | **[HTTP 状態・code]** |  |  |  |  |  |  |  |
-| OU | OU-1.1 | └ `BUSINESS_DUPLICATE_VALUE` | ◯ |  |  |  |  |  |  |
+| OU | OU-1.1 | └ 409 `BUSINESS_DUPLICATE_VALUE` | ◯ |  | ◯ |  |  |  |  |
 | OU | OU-1.2 | └ 200 |  | ◯ |  |  |  |  |  |
-| OU | OU-1.3 | └ `BUSINESS_REFERENCE_NOT_FOUND` |  |  |  | ◯ |  |  |  |
-| OU | OU-1.4 | └ `BUSINESS_SAVE_REJECTED` |  |  |  |  | ◯ | ◯ | ◯ |
+| OU | OU-1.3 | └ 409 `BUSINESS_REFERENCE_NOT_FOUND` |  |  |  | ◯ |  |  |  |
+| OU | OU-1.4 | └ 409 `BUSINESS_SAVE_REJECTED` |  |  |  |  | ◯ | ◯ | ◯ |
 | OU | OU-2 | **[`fieldErrors`]** |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ email の `DUPLICATE` | ◯ |  |  |  |  |  |  |
 | OU | OU-2.2 | └ field 空の `DUPLICATE`（候補のカラムが無い。BIZ-049） |  |  | ◯ |  |  |  |  |
@@ -166,9 +168,9 @@
 | IN | IN-2.1 | └ 20,000字の値 1つ |  |  | ◯ |  |  |
 | IN | IN-2.2 | └ 引用符・改行と絵文字（サロゲート対）5,000字の値と、絵文字 5,000字の値の 2つ |  |  |  | ◯ |  |
 | IN | IN-2.3 | └ 短い値（id `7`） |  |  |  |  | ◯ |
-| OU | OU-1 | **[HTTP 状態]** |  |  |  |  |  |
-| OU | OU-1.1 | └ 413 | ◯ |  |  |  |  |
-| OU | OU-1.2 | └ 409（上限ちょうどは受け付けて、先の検査に進む） |  | ◯ |  |  |  |
+| OU | OU-1 | **[HTTP 状態と code]** |  |  |  |  |  |
+| OU | OU-1.1 | └ 413 `PAYLOAD_TOO_LARGE` | ◯ |  |  |  |  |
+| OU | OU-1.2 | └ 409 `BUSINESS_DEFINITION_CHANGED`（上限ちょうどは受け付けて、先の定義の ID の照合に進む） |  | ◯ |  |  |  |
 | OU | OU-2 | **[監査の detail の文字]** |  |  |  |  |  |
 | OU | OU-2.1 | └ 16,384字以下 |  |  | ◯ | ◯ |  |
 | OU | OU-2.2 | └ 末尾が `"},"keyTruncated":true}` |  |  | ◯ |  |  |
@@ -185,15 +187,15 @@
 - C05: `createReadUpdateDelete（削除）` — 200・削除の監査
 - C06: `createReadUpdateDelete（削除した行の更新）` — ROW_NOT_FOUND・失敗の監査
 - C07: `createReadUpdateDelete（削除した行の削除）` — ROW_NOT_FOUND・監査の detail に key
-- C08: `createReadUpdateDelete（dept に主キーを送って作成）` — 送った主キーを key で返す
-- C09: `createReadUpdateDelete（nopk の作成）` — key を返さない
+- C08: `createReadUpdateDelete（dept に主キーを送って作成）` — 201・送った主キーを key で返す
+- C09: `createReadUpdateDelete（nopk の作成）` — 201・key を返さない
 - C10: `createReadUpdateDelete（comp の複合主キーの更新）` — 指定の行だけ変わる
 - C11: `validation（多くの誤りを一度に）` — 10件の誤りを値の順に返す
 - C12: `validation（name なし）` — REQUIRED
 - C13: `validation（name 空文字・qty null）` — REQUIRED と NOT_NULL
 - C14: `validation（name ab1）` — PATTERN_MISMATCH と DSL の message
 - C15: `validation（破滅的な正規表現）` — PATTERN_TIMEOUT を 3秒以内に
-- C16: `validation（正しい値）` — 末尾の 0 は桁に数えず通る
+- C16: `validation（正しい値）` — 末尾の 0 は桁に数えず 201 で通る
 - C17: `validation（値なしの更新）` — NO_CHANGE
 - C18: `validation（主キーを変える更新）` — NOT_ALLOWED
 - C19: `validation（検査の誤りの監査）` — 監査に記録しない
@@ -208,13 +210,13 @@
 - C28: `permissions（READ の利用者のビューへの作成）` — 権限より先に ROW_OPERATION_NOT_ALLOWED
 - C29: `constraintViolations（DSL の unique の重複）` — DUPLICATE_VALUE・行は増えない・監査
 - C30: `constraintViolations（自分の行を同じ値で更新）` — 自分とは重複しない
-- C31: `constraintViolations（DB だけの一意制約）` — field 空の DUPLICATE
+- C31: `constraintViolations（DB だけの一意制約）` — 409 DUPLICATE_VALUE・field 空の DUPLICATE
 - C32: `constraintViolations（外部キーの違反）` — REFERENCE_NOT_FOUND
 - C33: `constraintViolations（子のある親の削除）` — SAVE_REJECTED・親が残る
 - C34: `constraintViolations（詳細に出さない NOT NULL）` — NOT_EDITABLE_NOT_NULL
 - C35: `constraintViolations（CHECK の違反）` — SAVE_REJECTED・値と制約名を出さない
-- C36: `largeBodyLimit（上限超え）` — 413
-- C37: `largeBodyLimit（上限ちょうど）` — 受け付けて 409
+- C36: `largeBodyLimit（上限超え）` — 413 PAYLOAD_TOO_LARGE
+- C37: `largeBodyLimit（上限ちょうど）` — 受け付けて 409 BUSINESS_DEFINITION_CHANGED
 - C38: `auditDetailIsTruncated（20,000字の key）` — 16,384字以下に切り詰め、keyTruncated true
 - C39: `auditDetailIsTruncated（エスケープとサロゲート対の key 2つ）` — エスケープし、サロゲート対を割らない
 - C40: `auditDetailIsTruncated（短い key）` — 切り詰めない形
@@ -226,8 +228,8 @@
 - C11 は 1回の要求の 11の値で 10件の誤りを確かめているので1列（memo の絵文字 10字が誤りにならないことも同じ要求で確かめている）。
 - C15 の「3秒以内」は時間の締め切りの値そのものではなく、応答までの時間で確かめている（締め切りの値は `PatternMatcher` 側）。
 - C19 は `create("emp", values("name", "a"))` の応答を見ず、監査の件数が増えないことだけを確かめている。
-- C08・C09・C31・C33 などは HTTP 状態を見ず、code・key・`fieldErrors` だけを確かめている。
-- C37 の 409 は code を見ていない。本文に定義の ID が無いので、本体（`BusinessWriteService` は定義の ID の照合を早くに行い、`BUSINESS_DEFINITION_CHANGED` は 409）からは `BUSINESS_DEFINITION_CHANGED` になると読めるが、テストでは確かめていない。[要確認: 上限ちょうどの本文の 409 の code をテストで確かめるか]
+- 誤りの応答は、HTTP 状態と code の両方を確かめる（補助の `problem` は「状態 code」の形の文字を返す。`fieldErrors` を見る検査の誤りは補助の `validationErrors` で 400 `VALIDATION_FAILED` も確かめる）。以前は C06・C07・C20〜C29・C32〜C35 が code だけ、C12〜C15・C17・C18・C31 が `fieldErrors` だけ、C08・C09・C16 が成功の状態を見ていなかったのを直した。
+- C37 は、本文に定義の ID が無いので、本体（`BusinessWriteService` は定義の ID の照合を早くに行う）のとおり 409 `BUSINESS_DEFINITION_CHANGED` になることを確かめる（以前は code を見ていなかったのを直した）。C36 は 413 `PAYLOAD_TOO_LARGE`。
 - C38〜C40 は HTTP を通さず `AuditKeyDetail.of` を直接呼ぶ単体の確認（このクラスに置かれている）。
 - 監査の記録は `audit_events` を `actor_user_id` で絞って読む。列名が大文字（`EVENT_TYPE` など）で取れるのは内部DB の性質による。
 - 未網羅: 監査の detail の切り詰めが API の経由で起きる場合（長い主キーの値で書き込む）、MySQL 系での書き込みの制約の違反（`BusinessReadMysqlFamilyTestBase` は作成・更新の一部だけ）、削除の権限だけがある利用者。

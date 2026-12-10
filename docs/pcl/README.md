@@ -31,9 +31,9 @@
 | `business` | [BizDslTest](business/BizDslTest.md) | 単体 | 1 | 4 | 0 |
 | `business` | [BusinessReadMysqlFamilyTestBase](business/BusinessReadMysqlFamilyTestBase.md) | 結合 | 4 | 16 | 0 |
 | `business` | [BusinessReadPostgresIT](business/BusinessReadPostgresIT.md) | 結合 | 9 | 54 | 0 |
-| `business` | [BusinessReferencePostgresIT](business/BusinessReferencePostgresIT.md) | 結合 | 4 | 35 | 1 |
+| `business` | [BusinessReferencePostgresIT](business/BusinessReferencePostgresIT.md) | 結合 | 4 | 35 | 2 |
 | `business` | [BusinessTargetUnavailableIT](business/BusinessTargetUnavailableIT.md) | 結合 | 4 | 9 | 0 |
-| `business` | [BusinessWritePostgresIT](business/BusinessWritePostgresIT.md) | 結合 | 7 | 40 | 1 |
+| `business` | [BusinessWritePostgresIT](business/BusinessWritePostgresIT.md) | 結合 | 7 | 40 | 0 |
 | `business` | [RowValuesTest](business/RowValuesTest.md) | 単体 | 4 | 11 | 0 |
 | `business/value` | [ValueConversionTest](business/value/ValueConversionTest.md) | 単体 | 4 | 53 | 1 |
 | `common/error` | [ErrorResponsesIT](common/error/ErrorResponsesIT.md) | 結合 | 8 | 19 | 0 |

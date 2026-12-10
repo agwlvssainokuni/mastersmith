@@ -25,6 +25,7 @@ import cherry.mastersmith.support.TestUsers;
 import cherry.mastersmith.support.WebIntegrationTest;
 import java.net.http.HttpResponse;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -54,8 +55,19 @@ class BusinessTargetUnavailableIT {
             token = AuthHttp.loginOk(http, email, TestUsers.PASSWORD).accessToken();
         }
 
+        /** 同じ文脈を使うほかのテストに、適用した DSL を残さない。 */
+        @AfterEach
+        void tearDown() {
+            dsl.clear();
+        }
+
         HttpResponse<String> post(String path, Object body) {
             return call("POST", path, token, body);
+        }
+
+        /** 誤りの応答の HTTP 状態と code（"503 BUSINESS_TARGET_DB_UNAVAILABLE" の形）。 */
+        String problem(HttpResponse<String> r) {
+            return r.statusCode() + " " + json(r).get("code").asString();
         }
     }
 
@@ -70,13 +82,11 @@ class BusinessTargetUnavailableIT {
             assertThat(json(def).get("writeConfigured").asBoolean()).isFalse();
             assertThat(json(def).get("operations").toString()).isEqualTo("[\"LIST\",\"DETAIL\"]");
             HttpResponse<String> list = post("/api/tables/rows/search", Map.of("schema", "sales", "table", "dept_mst"));
-            assertThat(list.statusCode()).isEqualTo(503);
-            assertThat(json(list).get("code").asString()).isEqualTo("BUSINESS_TARGET_DB_UNAVAILABLE");
-            assertThat(post(
-                                    "/api/tables/rows/get",
-                                    Map.of("schema", "sales", "table", "dept_mst", "key", Map.of("dept_code", "A")))
-                            .statusCode())
-                    .isEqualTo(503);
+            assertThat(problem(list)).isEqualTo("503 BUSINESS_TARGET_DB_UNAVAILABLE");
+            assertThat(problem(post(
+                            "/api/tables/rows/get",
+                            Map.of("schema", "sales", "table", "dept_mst", "key", Map.of("dept_code", "A")))))
+                    .isEqualTo("503 BUSINESS_TARGET_DB_UNAVAILABLE");
         }
 
         @Test
@@ -99,7 +109,7 @@ class BusinessTargetUnavailableIT {
                             id,
                             "values",
                             Map.of("dept_code", "x".repeat(50))));
-            assertThat(json(r).get("code").asString()).isEqualTo("BUSINESS_WRITE_NOT_CONFIGURED");
+            assertThat(problem(r)).isEqualTo("409 BUSINESS_WRITE_NOT_CONFIGURED");
             String email = TestUsers.uniqueEmail("nocreate");
             long other = users.create(email, false);
             long role = roles.roleFor(other);
@@ -112,19 +122,19 @@ class BusinessTargetUnavailableIT {
                     "/api/tables/rows",
                     otherToken,
                     Map.of("schema", "sales", "table", "dept_mst", "definitionId", otherId, "values", Map.of()));
-            assertThat(json(denied).get("code").asString()).isEqualTo("ACCESS_DENIED");
+            assertThat(problem(denied)).isEqualTo("403 ACCESS_DENIED");
         }
 
         @Test
         void bodyLimit() {
             String big = "{\"schema\":\"sales\",\"table\":\"dept_mst\",\"pad\":\"" + "x".repeat(65_536) + "\"}";
-            assertThat(post("/api/tables/rows/search", big).statusCode()).isEqualTo(413);
-            assertThat(call("POST", "/api/tables/rows/search", null, big).statusCode())
-                    .isEqualTo(401);
+            assertThat(problem(post("/api/tables/rows/search", big))).isEqualTo("413 PAYLOAD_TOO_LARGE");
+            assertThat(problem(call("POST", "/api/tables/rows/search", null, big)))
+                    .isEqualTo("401 AUTHENTICATION_REQUIRED");
             String exact = "{\"schema\":\"sales\",\"table\":\"dept_mst\",\"pad\":\"";
             exact = exact + "x".repeat(65_536 - exact.length() - 2) + "\"}";
             assertThat(exact.length()).isEqualTo(65_536);
-            assertThat(post("/api/tables/rows/search", exact).statusCode()).isEqualTo(503);
+            assertThat(problem(post("/api/tables/rows/search", exact))).isEqualTo("503 BUSINESS_TARGET_DB_UNAVAILABLE");
         }
     }
 
@@ -146,8 +156,7 @@ class BusinessTargetUnavailableIT {
         @Test
         void unavailableWithoutLeakingCredentials() {
             HttpResponse<String> list = post("/api/tables/rows/search", Map.of("schema", "sales", "table", "dept_mst"));
-            assertThat(list.statusCode()).isEqualTo(503);
-            assertThat(json(list).get("code").asString()).isEqualTo("BUSINESS_TARGET_DB_UNAVAILABLE");
+            assertThat(problem(list)).isEqualTo("503 BUSINESS_TARGET_DB_UNAVAILABLE");
             assertThat(list.body()).doesNotContain("SECRET").doesNotContain("127.0.0.1");
         }
     }

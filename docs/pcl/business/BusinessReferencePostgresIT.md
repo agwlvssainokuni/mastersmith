@@ -57,10 +57,10 @@
 | IN | IN-2.9 | └ 型の合わない値（abc） |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |
 | IN | IN-2.10 | └ 参照でないカラム（id） |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |
 | IN | IN-2.11 | └ 参照元のカラム（customer_id）の権限を READ にしてから値 7 |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |
-| OU | OU-1 | **[HTTP 状態]** |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| OU | OU-1.1 | └ 400（`fieldErrors` あり） |  |  |  | ◯ |  |  |  |  |  |  |  |  |  |
-| OU | OU-1.2 | └ 400（`fieldErrors`・`definitionChanged` なし） |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |
-| OU | OU-1.3 | └ 403 |  |  |  |  | ◯ |  | ◯ |  |  | ◯ | ◯ | ◯ | ◯ |
+| OU | OU-1 | **[HTTP 状態と code]** |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| OU | OU-1.1 | └ 400 `VALIDATION_FAILED`（`fieldErrors` あり） |  |  |  | ◯ |  |  |  |  |  |  |  |  |  |
+| OU | OU-1.2 | └ 400 `VALIDATION_FAILED`（`fieldErrors`・`definitionChanged` なし） |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |
+| OU | OU-1.3 | └ 403 `ACCESS_DENIED` |  |  |  |  | ◯ |  | ◯ |  |  | ◯ | ◯ | ◯ | ◯ |
 | OU | OU-2 | **[候補の検索の結果]** |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ 20件・hasNext true・page 2・各行の cells が 2つ | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.2 | └ 4件・hasNext false |  | ◯ |  |  |  |  |  |  |  |  |  |  |  |
@@ -91,7 +91,7 @@
 | OU | OU-2.2 | └ label が null、cells が空、page null、hasNext false |  |  | ◯ |  |  |  |
 | OU | OU-3 | **[作成の結果]** |  |  |  |  |  |  |
 | OU | OU-3.1 | └ 201 |  |  |  | ◯ |  |  |
-| OU | OU-3.2 | └ `BUSINESS_REFERENCE_NOT_FOUND`、customer_id の `REFERENCE_NOT_FOUND` |  |  |  |  | ◯ |  |
+| OU | OU-3.2 | └ 409 `BUSINESS_REFERENCE_NOT_FOUND`、customer_id の `REFERENCE_NOT_FOUND` |  |  |  |  | ◯ |  |
 
 ### 1-4. 保存前の参照の確かめ（checksReferencesBeforeSaving）
 
@@ -111,12 +111,12 @@
 | IN | IN-2.7 | └ 前と同じ値（参照先から消えた OLD） |  |  |  |  |  |  | ◯ |  |  |
 | IN | IN-2.8 | └ 参照先に無い別の値（Z）に変える |  |  |  |  |  |  |  | ◯ |  |
 | IN | IN-2.9 | └ 無い行（id 99999）を参照先に無い値で更新 |  |  |  |  |  |  |  |  | ◯ |
-| OU | OU-1 | **[HTTP 状態・code]** |  |  |  |  |  |  |  |  |  |
+| OU | OU-1 | **[HTTP 状態と code]** |  |  |  |  |  |  |  |  |  |
 | OU | OU-1.1 | └ 201 | ◯ |  |  |  |  |  |  |  |  |
 | OU | OU-1.2 | └ 200 |  |  |  |  |  |  | ◯ |  |  |
-| OU | OU-1.3 | └ 400 |  |  |  | ◯ |  |  |  |  |  |
-| OU | OU-1.4 | └ `BUSINESS_REFERENCE_NOT_FOUND` |  | ◯ |  |  |  |  |  | ◯ |  |
-| OU | OU-1.5 | └ `BUSINESS_ROW_NOT_FOUND`（行の確認が参照の確認より先） |  |  |  |  |  |  |  |  | ◯ |
+| OU | OU-1.3 | └ 400 `VALIDATION_FAILED` |  |  |  | ◯ |  |  |  |  |  |
+| OU | OU-1.4 | └ 409 `BUSINESS_REFERENCE_NOT_FOUND` |  | ◯ | ◯ |  | ◯ | ◯ |  | ◯ |  |
+| OU | OU-1.5 | └ 404 `BUSINESS_ROW_NOT_FOUND`（行の確認が参照の確認より先） |  |  |  |  |  |  |  |  | ◯ |
 | OU | OU-2 | **[`fieldErrors`]** |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ customer_id・category の順に `REFERENCE_NOT_FOUND`（カラムの順） |  | ◯ |  |  |  |  |  |  |  |
 | OU | OU-2.2 | └ category の `REFERENCE_NOT_FOUND` |  |  | ◯ |  |  |  |  |  |  |
@@ -136,9 +136,9 @@
 - C08: `pickerSearchAndLabel（page 2）` — 20件・次あり
 - C09: `pickerSearchAndLabel（page 3）` — 残りの 4件・次なし
 - C10: `pickerSearchAndLabel（name に %）` — LIKE の特殊文字を文字どおりに
-- C11: `pickerSearchAndLabel（id に abc）` — 400・INVALID_VALUE
-- C12: `pickerSearchAndLabel（secret の条件）` — 候補に無い条件は 403（値の検査より先）
-- C13: `pickerSearchAndLabel（形の誤り 4種）` — 400・fieldErrors なし
+- C11: `pickerSearchAndLabel（id に abc）` — 400 VALIDATION_FAILED・INVALID_VALUE
+- C12: `pickerSearchAndLabel（secret の条件）` — 候補に無い条件は 403 ACCESS_DENIED（値の検査より先）
+- C13: `pickerSearchAndLabel（形の誤り 4種）` — 400 VALIDATION_FAILED・fieldErrors なし
 - C14: `pickerSearchAndLabel（REFERENCE の候補の検索）` — 403
 - C15: `pickerSearchAndLabel（customer_id のラベル）` — ラベルの応答の形
 - C16: `pickerSearchAndLabel（category のラベル）` — REFERENCE のラベル
@@ -150,17 +150,17 @@
 - C22: `lookupWithoutLabelColumn（候補の検索）` — label null、cells あり
 - C23: `lookupWithoutLabelColumn（ラベルの取得）` — label null
 - C24: `lookupWithoutLabelColumn（ある値で作成）` — 201
-- C25: `lookupWithoutLabelColumn（無い値で作成）` — REFERENCE_NOT_FOUND
+- C25: `lookupWithoutLabelColumn（無い値で作成）` — 409 REFERENCE_NOT_FOUND
 - C26: `lookupWithoutLabelColumn（値のカラムの権限 NONE）` — NO_PERMISSION
 - C27: `checksReferencesBeforeSaving（正しい参照で作成）` — 201
-- C28: `checksReferencesBeforeSaving（2つの参照が無い）` — カラムの順に REFERENCE_NOT_FOUND
-- C29: `checksReferencesBeforeSaving（大文字・小文字違い）` — 厳密に比べる
-- C30: `checksReferencesBeforeSaving（必須の参照なし）` — REQUIRED
-- C31: `checksReferencesBeforeSaving（TOO_MANY の必須の参照なし）` — NOT_EDITABLE_NOT_NULL
-- C32: `checksReferencesBeforeSaving（TOO_MANY に値）` — REFERENCE_NOT_FOUND
+- C28: `checksReferencesBeforeSaving（2つの参照が無い）` — 409・カラムの順に REFERENCE_NOT_FOUND
+- C29: `checksReferencesBeforeSaving（大文字・小文字違い）` — 厳密に比べ 409
+- C30: `checksReferencesBeforeSaving（必須の参照なし）` — 400 VALIDATION_FAILED・REQUIRED
+- C31: `checksReferencesBeforeSaving（TOO_MANY の必須の参照なし）` — 409 BUSINESS_REFERENCE_NOT_FOUND・NOT_EDITABLE_NOT_NULL
+- C32: `checksReferencesBeforeSaving（TOO_MANY に値）` — 409・REFERENCE_NOT_FOUND
 - C33: `checksReferencesBeforeSaving（前と同じ値で更新）` — 参照先から消えていても通る
-- C34: `checksReferencesBeforeSaving（無い別の値に更新）` — REFERENCE_NOT_FOUND
-- C35: `checksReferencesBeforeSaving（無い行の更新）` — ROW_NOT_FOUND
+- C34: `checksReferencesBeforeSaving（無い別の値に更新）` — 409 REFERENCE_NOT_FOUND
+- C35: `checksReferencesBeforeSaving（無い行の更新）` — 404 ROW_NOT_FOUND
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
@@ -172,6 +172,8 @@
 - C20 は参照元のカラムが READ（FULL でない）だと参照の API を使えないことを示す（本体は `source.full()` を見る）。
 - C32 は、big に id 1 の行があるのに `REFERENCE_NOT_FOUND` になる。本体（`ReferenceService.checkBeforeWrite`）は、参照先が AVAILABLE でない（TOO_MANY など）と値の有無を見ずに `REFERENCE_NOT_FOUND` にする。
 - C33 は、テストの中で対象DB を直接書き換え（行の category を OLD にし、参照先の OLD を消す）、そのうえで同じ値の更新が通ることを確かめる。消した OLD は次のテストの `@BeforeEach` で戻す。
+- 誤りの応答は、HTTP 状態と code の両方を確かめる（補助の `problem` は「状態 code」の形の文字を返す）。以前は C11〜C14・C17〜C20・C30 が状態だけ、C25・C28・C34・C35 が code だけ、C29・C31・C32 が `fieldErrors` だけだったのを直した。
+- C31 は、理由が `NOT_EDITABLE_NOT_NULL` なのに code は `BUSINESS_REFERENCE_NOT_FOUND`（409）になる。本体（`ReferenceService.checkBeforeWrite`）が、参照先を選べない必須のカラムの欠けを参照の誤りと同じ並びに入れて `BUSINESS_REFERENCE_NOT_FOUND` で返すため。参照でない列の同じ理由（`BusinessWritePostgresIT` の C34）は `BUSINESS_SAVE_REJECTED` になり、そろっていない。テストは本体の今の振る舞いに合わせた。[要確認: 参照先を選べない必須のカラムの欠けの code を BUSINESS_REFERENCE_NOT_FOUND にする仕様か]
 - C24・C25・C27〜C35 は書き込みの API を通すが、監査の記録は確かめていない。
 - 未網羅: 参照の値が NULL の更新（参照を外す）、LOOKUP の候補の検索で page が 1,000,000 を超える場合、参照先の行が 2つ以上一致する場合。
 

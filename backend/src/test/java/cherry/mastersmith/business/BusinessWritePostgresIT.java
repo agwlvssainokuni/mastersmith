@@ -140,8 +140,15 @@ class BusinessWritePostgresIT extends ApiTestBase {
         return call("POST", "/api/tables/rows/delete", token, req(table, "key", key));
     }
 
-    private String code(HttpResponse<String> r) {
-        return json(r).get("code").asString();
+    /** 誤りの応答の HTTP 状態と code（"404 BUSINESS_ROW_NOT_FOUND" の形。両方を一度に確かめる）。 */
+    private String problem(HttpResponse<String> r) {
+        return r.statusCode() + " " + json(r).get("code").asString();
+    }
+
+    /** 400 VALIDATION_FAILED であることを確かめてから fieldErrors を返す。 */
+    private String validationErrors(HttpResponse<String> r) {
+        assertThat(problem(r)).as(r.body()).isEqualTo("400 VALIDATION_FAILED");
+        return fieldErrors(r);
     }
 
     private static String scalar(String sql) {
@@ -236,14 +243,17 @@ class BusinessWritePostgresIT extends ApiTestBase {
         assertThat(delete("emp", Map.of("id", id)).statusCode()).isEqualTo(200);
         assertThat(lastAudit().get("EVENT_TYPE")).isEqualTo("BUSINESS_ROW_DELETED");
         HttpResponse<String> gone = update("emp", Map.of("id", id), values("name", "再び"));
-        assertThat(code(gone)).isEqualTo("BUSINESS_ROW_NOT_FOUND");
+        assertThat(problem(gone)).isEqualTo("404 BUSINESS_ROW_NOT_FOUND");
         assertThat(lastAudit().get("FAILURE_REASON")).isEqualTo("BUSINESS_ROW_NOT_FOUND");
-        assertThat(code(delete("emp", Map.of("id", id)))).isEqualTo("BUSINESS_ROW_NOT_FOUND");
+        assertThat(problem(delete("emp", Map.of("id", id)))).isEqualTo("404 BUSINESS_ROW_NOT_FOUND");
         assertThat(lastAudit().get("DETAIL")).isEqualTo("{\"key\":{\"id\":\"" + id + "\"},\"keyTruncated\":false}");
 
         HttpResponse<String> withKey = create("dept", values("code", "D9", "name", "九課"));
+        assertThat(withKey.statusCode()).isEqualTo(201);
         assertThat(json(withKey).get("key").toString()).isEqualTo("{\"code\":\"D9\"}");
-        assertThat(json(create("nopk", values("a", "1"))).has("key")).isFalse();
+        HttpResponse<String> noKey = create("nopk", values("a", "1"));
+        assertThat(noKey.statusCode()).isEqualTo(201);
+        assertThat(json(noKey).has("key")).isFalse();
         HttpResponse<String> composite = update("comp", values("a", "1", "b", "2"), values("v", "B"));
         assertThat(composite.statusCode()).isEqualTo(200);
         assertThat(scalar("SELECT v FROM bw.comp WHERE a = 1 AND b = 2")).isEqualTo("B");
@@ -266,8 +276,7 @@ class BusinessWritePostgresIT extends ApiTestBase {
                         "ro", "x",
                         "no_such", "x",
                         "id", ""));
-        assertThat(r.statusCode()).isEqualTo(400);
-        assertThat(fieldErrors(r))
+        assertThat(validationErrors(r))
                 .isEqualTo("[{\"field\":\"email\",\"reason\":\"TOO_LONG\"},"
                         + "{\"field\":\"name\",\"reason\":\"TOO_SHORT\"},{\"field\":\"amount\",\"reason\":\"TOO_MANY_DIGITS\"},"
                         + "{\"field\":\"qty\",\"reason\":\"OUT_OF_RANGE\"},{\"field\":\"at\",\"reason\":\"TOO_MANY_DIGITS\"},"
@@ -275,26 +284,26 @@ class BusinessWritePostgresIT extends ApiTestBase {
                         + "{\"field\":\"ro\",\"reason\":\"NOT_ALLOWED\"},{\"field\":\"\",\"reason\":\"NOT_ALLOWED\"},"
                         + "{\"field\":\"id\",\"reason\":\"INVALID_VALUE\"}]");
         assertThat(json(r).get("definitionChanged").asBoolean()).isFalse();
-        assertThat(fieldErrors(create("emp", values("dept_code", "D1"))))
+        assertThat(validationErrors(create("emp", values("dept_code", "D1"))))
                 .isEqualTo("[{\"field\":\"name\",\"reason\":\"REQUIRED\"}]");
-        assertThat(fieldErrors(create("emp", values("name", "", "qty", null))))
+        assertThat(validationErrors(create("emp", values("name", "", "qty", null))))
                 .isEqualTo(
                         "[{\"field\":\"name\",\"reason\":\"REQUIRED\"},{\"field\":\"qty\",\"reason\":\"NOT_NULL\"}]");
         HttpResponse<String> pattern = create("emp", values("name", "ab1"));
-        assertThat(fieldErrors(pattern))
+        assertThat(validationErrors(pattern))
                 .isEqualTo("[{\"field\":\"name\",\"reason\":\"PATTERN_MISMATCH\","
                         + "\"message\":{\"ja\":\"数字は使えません\",\"en\":\"No digits\"}}]");
         long start = System.nanoTime();
         HttpResponse<String> slow = create("emp", values("name", "遅い", "slow", "a".repeat(10_000)));
-        assertThat(fieldErrors(slow)).isEqualTo("[{\"field\":\"slow\",\"reason\":\"PATTERN_TIMEOUT\"}]");
+        assertThat(validationErrors(slow)).isEqualTo("[{\"field\":\"slow\",\"reason\":\"PATTERN_TIMEOUT\"}]");
         assertThat((System.nanoTime() - start) / 1_000_000).isLessThan(3_000);
-        assertThat(fieldErrors(create(
-                        "emp",
-                        values("name", "ok", "amount", "1.230", "at", "2026-01-01T00:00:00.1230Z", "slow", "aab"))))
-                .isNull();
-        assertThat(fieldErrors(update("emp", Map.of("id", "1"), values())))
+        HttpResponse<String> valid = create(
+                "emp", values("name", "ok", "amount", "1.230", "at", "2026-01-01T00:00:00.1230Z", "slow", "aab"));
+        assertThat(valid.statusCode()).as(valid.body()).isEqualTo(201);
+        assertThat(fieldErrors(valid)).isNull();
+        assertThat(validationErrors(update("emp", Map.of("id", "1"), values())))
                 .isEqualTo("[{\"field\":\"\",\"reason\":\"NO_CHANGE\"}]");
-        assertThat(fieldErrors(update("emp", Map.of("id", "1"), values("id", "2"))))
+        assertThat(validationErrors(update("emp", Map.of("id", "1"), values("id", "2"))))
                 .isEqualTo("[{\"field\":\"id\",\"reason\":\"NOT_ALLOWED\"}]");
         long audits = auditCount();
         create("emp", values("name", "a"));
@@ -305,18 +314,19 @@ class BusinessWritePostgresIT extends ApiTestBase {
     void decisionOrder() {
         Map<String, Object> noDefinition =
                 new LinkedHashMap<>(Map.of("schema", "bw", "table", "emp", "values", Map.of("name", "a")));
-        assertThat(code(call("POST", "/api/tables/rows", token, noDefinition)))
-                .isEqualTo("BUSINESS_DEFINITION_CHANGED");
+        assertThat(problem(call("POST", "/api/tables/rows", token, noDefinition)))
+                .isEqualTo("409 BUSINESS_DEFINITION_CHANGED");
         Map<String, Object> stale = new LinkedHashMap<>(noDefinition);
         stale.put("definitionId", Map.of("dslHash", "0".repeat(64), "workRoleId", roleId));
-        assertThat(code(call("POST", "/api/tables/rows", token, stale))).isEqualTo("BUSINESS_DEFINITION_CHANGED");
-        assertThat(code(create("v_emp", values("id", "1")))).isEqualTo("BUSINESS_ROW_OPERATION_NOT_ALLOWED");
+        assertThat(problem(call("POST", "/api/tables/rows", token, stale)))
+                .isEqualTo("409 BUSINESS_DEFINITION_CHANGED");
+        assertThat(problem(create("v_emp", values("id", "1")))).isEqualTo("409 BUSINESS_ROW_OPERATION_NOT_ALLOWED");
         assertThat(lastAudit().get("FAILURE_REASON")).isEqualTo("BUSINESS_ROW_OP_NOT_ALLOWED");
         assertThat(lastAudit().get("DETAIL")).isNull();
-        assertThat(code(update("nopk", values("a", "1"), values("a", "2"))))
-                .isEqualTo("BUSINESS_ROW_OPERATION_NOT_ALLOWED");
-        assertThat(code(call("POST", "/api/tables/rows", null, req("emp", "values", Map.of()))))
-                .isEqualTo("AUTHENTICATION_REQUIRED");
+        assertThat(problem(update("nopk", values("a", "1"), values("a", "2"))))
+                .isEqualTo("409 BUSINESS_ROW_OPERATION_NOT_ALLOWED");
+        assertThat(problem(call("POST", "/api/tables/rows", null, req("emp", "values", Map.of()))))
+                .isEqualTo("401 AUTHENTICATION_REQUIRED");
     }
 
     @Test
@@ -334,22 +344,22 @@ class BusinessWritePostgresIT extends ApiTestBase {
         Map<String, Object> base = new LinkedHashMap<>(Map.of("schema", "bw", "table", "emp", "definitionId", id));
         Map<String, Object> createReq = new LinkedHashMap<>(base);
         createReq.put("values", Map.of("name", "x"));
-        assertThat(code(call("POST", "/api/tables/rows", readerToken, createReq)))
-                .isEqualTo("ACCESS_DENIED");
+        assertThat(problem(call("POST", "/api/tables/rows", readerToken, createReq)))
+                .isEqualTo("403 ACCESS_DENIED");
         Map<String, Object> updateReq = new LinkedHashMap<>(base);
         updateReq.put("key", Map.of("id", "1"));
         updateReq.put("values", Map.of("name", "x"));
-        assertThat(code(call("PATCH", "/api/tables/rows", readerToken, updateReq)))
-                .isEqualTo("ACCESS_DENIED");
+        assertThat(problem(call("PATCH", "/api/tables/rows", readerToken, updateReq)))
+                .isEqualTo("403 ACCESS_DENIED");
         Map<String, Object> deleteReq = new LinkedHashMap<>(base);
         deleteReq.put("key", Map.of("id", "1"));
-        assertThat(code(call("POST", "/api/tables/rows/delete", readerToken, deleteReq)))
-                .isEqualTo("ACCESS_DENIED");
+        assertThat(problem(call("POST", "/api/tables/rows/delete", readerToken, deleteReq)))
+                .isEqualTo("403 ACCESS_DENIED");
         Map<String, Object> viewReq = new LinkedHashMap<>(base);
         viewReq.put("table", "v_emp");
         viewReq.put("values", Map.of());
-        assertThat(code(call("POST", "/api/tables/rows", readerToken, viewReq)))
-                .isEqualTo("BUSINESS_ROW_OPERATION_NOT_ALLOWED");
+        assertThat(problem(call("POST", "/api/tables/rows", readerToken, viewReq)))
+                .isEqualTo("409 BUSINESS_ROW_OPERATION_NOT_ALLOWED");
     }
 
     @Test
@@ -359,7 +369,7 @@ class BusinessWritePostgresIT extends ApiTestBase {
         String id = json(first).get("key").get("id").asString();
         long before = Long.parseLong(scalar("SELECT COUNT(*) FROM bw.emp"));
         HttpResponse<String> dup = create("emp", values("email", "dup@example.com", "name", "二人目"));
-        assertThat(code(dup)).isEqualTo("BUSINESS_DUPLICATE_VALUE");
+        assertThat(problem(dup)).isEqualTo("409 BUSINESS_DUPLICATE_VALUE");
         assertThat(fieldErrors(dup)).isEqualTo("[{\"field\":\"email\",\"reason\":\"DUPLICATE\"}]");
         assertThat(lastAudit().get("FAILURE_REASON")).isEqualTo("BUSINESS_DUPLICATE_VALUE");
         assertThat(lastAudit().get("DETAIL")).isNull();
@@ -370,24 +380,25 @@ class BusinessWritePostgresIT extends ApiTestBase {
 
         // DSL に unique の無い DB の一意の制約: 候補が無いため field は ""（BIZ-049）
         HttpResponse<String> dbUnique = create("unq", values("id", "2", "code", "X"));
+        assertThat(problem(dbUnique)).isEqualTo("409 BUSINESS_DUPLICATE_VALUE");
         assertThat(fieldErrors(dbUnique)).isEqualTo("[{\"field\":\"\",\"reason\":\"DUPLICATE\"}]");
 
         HttpResponse<String> fk = create("emp", values("name", "所属", "dept_code", "NONE"));
-        assertThat(code(fk)).isEqualTo("BUSINESS_REFERENCE_NOT_FOUND");
+        assertThat(problem(fk)).isEqualTo("409 BUSINESS_REFERENCE_NOT_FOUND");
         assertThat(fieldErrors(fk)).isEqualTo("[{\"field\":\"dept_code\",\"reason\":\"REFERENCE_NOT_FOUND\"}]");
 
         create("emp", values("name", "所属", "dept_code", "D2"));
         HttpResponse<String> parent = delete("dept", Map.of("code", "D2"));
-        assertThat(code(parent)).isEqualTo("BUSINESS_SAVE_REJECTED");
+        assertThat(problem(parent)).isEqualTo("409 BUSINESS_SAVE_REJECTED");
         assertThat(json(parent).has("fieldErrors")).isFalse();
         assertThat(scalar("SELECT COUNT(*) FROM bw.dept WHERE code = 'D2'")).isEqualTo("1");
 
         HttpResponse<String> nn = create("nn", values("id", "1"));
-        assertThat(code(nn)).isEqualTo("BUSINESS_SAVE_REJECTED");
+        assertThat(problem(nn)).isEqualTo("409 BUSINESS_SAVE_REJECTED");
         assertThat(fieldErrors(nn)).isEqualTo("[{\"field\":\"\",\"reason\":\"NOT_EDITABLE_NOT_NULL\"}]");
 
         HttpResponse<String> check = update("emp", Map.of("id", id), values("amount", "950"));
-        assertThat(code(check)).isEqualTo("BUSINESS_SAVE_REJECTED");
+        assertThat(problem(check)).isEqualTo("409 BUSINESS_SAVE_REJECTED");
         assertThat(lastAudit().get("FAILURE_REASON")).isEqualTo("BUSINESS_SAVE_REJECTED");
         assertThat(scalar("SELECT amount FROM bw.emp WHERE id = " + id)).isNull();
         // トレース ID（乱数の 16 進数）にたまたま 950 が入ることがあるため、外してから確かめる
@@ -400,10 +411,12 @@ class BusinessWritePostgresIT extends ApiTestBase {
     void largeBodyLimit() {
         String pad = "x".repeat(4_194_304);
         String big = "{\"schema\":\"bw\",\"table\":\"emp\",\"pad\":\"" + pad + "\"}";
-        assertThat(call("POST", "/api/tables/rows", token, big).statusCode()).isEqualTo(413);
+        assertThat(problem(call("POST", "/api/tables/rows", token, big))).isEqualTo("413 PAYLOAD_TOO_LARGE");
         String prefix = "{\"schema\":\"bw\",\"table\":\"emp\",\"pad\":\"";
         String exact = prefix + "x".repeat(4_194_304 - prefix.length() - 2) + "\"}";
-        assertThat(call("PATCH", "/api/tables/rows", token, exact).statusCode()).isEqualTo(409);
+        // 上限ちょうどは受け付け、本文に定義の ID が無いので定義の照合で 409 になる
+        assertThat(problem(call("PATCH", "/api/tables/rows", token, exact)))
+                .isEqualTo("409 BUSINESS_DEFINITION_CHANGED");
     }
 
     @Test

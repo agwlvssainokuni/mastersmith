@@ -122,6 +122,11 @@ class BusinessReferencePostgresIT extends ApiTestBase {
         return call("POST", "/api/tables/reference/rows", token, map);
     }
 
+    /** 誤りの応答の HTTP 状態と code（"403 ACCESS_DENIED" の形。両方を一度に確かめる）。 */
+    private String problem(HttpResponse<String> r) {
+        return r.statusCode() + " " + json(r).get("code").asString();
+    }
+
     private HttpResponse<String> create(String table, Map<String, Object> values) {
         return call(
                 "POST",
@@ -202,19 +207,16 @@ class BusinessReferencePostgresIT extends ApiTestBase {
                 .containsExactly("7");
         HttpResponse<String> badId = refRows(Map.of(
                 "column", "customer_id", "page", 1, "conditions", List.of(Map.of("column", "id", "value", "abc"))));
-        assertThat(badId.statusCode()).isEqualTo(400);
+        assertThat(problem(badId)).isEqualTo("400 VALIDATION_FAILED");
         assertThat(fieldErrors(badId)).isEqualTo("[{\"field\":\"id\",\"reason\":\"INVALID_VALUE\"}]");
-        assertThat(refRows(Map.of(
-                                "column",
-                                "customer_id",
-                                "page",
-                                1,
-                                "conditions",
-                                List.of(
-                                        Map.of("column", "secret", "value", "s"),
-                                        Map.of("column", "id", "value", "abc"))))
-                        .statusCode())
-                .isEqualTo(403);
+        assertThat(problem(refRows(Map.of(
+                        "column",
+                        "customer_id",
+                        "page",
+                        1,
+                        "conditions",
+                        List.of(Map.of("column", "secret", "value", "s"), Map.of("column", "id", "value", "abc"))))))
+                .isEqualTo("403 ACCESS_DENIED");
         for (Map<String, Object> bad : List.<Map<String, Object>>of(
                 Map.of(
                         "column",
@@ -241,19 +243,18 @@ class BusinessReferencePostgresIT extends ApiTestBase {
                         List.of(Map.of("column", "name", "value", ""))),
                 Map.of("column", "customer_id"))) {
             HttpResponse<String> r = refRows(bad);
-            assertThat(r.statusCode()).as(bad.toString()).isEqualTo(400);
+            assertThat(problem(r)).as(bad.toString()).isEqualTo("400 VALIDATION_FAILED");
             assertThat(json(r).has("fieldErrors")).isFalse();
             assertThat(json(r).has("definitionChanged")).isFalse();
         }
-        assertThat(refRows(Map.of(
-                                "column",
-                                "category",
-                                "page",
-                                1,
-                                "conditions",
-                                List.of(Map.of("column", "label", "value", "x"))))
-                        .statusCode())
-                .isEqualTo(403);
+        assertThat(problem(refRows(Map.of(
+                        "column",
+                        "category",
+                        "page",
+                        1,
+                        "conditions",
+                        List.of(Map.of("column", "label", "value", "x"))))))
+                .isEqualTo("403 ACCESS_DENIED");
 
         JsonNode label = json(refRows(Map.of("column", "customer_id", "value", "7")));
         assertThat(label.toString())
@@ -265,14 +266,14 @@ class BusinessReferencePostgresIT extends ApiTestBase {
                         .get("label")
                         .asString())
                 .isEqualTo("エー");
-        assertThat(refRows(Map.of("column", "customer_id", "value", "999")).statusCode())
-                .isEqualTo(403);
-        assertThat(refRows(Map.of("column", "customer_id", "value", "abc")).statusCode())
-                .isEqualTo(403);
-        assertThat(refRows(Map.of("column", "id", "value", "1")).statusCode()).isEqualTo(403);
+        assertThat(problem(refRows(Map.of("column", "customer_id", "value", "999"))))
+                .isEqualTo("403 ACCESS_DENIED");
+        assertThat(problem(refRows(Map.of("column", "customer_id", "value", "abc"))))
+                .isEqualTo("403 ACCESS_DENIED");
+        assertThat(problem(refRows(Map.of("column", "id", "value", "1")))).isEqualTo("403 ACCESS_DENIED");
         roles.set(roleId, "rf", "orders", "customer_id", "READ", null, null);
-        assertThat(refRows(Map.of("column", "customer_id", "value", "7")).statusCode())
-                .isEqualTo(403);
+        assertThat(problem(refRows(Map.of("column", "customer_id", "value", "7"))))
+                .isEqualTo("403 ACCESS_DENIED");
     }
 
     @Test
@@ -309,7 +310,7 @@ class BusinessReferencePostgresIT extends ApiTestBase {
         HttpResponse<String> ok = create("orders", Map.of("category", "A", "customer_id", "7"));
         assertThat(ok.statusCode()).as(ok.body()).isEqualTo(201);
         HttpResponse<String> missing = create("orders", Map.of("category", "A", "customer_id", "999"));
-        assertThat(json(missing).get("code").asString()).isEqualTo("BUSINESS_REFERENCE_NOT_FOUND");
+        assertThat(problem(missing)).isEqualTo("409 BUSINESS_REFERENCE_NOT_FOUND");
         assertThat(fieldErrors(missing)).isEqualTo("[{\"field\":\"customer_id\",\"reason\":\"REFERENCE_NOT_FOUND\"}]");
 
         // 値のカラムが読めなければ従来どおり NO_PERMISSION
@@ -330,18 +331,22 @@ class BusinessReferencePostgresIT extends ApiTestBase {
         String id = json(ok).get("key").get("id").asString();
 
         HttpResponse<String> missing = create("orders", Map.of("category", "Z", "customer_id", "999"));
-        assertThat(json(missing).get("code").asString()).isEqualTo("BUSINESS_REFERENCE_NOT_FOUND");
+        assertThat(problem(missing)).isEqualTo("409 BUSINESS_REFERENCE_NOT_FOUND");
         assertThat(fieldErrors(missing))
                 .isEqualTo("[{\"field\":\"customer_id\",\"reason\":\"REFERENCE_NOT_FOUND\"},"
                         + "{\"field\":\"category\",\"reason\":\"REFERENCE_NOT_FOUND\"}]");
         HttpResponse<String> lower = create("orders", Map.of("category", "a"));
+        assertThat(problem(lower)).isEqualTo("409 BUSINESS_REFERENCE_NOT_FOUND");
         assertThat(fieldErrors(lower)).isEqualTo("[{\"field\":\"category\",\"reason\":\"REFERENCE_NOT_FOUND\"}]");
         HttpResponse<String> required = create("orders", Map.of("tag", "y"));
-        assertThat(required.statusCode()).isEqualTo(400);
+        assertThat(problem(required)).isEqualTo("400 VALIDATION_FAILED");
         assertThat(fieldErrors(required)).isEqualTo("[{\"field\":\"category\",\"reason\":\"REQUIRED\"}]");
         HttpResponse<String> tooMany = create("orders2", Map.of());
+        // 参照先が選べない必須のカラムに値が無い: 理由は NOT_EDITABLE_NOT_NULL だが、code は参照の確認のもの
+        assertThat(problem(tooMany)).isEqualTo("409 BUSINESS_REFERENCE_NOT_FOUND");
         assertThat(fieldErrors(tooMany)).isEqualTo("[{\"field\":\"big_id\",\"reason\":\"NOT_EDITABLE_NOT_NULL\"}]");
         HttpResponse<String> tooManyValue = create("orders2", Map.of("big_id", "1"));
+        assertThat(problem(tooManyValue)).isEqualTo("409 BUSINESS_REFERENCE_NOT_FOUND");
         assertThat(fieldErrors(tooManyValue)).isEqualTo("[{\"field\":\"big_id\",\"reason\":\"REFERENCE_NOT_FOUND\"}]");
 
         // 前と同じ値の参照は確かめない（参照先から消えていても通る）
@@ -380,7 +385,7 @@ class BusinessReferencePostgresIT extends ApiTestBase {
                         Map.of("id", id),
                         "values",
                         Map.of("category", "Z")));
-        assertThat(json(changed).get("code").asString()).isEqualTo("BUSINESS_REFERENCE_NOT_FOUND");
+        assertThat(problem(changed)).isEqualTo("409 BUSINESS_REFERENCE_NOT_FOUND");
         HttpResponse<String> noRow = call(
                 "PATCH",
                 "/api/tables/rows",
@@ -396,6 +401,6 @@ class BusinessReferencePostgresIT extends ApiTestBase {
                         Map.of("id", "99999"),
                         "values",
                         Map.of("category", "Z")));
-        assertThat(json(noRow).get("code").asString()).isEqualTo("BUSINESS_ROW_NOT_FOUND");
+        assertThat(problem(noRow)).isEqualTo("404 BUSINESS_ROW_NOT_FOUND");
     }
 }
