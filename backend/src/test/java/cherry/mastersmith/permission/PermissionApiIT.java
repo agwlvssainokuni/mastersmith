@@ -81,19 +81,44 @@ class PermissionApiIT extends ApiTestBase {
                 "PUT", "/api/admin/roles/" + role + "/permissions", admin, Map.of("scope", scope, "entries", entries));
     }
 
+    /** 誤りの応答の状態コードと code を確かめる。 */
+    private void assertProblem(HttpResponse<String> r, int status, String code) {
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(status);
+        assertThat(json(r).get("code").asString()).isEqualTo(code);
+    }
+
+    /** 入力の誤り（400 VALIDATION_FAILED）の fieldErrors。 */
+    private String validation(HttpResponse<String> r) {
+        assertProblem(r, 400, "VALIDATION_FAILED");
+        return fieldErrors(r);
+    }
+
+    private Map<String, Object> lastPermissionAudit(long roleId) {
+        return jdbc.sql("SELECT * FROM audit_events WHERE event_type = 'ROLE_PERMISSION_CHANGED'"
+                        + " AND target_role_id = ? ORDER BY audit_event_id DESC FETCH FIRST 1 ROWS ONLY")
+                .param(roleId)
+                .query()
+                .singleRow();
+    }
+
+    private long auditCount(String type, long actor) {
+        return jdbc.sql("SELECT COUNT(*) FROM audit_events WHERE event_type = ? AND actor_user_id = ?")
+                .params(type, actor)
+                .query(Long.class)
+                .single();
+    }
+
     @Test
     void savesAndReadsTree() {
         long r = role();
         HttpResponse<String> saved =
                 save(r, scope("sales", "dept_mst"), List.of(entry("sales", "dept_mst", null, "READ", true, null)));
         assertThat(saved.statusCode()).isEqualTo(204);
-        assertThat(json(save(
-                                r,
-                                scope("sales", "dept_mst"),
-                                List.of(entry("sales", "dept_mst", null, "READ", true, null))))
-                        .get("code")
-                        .asString())
-                .isEqualTo("ROLE_NO_CHANGE");
+        assertProblem(
+                save(r, scope("sales", "dept_mst"), List.of(entry("sales", "dept_mst", null, "READ", true, null))),
+                409,
+                "ROLE_NO_CHANGE");
+        assertThat(lastPermissionAudit(r).get("FAILURE_REASON")).isEqualTo("NO_CHANGE");
         JsonNode tables = json(call("GET", "/api/admin/roles/" + r + "/permissions/tables?schema=sales", admin, null));
         JsonNode dept = tables.get("items").get(0);
         assertThat(dept.get("tableName").asString()).isEqualTo("dept_mst");
@@ -109,7 +134,7 @@ class PermissionApiIT extends ApiTestBase {
                 "/api/admin/roles/" + r + "/permissions/schemas",
                 Map.of("Authorization", "Bearer " + admin, "Accept-Language", "en-US")));
         assertThat(en.get("items").get(0).get("displayName").asString()).isEqualTo("Sales");
-        assertThat(fieldErrors(call("GET", "/api/admin/roles/" + r + "/permissions/tables?schema=", admin, null)))
+        assertThat(validation(call("GET", "/api/admin/roles/" + r + "/permissions/tables?schema=", admin, null)))
                 .isEqualTo("[{\"field\":\"schema\",\"reason\":\"REQUIRED\"}]");
         assertThat(json(call("GET", "/api/admin/roles/" + r + "/permissions/tables?schema=X", admin, null))
                         .get("items")
@@ -126,18 +151,18 @@ class PermissionApiIT extends ApiTestBase {
     @Test
     void validatesSaveRequests() {
         long r = role();
-        assertThat(fieldErrors(
+        assertThat(validation(
                         save(r, scope("sales", null), List.of(entry("sales", "dept_mst", null, "READ", null, null)))))
                 .isEqualTo("[{\"field\":\"entries[0]\",\"reason\":\"INVALID_VALUE\"}]");
-        assertThat(fieldErrors(save(
+        assertThat(validation(save(
                         r,
                         scope("sales", "dept_mst"),
                         List.of(entry("sales", "dept_mst", "kind", "READ", true, null)))))
                 .isEqualTo("[{\"field\":\"entries[0].create\",\"reason\":\"INVALID_VALUE\"}]");
-        assertThat(fieldErrors(save(
+        assertThat(validation(save(
                         r, scope("sales", "dept_mst"), List.of(entry("sales", "dept_mst", null, "read", null, null)))))
                 .isEqualTo("[{\"field\":\"entries[0].main\",\"reason\":\"INVALID_VALUE\"}]");
-        assertThat(fieldErrors(save(
+        assertThat(validation(save(
                         r,
                         scope("sales", "dept_mst"),
                         List.of(
@@ -146,9 +171,9 @@ class PermissionApiIT extends ApiTestBase {
                 .isEqualTo("[{\"field\":\"entries[1]\",\"reason\":\"INVALID_VALUE\"}]");
         Map<String, Object> scopeWithColumn = scope("sales", "dept_mst");
         scopeWithColumn.put("columnName", "x");
-        assertThat(fieldErrors(save(r, scopeWithColumn, List.of(entry("sales", "dept_mst", null, "READ", null, null)))))
+        assertThat(validation(save(r, scopeWithColumn, List.of(entry("sales", "dept_mst", null, "READ", null, null)))))
                 .isEqualTo("[{\"field\":\"scope.columnName\",\"reason\":\"INVALID_VALUE\"}]");
-        assertThat(fieldErrors(
+        assertThat(validation(
                         save(r, scope("a".repeat(129), null), List.of(entry("a", null, null, "READ", null, null)))))
                 .isEqualTo("[{\"field\":\"scope.schemaName\",\"reason\":\"TOO_LONG\"}]");
         HttpResponse<String> notInDsl = save(
@@ -157,11 +182,25 @@ class PermissionApiIT extends ApiTestBase {
                 List.of(
                         entry("sales", "dept_mst", "dept_code", "NONE", null, null),
                         entry("sales", "dept_mst", "no_such", "READ", null, null)));
-        assertThat(json(notInDsl).get("code").asString()).isEqualTo("PERMISSION_TARGET_NOT_IN_DSL");
-        assertThat(json(save(99999999, scope("sales", null), List.of(entry("sales", null, null, "READ", null, null))))
-                        .get("code")
-                        .asString())
-                .isEqualTo("ROLE_NOT_FOUND");
+        assertProblem(notInDsl, 409, "PERMISSION_TARGET_NOT_IN_DSL");
+        assertThat(lastPermissionAudit(r).get("FAILURE_REASON")).isEqualTo("PERMISSION_TARGET_NOT_IN_DSL");
+        // 入力の誤りは監査を残さず、業務の誤りだけが失敗の監査になる
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM audit_events WHERE event_type = 'ROLE_PERMISSION_CHANGED'"
+                                + " AND target_role_id = ?")
+                        .param(r)
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(1);
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM permission_settings WHERE role_id = ?")
+                        .param(r)
+                        .query(Long.class)
+                        .single())
+                .isZero();
+        assertProblem(
+                save(99999999, scope("sales", null), List.of(entry("sales", null, null, "READ", null, null))),
+                404,
+                "ROLE_NOT_FOUND");
+        assertThat(lastPermissionAudit(99999999).get("FAILURE_REASON")).isEqualTo("ROLE_NOT_FOUND");
     }
 
     @Test
@@ -203,17 +242,30 @@ class PermissionApiIT extends ApiTestBase {
                 .query()
                 .singleRow();
         assertThat((String) audit.get("DETAIL")).startsWith("{\"fromRoleId\":" + r1);
+        assertThat(audit.get("TARGET_USER_ID")).isEqualTo(u);
+        assertThat(jdbc.sql("SELECT role_id FROM work_role_selections WHERE user_id = ?")
+                        .param(u)
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(r2);
+        long switched = auditCount("WORK_ROLE_SWITCHED", u);
         assertThat(call("PUT", "/api/me/work-role", token, Map.of("roleId", r2)).statusCode())
                 .isEqualTo(204);
+        // 保存済みと同じロールへの切り替えは何もしない（監査も増えない）
+        assertThat(auditCount("WORK_ROLE_SWITCHED", u)).isEqualTo(switched);
         JsonNode nav2 = json(call("GET", "/api/me/navigation", token, null));
         assertThat(nav2.get("items").size()).isEqualTo(1);
         assertThat(nav2.get("items").get(0).get("items").get(0).get("items").size())
                 .isEqualTo(1);
-        assertThat(json(call("PUT", "/api/me/work-role", token, Map.of("roleId", 99999999)))
-                        .get("code")
-                        .asString())
-                .isEqualTo("ROLE_NOT_ASSIGNED");
-        assertThat(fieldErrors(call("PUT", "/api/me/work-role", token, Map.of())))
+        assertProblem(call("PUT", "/api/me/work-role", token, Map.of("roleId", 99999999)), 409, "ROLE_NOT_ASSIGNED");
+        Map<String, Object> notAssigned = jdbc.sql("SELECT * FROM audit_events WHERE event_type = 'WORK_ROLE_SWITCHED'"
+                        + " AND actor_user_id = ? ORDER BY audit_event_id DESC FETCH FIRST 1 ROWS ONLY")
+                .param(u)
+                .query()
+                .singleRow();
+        assertThat(notAssigned.get("FAILURE_REASON")).isEqualTo("ROLE_NOT_ASSIGNED");
+        assertThat(notAssigned.get("TARGET_ROLE_ID")).isEqualTo(99999999L);
+        assertThat(validation(call("PUT", "/api/me/work-role", token, Map.of())))
                 .isEqualTo("[{\"field\":\"roleId\",\"reason\":\"REQUIRED\"}]");
 
         JsonNode mine = json(call("GET", "/api/me/permissions/columns?schema=sales&table=dept_mst", token, null));
@@ -230,10 +282,8 @@ class PermissionApiIT extends ApiTestBase {
                         .get("items")
                         .size())
                 .isZero();
-        assertThat(json(call("GET", "/api/admin/roles/" + r1 + "/permissions/schemas", admin, null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("DSL_NOT_APPLIED");
+        assertProblem(
+                call("GET", "/api/admin/roles/" + r1 + "/permissions/schemas", admin, null), 409, "DSL_NOT_APPLIED");
     }
 
     @Test
@@ -249,7 +299,7 @@ class PermissionApiIT extends ApiTestBase {
         assertThat(old.get("inCurrentDsl").asBoolean()).isFalse();
         assertThat(old.get("effective").get("main").asString()).isEqualTo("NONE");
         Map<String, Object> sales = scope("sales", null);
-        assertThat(fieldErrors(call(
+        assertThat(validation(call(
                         "POST",
                         "/api/admin/roles/" + r + "/permissions/clear",
                         admin,
@@ -264,13 +314,22 @@ class PermissionApiIT extends ApiTestBase {
                                 Map.of("targets", List.of(oldTarget, old2)))
                         .statusCode())
                 .isEqualTo(204);
-        assertThat(json(call(
-                                "POST",
-                                "/api/admin/roles/" + r + "/permissions/clear",
-                                admin,
-                                Map.of("targets", List.of(oldTarget))))
-                        .get("code")
-                        .asString())
-                .isEqualTo("ROLE_NO_CHANGE");
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM permission_settings WHERE role_id = ?")
+                        .param(r)
+                        .query(Long.class)
+                        .single())
+                .isZero();
+        Map<String, Object> cleared = lastPermissionAudit(r);
+        assertThat(cleared.get("RESULT")).isEqualTo("SUCCESS");
+        assertThat((String) cleared.get("DETAIL")).contains("\"changes\"").contains("OLD");
+        assertProblem(
+                call(
+                        "POST",
+                        "/api/admin/roles/" + r + "/permissions/clear",
+                        admin,
+                        Map.of("targets", List.of(oldTarget))),
+                409,
+                "ROLE_NO_CHANGE");
+        assertThat(lastPermissionAudit(r).get("FAILURE_REASON")).isEqualTo("NO_CHANGE");
     }
 }

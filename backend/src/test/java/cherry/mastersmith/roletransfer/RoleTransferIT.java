@@ -64,6 +64,19 @@ class RoleTransferIT extends ApiTestBase {
         return http.send("POST", path, body, headers);
     }
 
+    /** 誤りの応答の状態コードと code を確かめる。 */
+    private void assertProblem(HttpResponse<String> r, int status, String code) {
+        assertThat(r.statusCode()).as(r.body()).isEqualTo(status);
+        assertThat(json(r).get("code").asString()).isEqualTo(code);
+    }
+
+    private Map<String, Object> lastTransferAudit() {
+        return jdbc.sql("SELECT * FROM audit_events WHERE event_type = 'ROLE_TRANSFER_APPLIED'"
+                        + " ORDER BY audit_event_id DESC FETCH FIRST 1 ROWS ONLY")
+                .query()
+                .singleRow();
+    }
+
     @Test
     void exportCheckAndApply() {
         long r1 = json(call("POST", "/api/admin/roles", admin, Map.of("name", "営業")))
@@ -95,7 +108,8 @@ class RoleTransferIT extends ApiTestBase {
                 "/api/admin/role-transfer/apply",
                 exported.body(),
                 same.get("fingerprint").asString());
-        assertThat(json(noChange).get("code").asString()).isEqualTo("ROLE_NO_CHANGE");
+        assertProblem(noChange, 409, "ROLE_NO_CHANGE");
+        assertThat(lastTransferAudit().get("FAILURE_REASON")).isEqualTo("NO_CHANGE");
 
         String file = "version: 1\nroles:\n  営業:\n    schemas:\n      sales:\n        main: FULL\n        tables:\n"
                 + "          dept_mst: {main: READ}\n  \" 新規 \":\n    schemas:\n      OLD: {main: READ}\n";
@@ -114,13 +128,30 @@ class RoleTransferIT extends ApiTestBase {
                 "/api/admin/role-transfer/apply", file, check.get("fingerprint").asString());
         assertThat(applied.statusCode()).isEqualTo(200);
         assertThat(applied.body()).isEqualTo("{\"created\":1,\"replaced\":1}");
+        Map<String, Object> success = lastTransferAudit();
+        assertThat(success.get("RESULT")).isEqualTo("SUCCESS");
+        assertThat(success.get("FAILURE_REASON")).isNull();
+        assertThat((String) success.get("DETAIL")).contains("fileSha256");
+        // 適用後の内部DB: 「営業」の設定は置き換わり（create の指定は消える）、「新規」が作られる
+        assertThat(jdbc.sql("SELECT schema_name, table_name, main_permission, create_permission"
+                                + " FROM permission_settings WHERE role_id = ? ORDER BY table_name")
+                        .param(r1)
+                        .query((rs, n) ->
+                                rs.getString(1) + "/" + rs.getString(2) + "/" + rs.getString(3) + "/" + rs.getObject(4))
+                        .list())
+                .containsExactly("sales//FULL/null", "sales/dept_mst/READ/null");
+        long newRole = jdbc.sql("SELECT role_id FROM roles WHERE name = '新規'")
+                .query(Long.class)
+                .single();
+        assertThat(jdbc.sql("SELECT schema_name || '/' || main_permission FROM permission_settings WHERE role_id = ?")
+                        .param(newRole)
+                        .query(String.class)
+                        .list())
+                .containsExactly("OLD/READ");
         HttpResponse<String> stale = yaml(
                 "/api/admin/role-transfer/apply", file, check.get("fingerprint").asString());
-        assertThat(json(stale).get("code").asString()).isEqualTo("ROLE_TRANSFER_STALE");
-        Map<String, Object> audit = jdbc.sql("SELECT * FROM audit_events WHERE event_type = 'ROLE_TRANSFER_APPLIED'"
-                        + " ORDER BY audit_event_id DESC FETCH FIRST 1 ROWS ONLY")
-                .query()
-                .singleRow();
+        assertProblem(stale, 409, "ROLE_TRANSFER_STALE");
+        Map<String, Object> audit = lastTransferAudit();
         assertThat(audit.get("FAILURE_REASON")).isEqualTo("ROLE_TRANSFER_STALE");
         assertThat((String) audit.get("DETAIL")).contains("fileSha256");
     }
@@ -139,28 +170,50 @@ class RoleTransferIT extends ApiTestBase {
 
     @Test
     void rejectsBadRequests() {
-        assertThat(fieldErrors(yaml("/api/admin/role-transfer/apply", "version: 1\nroles: {}\n", null)))
+        HttpResponse<String> noFingerprint = yaml("/api/admin/role-transfer/apply", "version: 1\nroles: {}\n", null);
+        assertProblem(noFingerprint, 400, "VALIDATION_FAILED");
+        assertThat(fieldErrors(noFingerprint))
                 .isEqualTo("[{\"field\":\"X-Role-Transfer-Fingerprint\",\"reason\":\"REQUIRED\"}]");
-        assertThat(fieldErrors(yaml("/api/admin/role-transfer/apply", "version: 1\nroles: {}\n", "A".repeat(64))))
+        HttpResponse<String> badFingerprint =
+                yaml("/api/admin/role-transfer/apply", "version: 1\nroles: {}\n", "A".repeat(64));
+        assertProblem(badFingerprint, 400, "VALIDATION_FAILED");
+        assertThat(fieldErrors(badFingerprint))
                 .isEqualTo("[{\"field\":\"X-Role-Transfer-Fingerprint\",\"reason\":\"INVALID_VALUE\"}]");
         HttpResponse<String> invalid = yaml("/api/admin/role-transfer/check", "version: 2\nroles: {}\n", null);
         assertThat(invalid.statusCode()).isEqualTo(400);
         assertThat(json(invalid).get("code").asString()).isEqualTo("ROLE_TRANSFER_INVALID");
         assertThat(json(invalid).get("errors").get(0).get("reason").asString()).isEqualTo("UNSUPPORTED_VERSION");
-        assertThat(http.send(
-                                "POST",
-                                "/api/admin/role-transfer/check",
-                                "{}",
-                                Map.of("Authorization", "Bearer " + admin, "Content-Type", "application/json"))
-                        .statusCode())
-                .isEqualTo(415);
-        assertThat(yaml("/api/admin/role-transfer/check", "x".repeat(5_242_881), null)
-                        .statusCode())
-                .isEqualTo(413);
+        assertProblem(
+                http.send(
+                        "POST",
+                        "/api/admin/role-transfer/check",
+                        "{}",
+                        Map.of("Authorization", "Bearer " + admin, "Content-Type", "application/json")),
+                415,
+                "UNSUPPORTED_MEDIA_TYPE");
+        assertProblem(yaml("/api/admin/role-transfer/check", "x".repeat(5_242_881), null), 413, "PAYLOAD_TOO_LARGE");
         dsl.clear();
-        assertThat(json(yaml("/api/admin/role-transfer/check", "version: 1\nroles: {}\n", null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("DSL_NOT_APPLIED");
+        assertProblem(yaml("/api/admin/role-transfer/check", "version: 1\nroles: {}\n", null), 409, "DSL_NOT_APPLIED");
+    }
+
+    @Test
+    void nonAdminCannotTransfer() {
+        String plain = loginNew("plaintransfer", false);
+        String file = "version: 1\nroles:\n  管理外:\n    schemas:\n      sales: {main: READ}\n";
+        assertProblem(call("GET", "/api/admin/role-transfer/export", plain, null), 403, "ACCESS_DENIED");
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Authorization", "Bearer " + plain);
+        headers.put("Content-Type", "application/yaml");
+        assertProblem(http.send("POST", "/api/admin/role-transfer/check", file, headers), 403, "ACCESS_DENIED");
+        String fingerprint = json(yaml("/api/admin/role-transfer/check", file, null))
+                .get("fingerprint")
+                .asString();
+        headers.put("X-Role-Transfer-Fingerprint", fingerprint);
+        assertProblem(http.send("POST", "/api/admin/role-transfer/apply", file, headers), 403, "ACCESS_DENIED");
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM roles WHERE name = '管理外'")
+                        .query(Long.class)
+                        .single())
+                .isZero();
+        assertProblem(call("GET", "/api/admin/role-transfer/export", null, null), 401, "AUTHENTICATION_REQUIRED");
     }
 }

@@ -60,11 +60,12 @@ class TransferParserTest {
                         + "            columns:\n              c:\n                create: true\n"))
                 .contains("COLUMN_AUX_NOT_ALLOWED");
         assertThat(reasons("version: 1\nroles:\n  a:\n    unknown: 1\n")).contains("UNKNOWN_KEY");
-        assertThat(reasons("version: 1\nroles:\n  Ａ: {}\n  ａ: {}\n")).isNotEmpty();
-        assertThat(reasons("version: 1\nroles: [1]\n")).isNotEmpty();
-        assertThat(reasons("version: 1\nroles:\n  a: !!str x\n")).isNotEmpty();
-        assertThat(reasons("version: 1\nroles:\n  a: &x {}\n  b: *x\n")).isNotEmpty();
-        assertThat(reasons("")).isNotEmpty();
+        // 全角の Ａ と ａ は名前の鍵（正規化して小文字にしたもの）が同じなので、ロールの重なり
+        assertThat(reasons("version: 1\nroles:\n  Ａ: {}\n  ａ: {}\n")).isEqualTo("[DUPLICATE_ROLE]");
+        assertThat(reasons("version: 1\nroles: [1]\n")).isEqualTo("[INVALID_VALUE]");
+        assertThat(reasons("version: 1\nroles:\n  a: !!str x\n")).isEqualTo("[TAG_NOT_ALLOWED]");
+        assertThat(reasons("version: 1\nroles:\n  a: &x {}\n  b: *x\n")).isEqualTo("[TOO_MANY_ALIASES]");
+        assertThat(reasons("")).isEqualTo("[INVALID_VALUE]");
     }
 
     @Test
