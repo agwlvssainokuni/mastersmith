@@ -324,5 +324,18 @@ class DslLoaderTest {
     @Test
     void messagesExistForAllKeys() {
         assertThat(DslMessages.keys()).hasSize(35);
+        DslError unknownKey = new DslError(DslErrorKind.SEMANTIC, null, null, null, "dsl.no.such.key", List.of());
+        String unknownJa = DslMessages.message(unknownKey, DisplayLanguage.JA);
+        String unknownEn = DslMessages.message(unknownKey, DisplayLanguage.EN);
+        for (String key : DslMessages.keys()) {
+            DslError error = new DslError(DslErrorKind.SEMANTIC, null, null, null, key, List.of());
+            String ja = DslMessages.message(error, DisplayLanguage.JA);
+            String en = DslMessages.message(error, DisplayLanguage.EN);
+            // 鍵ごとに日本語・英語の文言があり、鍵の無いときの汎用の文言に落ちない
+            assertThat(ja).as(key + " (ja)").isNotBlank().isNotEqualTo(unknownJa);
+            assertThat(en).as(key + " (en)").isNotBlank().isNotEqualTo(unknownEn);
+            assertThat(ja).as(key + " (ja は日本語)").containsPattern("[\\p{IsHiragana}\\p{IsKatakana}\\p{IsHan}]");
+            assertThat(en).as(key + " (en は英語)").doesNotContainPattern("[\\p{IsHiragana}\\p{IsKatakana}\\p{IsHan}]");
+        }
     }
 }

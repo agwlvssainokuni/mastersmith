@@ -17,6 +17,7 @@ package cherry.mastersmith.dslmanage;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import cherry.mastersmith.dsl.DslLoader;
 import cherry.mastersmith.support.ApiTestBase;
 import cherry.mastersmith.support.WebIntegrationTest;
 import java.io.IOException;
@@ -25,6 +26,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +54,38 @@ class DslApiIT extends ApiTestBase {
         jdbc.sql("DELETE FROM dsl_applied_revisions").update();
         startupLoader.reload();
         admin = loginNew("dsladmin", true);
+    }
+
+    /** 同じ文脈を使うほかのテストに、このクラスで置いたプレビュー・履歴・適用中の DSL を残さない。 */
+    @AfterEach
+    void tearDown() {
+        jdbc.sql("DELETE FROM dsl_previews").update();
+        jdbc.sql("DELETE FROM dsl_applied_revisions").update();
+        startupLoader.reload();
+    }
+
+    /** 誤りの応答の HTTP 状態と code の両方を確かめる。 */
+    private void assertProblem(HttpResponse<String> r, int status, String code) {
+        assertThat(r.statusCode()).isEqualTo(status);
+        assertThat(json(r).get("code").asString()).isEqualTo(code);
+    }
+
+    /** 履歴に1行足す（適用した日時は、この後に API で適用する版より前にする）。 */
+    private void insertRevision(byte[] bytes, String hash) {
+        jdbc.sql("INSERT INTO dsl_applied_revisions (revision_id, yaml_bytes, dsl_hash, source, applied_by_user_id,"
+                        + " applied_at) VALUES (CAST(? AS UUID), ?, ?, 'UPLOAD', 1, ?)")
+                .params(
+                        java.util.UUID.randomUUID().toString(),
+                        bytes,
+                        hash,
+                        java.time.OffsetDateTime.ofInstant(clock.instant().minusSeconds(60), java.time.ZoneOffset.UTC))
+                .update();
+    }
+
+    private long revisions() {
+        return jdbc.sql("SELECT COUNT(*) FROM dsl_applied_revisions")
+                .query(Long.class)
+                .single();
     }
 
     private HttpResponse<String> submit(String yaml, String source, Map<String, String> extra) {
@@ -96,14 +130,15 @@ class DslApiIT extends ApiTestBase {
         assertThat(download.headers().firstValue("Content-Disposition"))
                 .hasValueSatisfying(v -> assertThat(v).startsWith("attachment; filename=\"dsl-preview-"));
 
+        long appliedAudits = audits("DSL_APPLIED");
         HttpResponse<String> applied = call("POST", "/api/admin/dsl/apply", admin, Map.of("previewId", previewId));
         assertThat(applied.statusCode()).isEqualTo(200);
         assertThat(json(applied).get("preview").isNull()).isTrue();
         assertThat(json(applied).get("applied").get("dslHash").asString())
                 .isEqualTo(preview.get("dslHash").asString());
-        assertThat(audits("DSL_APPLIED")).isGreaterThanOrEqualTo(1);
+        assertThat(audits("DSL_APPLIED")).isEqualTo(appliedAudits + 1);
         HttpResponse<String> again = call("POST", "/api/admin/dsl/apply", admin, Map.of("previewId", previewId));
-        assertThat(json(again).get("code").asString()).isEqualTo("DSL_PREVIEW_CHANGED");
+        assertProblem(again, 409, "DSL_PREVIEW_CHANGED");
         JsonNode history = json(call("GET", "/api/admin/dsl/history", admin, null));
         assertThat(history.size()).isEqualTo(1);
         assertThat(history.get(0).get("current").asBoolean()).isTrue();
@@ -121,19 +156,16 @@ class DslApiIT extends ApiTestBase {
                         .get("change")
                         .asString())
                 .isEqualTo("UNCHANGED");
-        assertThat(call("POST", "/api/admin/dsl/history/" + java.util.UUID.randomUUID() + "/restore", admin, null)
-                        .statusCode())
-                .isEqualTo(404);
-        assertThat(call("POST", "/api/admin/dsl/history/abc/restore", admin, null)
-                        .statusCode())
-                .isEqualTo(400);
+        assertProblem(
+                call("POST", "/api/admin/dsl/history/" + java.util.UUID.randomUUID() + "/restore", admin, null),
+                404,
+                "DSL_REVISION_NOT_FOUND");
+        assertProblem(call("POST", "/api/admin/dsl/history/abc/restore", admin, null), 400, "VALIDATION_FAILED");
 
         assertThat(call("DELETE", "/api/admin/dsl/preview", admin, null).statusCode())
                 .isEqualTo(204);
-        assertThat(call("DELETE", "/api/admin/dsl/preview", admin, null).statusCode())
-                .isEqualTo(404);
-        assertThat(call("GET", "/api/admin/dsl/preview", admin, null).statusCode())
-                .isEqualTo(404);
+        assertProblem(call("DELETE", "/api/admin/dsl/preview", admin, null), 404, "DSL_PREVIEW_NOT_FOUND");
+        assertProblem(call("GET", "/api/admin/dsl/preview", admin, null), 404, "DSL_PREVIEW_NOT_FOUND");
     }
 
     @Test
@@ -163,22 +195,18 @@ class DslApiIT extends ApiTestBase {
                 "/api/admin/dsl/preview?source=PASTE",
                 "x",
                 Map.of("Authorization", "Bearer " + admin, "Content-Type", "text/plain"));
-        assertThat(text.statusCode()).isEqualTo(415);
-        assertThat(submit(sample(), "RESTORE", Map.of()).statusCode()).isEqualTo(400);
-        assertThat(json(submit("", "PASTE", Map.of()))
-                        .get("errors")
-                        .get(0)
-                        .get("message")
-                        .asString())
-                .startsWith("書式の版（version）がありません");
+        assertProblem(text, 415, "UNSUPPORTED_MEDIA_TYPE");
+        assertProblem(submit(sample(), "RESTORE", Map.of()), 400, "VALIDATION_FAILED");
+        HttpResponse<String> empty = submit("", "PASTE", Map.of());
+        assertProblem(empty, 422, "DSL_INVALID");
+        assertThat(json(empty).get("errors").get(0).get("message").asString()).startsWith("書式の版（version）がありません");
     }
 
     @Test
     void sizeLimitAndApplyValidation() {
         long rejected = audits("DSL_SUBMISSION_REJECTED");
         HttpResponse<String> big = submit("#".repeat(10_485_761), "UPLOAD", Map.of());
-        assertThat(big.statusCode()).isEqualTo(413);
-        assertThat(json(big).get("code").asString()).isEqualTo("DSL_TOO_LARGE");
+        assertProblem(big, 413, "DSL_TOO_LARGE");
         assertThat(audits("DSL_SUBMISSION_REJECTED")).isEqualTo(rejected + 1);
         Map<String, Object> row = jdbc.sql("SELECT * FROM audit_events WHERE event_type = 'DSL_SUBMISSION_REJECTED'"
                         + " ORDER BY audit_event_id DESC FETCH FIRST 1 ROWS ONLY")
@@ -187,35 +215,84 @@ class DslApiIT extends ApiTestBase {
         assertThat(row.get("REJECTION_KIND")).isEqualTo("SIZE_LIMIT");
         assertThat(row.get("DSL_SOURCE")).isEqualTo("UPLOAD");
         assertThat(row.get("DSL_HASH")).isNull();
-        assertThat(call("POST", "/api/admin/dsl/apply", admin, Map.of("previewId", "abc"))
-                        .statusCode())
-                .isEqualTo(400);
-        assertThat(call("POST", "/api/admin/dsl/apply", admin, "{\"previewId\":")
-                        .statusCode())
-                .isEqualTo(400);
-        assertThat(call("POST", "/api/admin/dsl/preview/generate", admin, null).statusCode())
-                .isEqualTo(503);
-        assertThat(json(call("POST", "/api/admin/dsl/preview/generate", admin, null))
-                        .get("code")
-                        .asString())
-                .isEqualTo("TARGET_DB_UNCONFIGURED");
+        assertProblem(
+                call("POST", "/api/admin/dsl/apply", admin, Map.of("previewId", "abc")), 400, "VALIDATION_FAILED");
+        assertProblem(call("POST", "/api/admin/dsl/apply", admin, "{\"previewId\":"), 400, "MALFORMED_REQUEST");
+        assertProblem(call("POST", "/api/admin/dsl/preview/generate", admin, null), 503, "TARGET_DB_UNCONFIGURED");
     }
 
     @Test
     void historyIsLimitedAndUnreadableAppliedIsReported() {
-        jdbc.sql("INSERT INTO dsl_applied_revisions (revision_id, yaml_bytes, dsl_hash, source, applied_by_user_id,"
-                        + " applied_at) VALUES (CAST(? AS UUID), ?, ?, 'UPLOAD', 1, CURRENT_TIMESTAMP)")
-                .params(
-                        java.util.UUID.randomUUID().toString(),
-                        "version: 1\n".getBytes(StandardCharsets.UTF_8),
-                        "a".repeat(64))
-                .update();
+        // 上限（既定の 20 件）を超える 24 件を先に置き、最後に読めない版を足す
+        for (int i = 0; i < 24; i++) {
+            byte[] bytes = (sample() + "\n# " + i + "\n").getBytes(StandardCharsets.UTF_8);
+            insertRevision(bytes, DslLoader.hash(bytes));
+        }
+        insertRevision("version: 1\n".getBytes(StandardCharsets.UTF_8), "a".repeat(64));
         startupLoader.reload();
         JsonNode status = json(call("GET", "/api/admin/dsl/status", admin, null));
         assertThat(status.get("appliedUnreadable").asBoolean()).isTrue();
         assertThat(status.get("applied").isNull()).isFalse();
         assertThat(call("GET", "/api/admin/dsl/applied/download", admin, null).statusCode())
                 .isEqualTo(200);
+
+        // 履歴の一覧は新しい方から上限の 20 件だけ（表には 25 件ある）
+        assertThat(revisions()).isEqualTo(25);
+        JsonNode history = json(call("GET", "/api/admin/dsl/history", admin, null));
+        assertThat(history.size()).isEqualTo(20);
+        assertThat(history.get(0).get("current").asBoolean()).isTrue();
+        assertThat(history.get(0).get("dslHash").asString()).isEqualTo("a".repeat(64));
+
+        // 適用すると、上限を超えた古い版が表から消える
+        String previewId =
+                json(submit(sample(), "PASTE", Map.of())).get("previewId").asString();
+        HttpResponse<String> applied = call("POST", "/api/admin/dsl/apply", admin, Map.of("previewId", previewId));
+        assertThat(applied.statusCode()).isEqualTo(200);
+        assertThat(json(applied).get("appliedUnreadable").asBoolean()).isFalse();
+        assertThat(revisions()).isEqualTo(20);
+        JsonNode trimmed = json(call("GET", "/api/admin/dsl/history", admin, null));
+        assertThat(trimmed.size()).isEqualTo(20);
+        assertThat(trimmed.get(0).get("current").asBoolean()).isTrue();
+        assertThat(trimmed.get(1).get("dslHash").asString()).isEqualTo("a".repeat(64));
+    }
+
+    @Test
+    void nonAdminAndAnonymousAreRejected() {
+        String plain = loginNew("dslplain", false);
+        String previewId =
+                json(submit(sample(), "PASTE", Map.of())).get("previewId").asString();
+        String revisionId = java.util.UUID.randomUUID().toString();
+        String[][] endpoints = {
+            {"GET", "/api/admin/dsl/status"},
+            {"GET", "/api/admin/dsl/preview"},
+            {"DELETE", "/api/admin/dsl/preview"},
+            {"POST", "/api/admin/dsl/preview/generate"},
+            {"GET", "/api/admin/dsl/preview/download"},
+            {"GET", "/api/admin/dsl/applied/download"},
+            {"POST", "/api/admin/dsl/apply"},
+            {"GET", "/api/admin/dsl/history"},
+            {"POST", "/api/admin/dsl/history/" + revisionId + "/restore"},
+        };
+        for (String[] e : endpoints) {
+            Object body = e[1].endsWith("/apply") ? Map.of("previewId", previewId) : null;
+            assertProblem(call(e[0], e[1], plain, body), 403, "ACCESS_DENIED");
+            assertProblem(call(e[0], e[1], null, body), 401, "AUTHENTICATION_REQUIRED");
+        }
+        HttpResponse<String> submitted = http.send(
+                "POST",
+                "/api/admin/dsl/preview?source=PASTE",
+                sample(),
+                Map.of("Authorization", "Bearer " + plain, "Content-Type", "application/yaml"));
+        assertProblem(submitted, 403, "ACCESS_DENIED");
+        HttpResponse<String> anonymous = http.send(
+                "POST", "/api/admin/dsl/preview?source=PASTE", sample(), Map.of("Content-Type", "application/yaml"));
+        assertProblem(anonymous, 401, "AUTHENTICATION_REQUIRED");
+
+        // 拒んだ要求は、プレビューも適用中の版も変えない
+        JsonNode status = json(call("GET", "/api/admin/dsl/status", admin, null));
+        assertThat(status.get("preview").get("previewId").asString()).isEqualTo(previewId);
+        assertThat(status.get("applied").isNull()).isTrue();
+        assertThat(revisions()).isZero();
     }
 
     @Test

@@ -32,7 +32,7 @@
 | IN | IN-4.3 | └ PostgreSQL の timestamptz（精度 6） |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |
 | OU | OU-1 | **[文書全体]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-1.1 | └ 先頭が「# generated from the target database schema by MasterSmith」の行と `version: 2` | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| OU | OU-1.2 | └ 生成した DSL を読み込むと誤りが 0 件 | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| OU | OU-1.2 | └ 生成した DSL を読み込むと誤りが 0 件 | ◯ |  |  |  |  |  |  |  | ◯ |  |  |  | ◯ | ◯ |  |  |  |
 | OU | OU-1.3 | └ スキーマ名と日本語の表示名が shop | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-1.4 | └ メニューがテーブル名の順（dept・emp） | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-1.5 | └ 生成し直してもハッシュが同じ |  | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
@@ -99,7 +99,7 @@
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - `generatesDefaultDslFromMysqlSchema` は1つの写しから作った DSL を列ごとに確かめているので、文書全体・決まった出力・列ごとに分けて8列にした。`cleansComments`・`datetimePrecisionOnlyWhenDifferentFromDefault` は入力ごとに列を分けた。
-- C09・C13・C14 は生成した DSL を読み込んで使うが、誤りが 0 件であることは明示的に確かめていない（C01 だけ）。
+- C09・C13・C14 は生成した DSL を読み込んで使い、誤りが 0 件であることも確かめる（補助の `loadWithoutErrors`。以前は C01 だけだったのを直した）。
 - C04 で note が一覧に出ない（順なし）ため、emp の dept_code・active の順が 2・3 になる。本体では長さが 255 を超える文字列を長い文字列（textarea・一覧に出さない）に分類しており、C04 はその分類の確認にあたる（255 ちょうどの境界は確かめていない）。
 - 日時の精度の既定は本体で MySQL・MariaDB が 0、PostgreSQL が 6。C17 は PostgreSQL の既定と同じなので書かない。PostgreSQL で既定と違う精度（例: 3）は `backend/src/test/java/cherry/mastersmith/targetdb/SchemaSnapshotReaderIT.java` が確かめる。
 - MySQL 以外（MariaDB・PostgreSQL）の型の分類は、このクラスでは C17 の精度のほかは確かめていない（`backend/src/test/java/cherry/mastersmith/targetdb/SchemaSnapshotReaderIT.java` が実際の DB で確かめる）。

@@ -109,8 +109,16 @@ class DslWarningsTest {
                     .isEqualTo("TARGET_UNAVAILABLE");
             assertThat(DslWarnings.unavailable(TargetDbException.Reason.CONNECTION_FAILED, lang)
                             .get(0)
-                            .message())
-                    .isNotBlank();
+                            .kind())
+                    .isEqualTo("TARGET_UNAVAILABLE");
+            for (TargetDbException.Reason reason : TargetDbException.Reason.values()) {
+                assertThat(DslWarnings.unavailable(reason, lang))
+                        .as(reason + "/" + lang)
+                        .hasSize(1);
+                assertThat(DslWarnings.unavailable(reason, lang).get(0).message())
+                        .as(reason + "/" + lang)
+                        .isNotBlank();
+            }
         }
     }
 

@@ -47,8 +47,8 @@
 | `common/web` | [CommonWebTest](common/web/CommonWebTest.md) | 単体 | 4 | 33 | 0 |
 | `common/web` | [ForwardedHeadersErrorDispatchIT](common/web/ForwardedHeadersErrorDispatchIT.md) | 結合 | 3 | 3 | 0 |
 | `common/web` | [RequestEdgesIT](common/web/RequestEdgesIT.md) | 結合 | 2 | 10 | 2 |
-| `dsl` | [DslLoaderTest](dsl/DslLoaderTest.md) | 単体 | 19 | 48 | 1 |
-| `dslmanage` | [DslApiIT](dslmanage/DslApiIT.md) | 結合 | 5 | 21 | 1 |
+| `dsl` | [DslLoaderTest](dsl/DslLoaderTest.md) | 単体 | 19 | 48 | 0 |
+| `dslmanage` | [DslApiIT](dslmanage/DslApiIT.md) | 結合 | 6 | 25 | 0 |
 | `dslmanage` | [DslGeneratorTest](dslmanage/DslGeneratorTest.md) | 単体 | 4 | 17 | 0 |
 | `dslmanage` | [DslWarningsTest](dslmanage/DslWarningsTest.md) | 単体 | 4 | 17 | 0 |
 | `health` | [InternalDbHealthIndicatorTest](health/InternalDbHealthIndicatorTest.md) | 単体 | 4 | 6 | 1 |

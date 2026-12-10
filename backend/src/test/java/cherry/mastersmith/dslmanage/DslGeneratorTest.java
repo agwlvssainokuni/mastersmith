@@ -124,8 +124,15 @@ class DslGeneratorTest {
                         new Table("b", false, null, List.of(c), List.of(), List.of()),
                         new Table("A", false, null, List.of(c), List.of(), List.of()),
                         new Table("a", false, null, List.of(c), List.of(), List.of())));
-        DslModel model = LOADER.load(DslGenerator.generate(s)).model();
+        DslModel model = loadWithoutErrors(DslGenerator.generate(s));
         assertThat(model.schema().tables().keySet()).containsExactly("A", "a", "b");
+    }
+
+    /** 生成した DSL を読み込み、誤りが無いことを確かめてからモデルを返す。 */
+    private static DslModel loadWithoutErrors(byte[] bytes) {
+        DslLoadResult result = LOADER.load(bytes);
+        assertThat(result.errors()).isEmpty();
+        return result.model();
     }
 
     @Test
@@ -137,7 +144,7 @@ class DslGeneratorTest {
         SchemaSnapshot s = new SchemaSnapshot(
                 "x", DbProduct.MYSQL, List.of(new Table("t", false, "テーブル\r\n説明", List.of(c), List.of(), List.of())));
         byte[] bytes = DslGenerator.generate(s);
-        DslModel model = LOADER.load(bytes).model();
+        DslModel model = loadWithoutErrors(bytes);
         assertThat(model.schema().tables().get("t").columns().get("id").label().ja())
                 .isEqualTo("1行目\n2行目");
         assertThat(model.schema().tables().get("t").label().ja()).isEqualTo("テーブル\r\n説明".replace("\r", ""));

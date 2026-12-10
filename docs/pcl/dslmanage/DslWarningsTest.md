@@ -41,8 +41,8 @@
 | OU | OU-1.6 | └ 文言に「照合できませんでした」 |  |  |  | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-2 | **[対象DB を使えないときの警告]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ 1件目の種類が TARGET_UNCONFIGURED |  |  |  |  | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |
-| OU | OU-2.2 | └ 1件目の種類が TARGET_UNAVAILABLE |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |  |  |  |  |
-| OU | OU-2.3 | └ 1件目の文言が空でない |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |  |  |  |
+| OU | OU-2.2 | └ 1件目の種類が TARGET_UNAVAILABLE |  |  |  |  |  | ◯ | ◯ |  |  |  |  |  |  |  |  |  |  |
+| OU | OU-2.3 | └ 警告がちょうど1件で、文言が空でない |  |  |  |  | ◯ | ◯ | ◯ |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-3 | **[型の比較の結果]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-3.1 | └ 同じ型とみなす（true） |  |  |  |  |  |  |  | ◯ | ◯ | ◯ |  |  | ◯ |  | ◯ |  |  |
 | OU | OU-3.2 | └ 違う型とみなす（false） |  |  |  |  |  |  |  |  |  |  | ◯ | ◯ |  | ◯ |  |  |  |
@@ -56,9 +56,9 @@
 - C02: `reportsMissingTablesColumnsAndTypeDifferences`（英語） — 列・テーブルが無い警告の文言
 - C03: `reportsSchemaMismatch`（英語） — スキーマ名の違いは1件だけ
 - C04: `reportsSchemaMismatch`（日本語） — スキーマ名の違いの文言
-- C05: `unavailableMessages`（UNCONFIGURED・全言語） — 設定なしの警告
-- C06: `unavailableMessages`（TIMEOUT・全言語） — 使えない警告
-- C07: `unavailableMessages`（CONNECTION_FAILED・全言語） — 文言がある
+- C05: `unavailableMessages`（UNCONFIGURED・全言語） — 設定なしの警告1件・文言あり
+- C06: `unavailableMessages`（TIMEOUT・全言語） — 使えない警告1件・文言あり
+- C07: `unavailableMessages`（CONNECTION_FAILED・全言語） — 使えない警告1件・文言あり
 - C08: `comparesTypes`（int unsigned） — unsigned を受ける
 - C09: `comparesTypes`（int(10) unsigned） — 括弧付きの表記を受ける
 - C10: `comparesTypes`（numeric 一致） — 精度・桁が同じ
@@ -73,6 +73,6 @@
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - `reportsMissingTablesColumnsAndTypeDifferences` は同じ写しを日本語・英語で照合しており、確かめる中身が違うので言語ごとに2列にした（種類・順の確認は日本語の結果だけ）。`reportsSchemaMismatch` も言語ごとに2列。
-- `unavailableMessages` はすべての表示言語でループしており、言語ごとの列には分けず、理由ごとに3列にした。確かめているのは TIMEOUT → TARGET_UNAVAILABLE の種類と CONNECTION_FAILED の文言が空でないことだけで、CONNECTION_FAILED の種類は確かめていない（本体では TARGET_UNAVAILABLE になる）。
+- `unavailableMessages` はすべての表示言語でループしており、言語ごとの列には分けず、理由ごとに3列にした。理由ごとに1件目の種類（UNCONFIGURED → TARGET_UNCONFIGURED、TIMEOUT・CONNECTION_FAILED → TARGET_UNAVAILABLE）と、警告がちょうど1件で文言が空でないことを確かめる（以前は CONNECTION_FAILED の種類と、UNCONFIGURED・TIMEOUT の文言を確かめていなかったのを直した）。言語ごとに文言が違うことまでは見ていない。
 - `comparesTypes` は比較・表記の呼び出しごとに列を分けた。長さ（varchar の長さ）が違うときの false、`describe` の長さを持つ型・長さも精度も無い型は確かめていない（長さの違いは C01 の照合で間接的に確かめている）。
 - C01 の型の違いの文言は、DSL 側は見本に書いたままの型名（VARCHAR）、対象DB 側は写しの型名（varchar）で出る。
