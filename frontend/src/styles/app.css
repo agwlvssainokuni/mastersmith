@@ -124,7 +124,10 @@ a {
   margin-bottom: 1rem;
 }
 
+/* 位置の基準にして、中の絶対配置の要素（読み上げ用の .ms-visually-hidden など）も横送りの中に収める。
+   基準でないと、それらが切り取りから抜けてページの幅を押し広げる（UI-901） */
 .ms-scroll {
+  position: relative;
   overflow-x: auto;
   max-width: 100%;
 }

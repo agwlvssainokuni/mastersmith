@@ -20,16 +20,16 @@ import { adminEmail, adminPassword } from './env'
 import type { DisplayCombo } from './displayCombos'
 
 /** 表示の組を本物の道で切り替える（読み込みの前に表示の設定を置き、ブランドカラーは答えを差し替える。UI-902）。 */
-export async function useCombo(page: Page, combo: DisplayCombo) {
+export async function useCombo(page: Page, combo: DisplayCombo, language: Language = 'ja') {
   if (combo.viewport) await page.setViewportSize(combo.viewport)
   await page.addInitScript(
-    ([theme, fontSize]) => {
+    ([language, theme, fontSize]) => {
       localStorage.setItem(
         'mastersmith.display-settings',
-        JSON.stringify({ language: 'ja', theme, fontSize }),
+        JSON.stringify({ language, theme, fontSize }),
       )
     },
-    [combo.theme, combo.fontSize],
+    [language, combo.theme, combo.fontSize],
   )
   await page.route('**/api/appearance', async (route) => {
     const response = await route.fetch()
@@ -38,13 +38,27 @@ export async function useCombo(page: Page, combo: DisplayCombo) {
   })
 }
 
-/** 画面からログインする。 */
-export async function login(page: Page, email = adminEmail, password = adminPassword) {
+export type Language = 'ja' | 'en'
+
+/** ログインの画面の文言（言語ごと）。 */
+export const loginLabels = {
+  ja: { email: 'メールアドレス', password: 'パスワード', submit: 'ログイン', home: 'ホーム' },
+  en: { email: 'Email address', password: 'Password', submit: 'Log in', home: 'Home' },
+} as const
+
+/** 画面からログインする（ログインの画面とホームの文言は language で選ぶ）。 */
+export async function login(
+  page: Page,
+  email = adminEmail,
+  password = adminPassword,
+  language: Language = 'ja',
+) {
+  const labels = loginLabels[language]
   await page.goto('/login')
-  await page.getByLabel('メールアドレス').fill(email)
-  await page.getByLabel('パスワード').fill(password)
-  await page.getByRole('button', { name: 'ログイン' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible()
+  await page.getByLabel(labels.email).fill(email)
+  await page.getByLabel(labels.password).fill(password)
+  await page.getByRole('button', { name: labels.submit }).click()
+  await expect(page.getByRole('heading', { level: 1, name: labels.home })).toBeVisible()
 }
 
 /** 実際のブラウザの axe（WCAG 2.x の A・AA）。規則を外さない（UI-900）。 */
@@ -72,10 +86,17 @@ export async function expectNoHorizontalOverflow(page: Page, label: string) {
     const width = document.documentElement.clientWidth
     const overflow = document.documentElement.scrollWidth - width
     if (overflow <= 0) return { overflow: 0, culprits: [] as string[] }
+    // 祖先の切り取り（overflow）の中に収まるか。絶対配置の要素は、位置の基準（static でない祖先）より
+    // 内側の切り取りでは切られない（基準の外へ抜けてページを押し広げる）ので、基準から外側だけを見る
     const clipped = (el: Element) => {
+      let absolute = getComputedStyle(el).position === 'absolute'
       for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-        if (['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(p).overflowX))
-          return true
+        const style = getComputedStyle(p)
+        if (!absolute && ['auto', 'scroll', 'hidden', 'clip'].includes(style.overflowX)) return true
+        if (absolute && style.position !== 'static') {
+          absolute = style.position === 'absolute'
+          if (['auto', 'scroll', 'hidden', 'clip'].includes(style.overflowX)) return true
+        }
       }
       return false
     }
@@ -83,8 +104,9 @@ export async function expectNoHorizontalOverflow(page: Page, label: string) {
     const culprits: string[] = []
     for (const el of Array.from(document.querySelectorAll('body *'))) {
       if (!sticksOut(el) || clipped(el)) continue
-      // 子がはみ出していないのに自分がはみ出している要素（はみ出しの元）だけを挙げる
-      if (Array.from(el.children).some((c) => sticksOut(c))) continue
+      // 子がはみ出していないのに自分がはみ出している要素（はみ出しの元）だけを挙げる。
+      // 自分のスクロールの中に収まる子（切り取られる子）のはみ出しは数えない（自分が元になる）
+      if (Array.from(el.children).some((c) => sticksOut(c) && !clipped(c))) continue
       const r = el.getBoundingClientRect()
       const text = (el.textContent ?? '').trim().slice(0, 30)
       culprits.push(

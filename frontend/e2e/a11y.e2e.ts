@@ -18,9 +18,18 @@ import { expect, test, type Page } from '@playwright/test'
 import { adminApi, userApi } from './support/api'
 import { adminEmail, adminPassword, userEmail, userPassword } from './support/env'
 import { displayCombos, narrowWorst, type DisplayCombo } from './support/displayCombos'
-import { expectNoAxeViolations, expectNoHorizontalOverflow, login, useCombo } from './support/page'
+import {
+  expectNoAxeViolations,
+  expectNoHorizontalOverflow,
+  login,
+  loginLabels,
+  useCombo,
+  type Language,
+} from './support/page'
 
 let roleId = 0
+/** 始める前の表示の設定（サーバー側）。終わったら戻す。 */
+const original: { email: string; password: () => string; prefs: unknown }[] = []
 
 test.beforeAll(async () => {
   const { ctx, call } = await adminApi()
@@ -28,15 +37,37 @@ test.beforeAll(async () => {
     (r: { name: string }) => r.name === 'E2E 担当',
   ).roleId
   await ctx.dispose()
+  for (const [email, password] of [
+    [adminEmail, () => adminPassword],
+    [userEmail, userPassword],
+  ] as const) {
+    const user = await userApi(email, password())
+    original.push({ email, password, prefs: (await user.call('GET', '/api/me/preferences')).body })
+    await user.ctx.dispose()
+  }
+})
+
+test.afterAll(async () => {
+  for (const { email, password, prefs } of original) {
+    const { ctx, call } = await userApi(email, password())
+    const saved = await call('PUT', '/api/me/preferences', prefs)
+    await ctx.dispose()
+    expect(saved.status, `${email} の表示の設定を戻す`).toBe(200)
+  }
 })
 
 /** 利用者の表示の設定（サーバー側）も組に合わせる。 */
-async function savePreferences(combo: DisplayCombo, email = adminEmail, password = adminPassword) {
+async function savePreferences(
+  combo: DisplayCombo,
+  email = adminEmail,
+  password = adminPassword,
+  language: Language = 'ja',
+) {
   const { ctx, call } = await userApi(email, password)
   const now = (await call('GET', '/api/me/preferences')).body
   await call('PUT', '/api/me/preferences', {
     ...now,
-    language: 'ja',
+    language,
     theme: combo.theme,
     fontSize: combo.fontSize,
   })
@@ -97,6 +128,7 @@ async function openStates(page: Page, combo: DisplayCombo) {
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toBeVisible()
   await expectNoAxeViolations(page, `${combo.name} 削除の確かめ`)
+  await expectNoHorizontalOverflow(page, `${combo.name} 削除の確かめ`)
   await dialog.getByRole('button', { name: 'やめる' }).click()
   // 参照ピッカー
   await page.goto('/tables/new?schema=sample&table=emp')
@@ -128,7 +160,9 @@ for (const combo of displayCombos) {
     // ログインの画面（誤りを出した状態も）
     await check(page, '/login', `${combo.name} /login`)
     await page.getByRole('button', { name: 'ログイン' }).click()
+    await expect(page.getByText('メールアドレスを入力してください')).toBeVisible()
     await expectNoAxeViolations(page, `${combo.name} /login（誤り）`)
+    await expectNoHorizontalOverflow(page, `${combo.name} /login（誤り）`)
     await check(page, '/register', `${combo.name} /register`)
     await login(page)
     for (const path of [
@@ -143,6 +177,7 @@ for (const combo of displayCombos) {
     await page.getByRole('button', { name: '保存' }).click()
     await expect(page.getByText(/件の入力を確かめてください/)).toBeVisible()
     await expectNoAxeViolations(page, `${combo.name} 作成（誤り）`)
+    await expectNoHorizontalOverflow(page, `${combo.name} 作成（誤り）`)
     // 詳細と更新（一覧から開く）
     await page.goto('/tables?schema=sample&table=emp')
     await page
@@ -168,6 +203,44 @@ for (const combo of displayCombos) {
     await check(page, '/admin/users', `${combo.name} 管理者でない /admin/users`)
     await expect(page.getByText('この画面を使う権限がありません')).toBeVisible()
     await check(page, '/', `${combo.name} 管理者でない /`)
+  })
+}
+
+// 英語の画面（文言が長く、折り返し・はみ出しが変わる）。既定の幅と狭い幅の悪い側の組で確かめる
+for (const combo of [displayCombos.find((c) => c.name === 'a-light-md')!, narrowWorst]) {
+  test(`英語の画面（見た目の組 ${combo.name}）で、axe の違反と横のはみ出しが無い`, async ({
+    page,
+  }) => {
+    const en = loginLabels.en
+    await savePreferences(combo, adminEmail, adminPassword, 'en')
+    await useCombo(page, combo, 'en')
+    await check(page, '/login', `en ${combo.name} /login`)
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible()
+    await page.getByRole('button', { name: en.submit }).click()
+    await expect(page.getByText('Enter your email address')).toBeVisible()
+    await expectNoAxeViolations(page, `en ${combo.name} /login（誤り）`)
+    await expectNoHorizontalOverflow(page, `en ${combo.name} /login（誤り）`)
+    await check(page, '/register', `en ${combo.name} /register`)
+    await login(page, adminEmail, adminPassword, 'en')
+    for (const path of [
+      ...screens,
+      `/admin/roles/${roleId}`,
+      `/admin/roles/${roleId}/assignments`,
+    ]) {
+      await check(page, path, `en ${combo.name} ${path}`)
+    }
+    // 誤りを出した作成の画面
+    await page.goto('/tables/new?schema=sample&table=emp')
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText(/^Check \d+ input/)).toBeVisible()
+    await expectNoAxeViolations(page, `en ${combo.name} 作成（誤り）`)
+    await expectNoHorizontalOverflow(page, `en ${combo.name} 作成（誤り）`)
+    // 管理者でない人（権限が無いときの表示）
+    await savePreferences(combo, userEmail, userPassword(), 'en')
+    await page.context().clearCookies()
+    await login(page, userEmail, userPassword(), 'en')
+    await check(page, '/admin/users', `en ${combo.name} 管理者でない /admin/users`)
+    await expect(page.getByText('You do not have permission to use this page.')).toBeVisible()
   })
 }
 
