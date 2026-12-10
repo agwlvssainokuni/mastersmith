@@ -27,6 +27,8 @@ interface Props {
   disabled?: boolean
   languageHelp?: string
   themeHelp?: string
+  /** 項目ごとの誤りの文（サーバーの fieldErrors など）。まとまりのすぐ下に出す */
+  errors?: { language?: string; theme?: string; fontSize?: string }
 }
 
 /** 言語・テーマ・文字の大きさの選択（登録・プリファレンス）。 */
@@ -38,8 +40,15 @@ export function DisplayRadios({
   disabled,
   languageHelp,
   themeHelp,
+  errors = {},
 }: Props) {
   const { t } = useI18n()
+  const error = (key: keyof NonNullable<Props['errors']>) =>
+    errors[key] ? (
+      <p className="ms-error" id={`${idPrefix}-${key}-error`}>
+        {errors[key]}
+      </p>
+    ) : null
   return (
     <>
       <RadioGroup
@@ -50,6 +59,7 @@ export function DisplayRadios({
         options={LANGUAGES.map((lang) => ({ value: lang, label: LANGUAGE_NAMES[lang], lang }))}
         onChange={(v) => onChange({ ...value, language: v as Language })}
       />
+      {error('language')}
       {languageHelp && <p className="ms-help">{languageHelp}</p>}
       {themeHelp && <p className="ms-help">{themeHelp}</p>}
       <RadioGroup
@@ -63,6 +73,7 @@ export function DisplayRadios({
         }))}
         onChange={(v) => onChange({ ...value, theme: v as ThemeSetting })}
       />
+      {error('theme')}
       <RadioGroup
         name={`${idPrefix}-fontsize`}
         legend={labels.fontSize}
@@ -74,6 +85,7 @@ export function DisplayRadios({
         }))}
         onChange={(v) => onChange({ ...value, fontSize: v as FontSize })}
       />
+      {error('fontSize')}
     </>
   )
 }

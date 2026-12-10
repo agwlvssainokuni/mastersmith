@@ -22,7 +22,7 @@ import {
   type FontSize,
   type ThemeSetting,
 } from '../../app/display/displaySettings'
-import { useI18n } from '../../app/i18n/I18nContext'
+import { translate, useI18n } from '../../app/i18n/I18nContext'
 import { isLanguage, type Language } from '../../app/i18n/types'
 import { useAppState } from '../../app/session/AppStateContext'
 import { isValidZone, useDisplayTimeZone } from '../../app/time/DisplayTimeZone'
@@ -146,7 +146,12 @@ export function PreferencesPage() {
       setForm(prefs)
       setPreview(null)
       window.setTimeout(
-        () => toast.show({ message: t('preferences.saved'), variant: 'success' }),
+        // 言語を変えて保存したときは、新しい言語で知らせる（この t は保存の前の言語のまま）
+        () =>
+          toast.show({
+            message: translate(prefs.language, 'preferences.saved'),
+            variant: 'success',
+          }),
         0,
       )
       return
@@ -236,6 +241,7 @@ export function PreferencesPage() {
           themeHelp={t('preferences.previewHelp')}
           value={form}
           disabled={busy}
+          errors={{ language: errors.language, theme: errors.theme, fontSize: errors.fontSize }}
           onChange={(v) => change({ ...form, ...v })}
         />
         {storedUnusable && <Alert variant="warning">{t('preferences.timeZoneUnusable')}</Alert>}

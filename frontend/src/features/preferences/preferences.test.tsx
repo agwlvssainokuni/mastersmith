@@ -105,6 +105,19 @@ describe('プリファレンス', () => {
     ])
   })
 
+  it('言語を English に変えて保存すると、保存の知らせも English で出す', async () => {
+    renderApp('/me/preferences', {
+      routes: {
+        'PUT /api/me/preferences': { body: { ...prefs, language: 'en' } },
+      },
+    })
+    await screen.findByLabelText('氏名')
+    await userEvent.click(screen.getByLabelText('English'))
+    await userEvent.click(screen.getByRole('button', { name: '保存する' }))
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(screen.queryByText('保存しました')).not.toBeInTheDocument()
+  })
+
   it('保存の誤りと読み込みの失敗', async () => {
     const { calls } = renderApp('/me/preferences', {
       routes: {
@@ -127,6 +140,10 @@ describe('プリファレンス', () => {
     expect(await screen.findByText('入力を確かめてください。')).toBeInTheDocument()
     expect(screen.getByText('氏名は 254 文字以内で入力してください')).toBeInTheDocument()
     expect(screen.getByText('タイムゾーンを選び直してください')).toBeInTheDocument()
+    // テーマの項目の誤りは、テーマのまとまりのすぐ下に出す
+    const themeError = screen.getByText('選択を確かめてください')
+    expect(themeError).toHaveAttribute('id', 'preferences-theme-error')
+    expect(screen.getByRole('group', { name: 'テーマ' }).nextElementSibling).toBe(themeError)
     expect(
       calls
         .filter((c) => c.method === 'PUT' && c.path === '/api/me/preferences')
