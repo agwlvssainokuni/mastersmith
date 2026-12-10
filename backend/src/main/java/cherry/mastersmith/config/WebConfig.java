@@ -15,6 +15,7 @@
  */
 package cherry.mastersmith.config;
 
+import cherry.mastersmith.common.web.ActuatorHealthComponentFilter;
 import cherry.mastersmith.common.web.CacheControlFilter;
 import cherry.mastersmith.common.web.TrustedForwardedHeaderFilter;
 import jakarta.servlet.DispatcherType;
@@ -47,6 +48,16 @@ public class WebConfig {
                 new FilterRegistrationBean<>(new CacheControlFilter());
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
         registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ERROR);
+        return registration;
+    }
+
+    /** ヘルスチェックの部品ごとの道は、ほかの見つからない道と同じ 404 にする（PLT-051・ERR-001）。 */
+    @Bean
+    public FilterRegistrationBean<ActuatorHealthComponentFilter> actuatorHealthComponentFilter() {
+        FilterRegistrationBean<ActuatorHealthComponentFilter> registration =
+                new FilterRegistrationBean<>(new ActuatorHealthComponentFilter());
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 2);
+        registration.setDispatcherTypes(DispatcherType.REQUEST);
         return registration;
     }
 }

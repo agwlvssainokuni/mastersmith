@@ -47,13 +47,15 @@ class PlatformRoutingIT {
 
     @Test
     void actuatorEndpointsOtherThanHealthAreNotPublished() {
-        for (String path : new String[] {"/actuator", "/actuator/info", "/actuator/env"}) {
+        // ヘルスチェックの部品ごとの道（/actuator/health/<部品>）も、ほかの道と同じ 404 NOT_FOUND（PLT-051・ERR-001）
+        for (String path : new String[] {
+            "/actuator", "/actuator/info", "/actuator/env", "/actuator/health/db", "/actuator/health/diskSpace"
+        }) {
             HttpResponse<String> response = http.get(path);
             assertThat(response.statusCode()).as(path).isEqualTo(404);
             assertThat(response.body()).as(path).contains("\"code\":\"NOT_FOUND\"");
+            assertThat(response.headers().allValues("Cache-Control")).as(path).containsExactly("no-store");
         }
-        // 確認の部品の道は Actuator 自身が本文の無い 404 を返す（code は付かない）
-        assertThat(http.get("/actuator/health/db").statusCode()).isEqualTo(404);
     }
 
     @Test
