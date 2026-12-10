@@ -39,7 +39,7 @@ import {
   rangeText,
   type Notice,
 } from '../../shared/admin/adminParts'
-import { api } from '../../shared/api/apiClient'
+import { api, shellHandles } from '../../shared/api/apiClient'
 import { AppLink } from '../../shared/ui/AppLink'
 import { Time } from '../../shared/ui/Time'
 import { codePoints, displayNameError, trimWhiteSpace } from '../../shared/validation/userInput'
@@ -134,7 +134,7 @@ export function UserAdminPage() {
         if (r.status === 400 && r.problem.code === 'VALIDATION_FAILED') {
           setSearchError(t('useradmin.searchInvalid'))
           setStatus('ready')
-        } else if (r.status !== 403) {
+        } else if (!shellHandles(r.status, r.problem.code)) {
           setStatus('failed')
         }
       }
@@ -173,7 +173,7 @@ export function UserAdminPage() {
         message: t(`useradmin.${op}.done`, { name: row.displayName }),
         variant: 'success',
       })
-    } else if (r.status !== 403 && r.status !== 401) {
+    } else if (!shellHandles(r.status, r.problem.code) && r.status !== 401) {
       const code = r.problem.code ?? ''
       const key = `useradmin.error.${code}`
       const text = t(key, { name: row.displayName })
@@ -495,7 +495,7 @@ function ProfileDialog({
     } else if (r.status === 404 && r.problem.code === 'USER_NOT_FOUND') {
       setNotFound(true)
       setFailure(t('useradmin.profile.notFound'))
-    } else if (r.status !== 403) {
+    } else if (!shellHandles(r.status, r.problem.code)) {
       setFailure(t('useradmin.profile.failed'))
     }
   }

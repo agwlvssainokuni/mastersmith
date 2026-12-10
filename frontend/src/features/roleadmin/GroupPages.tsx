@@ -18,7 +18,7 @@ import { Alert, Button } from 'make-you-chic-ui'
 import { useEffect, useState } from 'react'
 import { useI18n } from '../../app/i18n/I18nContext'
 import { NoticeBar, useSlow, type Notice } from '../../shared/admin/adminParts'
-import { api } from '../../shared/api/apiClient'
+import { api, shellHandles } from '../../shared/api/apiClient'
 import { AppLink } from '../../shared/ui/AppLink'
 import { CandidateDialog, EntityListPage, NameDialog, failureText } from './entityParts'
 
@@ -109,7 +109,7 @@ export function GroupDetailPage({ params }: { params: Record<string, string | un
       if (r.ok) setGroup({ status: 'ready', data: r.data })
       else if (r.problem.code === 'GROUP_NOT_FOUND' || r.status === 404)
         setGroup({ status: 'notFound' })
-      else if (r.status !== 403) setGroup({ status: 'failed' })
+      else if (!shellHandles(r.status, r.problem.code)) setGroup({ status: 'failed' })
     })
     void api<{ roleId: number; name: string }[]>('GET', `/api/admin/groups/${id}/roles`).then((r) =>
       setRoles(r.ok ? r.data : 'failed'),
@@ -174,7 +174,7 @@ export function GroupDetailPage({ params }: { params: Record<string, string | un
       setNotice({ variant: 'info', text: t('groupadmin.alreadyRemoved') })
     } else if (r.problem.code === 'USER_NOT_FOUND') {
       setNotice({ variant: 'warning', text: t('groupadmin.userNotFound') })
-    } else if (r.status !== 403) {
+    } else if (!shellHandles(r.status, r.problem.code)) {
       setNotice({ variant: 'danger', text: failureText(t, r) })
     }
     reload()

@@ -144,6 +144,18 @@ describe('グループの一覧', () => {
     expect(screen.queryByRole('button', { name: '次へ' })).not.toBeInTheDocument()
   })
 
+  it('一覧が ACCESS_DENIED でない 403 なら、読み込めないことを出す（シェルは扱わない）', async () => {
+    openAt('/admin/groups')
+    const { calls } = renderApp('/admin/groups', {
+      routes: { 'GET /api/admin/groups': { status: 403, body: { code: 'FORBIDDEN' } } },
+    })
+    expect(await screen.findByText('読み込めませんでした。')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'もう一度' })).toBeInTheDocument()
+    expect(screen.queryByText('読み込んでいます…')).not.toBeInTheDocument()
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
+    expect(refreshCalls(calls)).toHaveLength(0)
+  })
+
   it('ページが空になったら最後のページへ戻る', async () => {
     let total = 25
     const { calls } = renderApp('/admin/groups', {
@@ -231,6 +243,7 @@ describe('グループの一覧', () => {
 
   it('作るのをやめる・ACCESS_DENIED でない 403・本文の無い 401', async () => {
     let reply: Reply = { status: 403, body: { code: 'FORBIDDEN' } }
+    openAt('/admin/groups')
     const { calls } = renderApp('/admin/groups', {
       routes: { 'GET /api/admin/groups': groupList(), 'POST /api/admin/groups': () => reply },
     })
@@ -244,12 +257,13 @@ describe('グループの一覧', () => {
     dialog = await screen.findByRole('dialog', { name: 'グループを作る' })
     await userEvent.type(within(dialog).getByLabelText('名前'), '総務')
     await userEvent.click(within(dialog).getByRole('button', { name: '作る' }))
-    // ACCESS_DENIED でない 403 はシェルも扱わず、画面も知らせを出さない（ダイアログは開いたまま）
-    await waitFor(() =>
-      expect(within(dialog).getByLabelText('名前')).not.toHaveAttribute('readonly'),
-    )
-    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+    // ACCESS_DENIED でない 403 はシェルが扱わず、ほかの失敗と同じくダイアログに知らせる（ダイアログは開いたまま）
+    expect(
+      await within(dialog).findByText('操作できませんでした。もう一度お試しください。'),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('名前')).not.toHaveAttribute('readonly')
     expect(screen.getByRole('dialog', { name: 'グループを作る' })).toBeInTheDocument()
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
     // AUTHENTICATION_REQUIRED でない 401 は更新を試さず、ダイアログを閉じるだけ
     reply = { status: 401, body: {} }
     await userEvent.click(within(dialog).getByRole('button', { name: '作る' }))
@@ -447,11 +461,15 @@ describe('グループの一覧', () => {
     expect(
       await within(dialog).findByText('操作できませんでした。もう一度お試しください。'),
     ).toBeInTheDocument()
-    // ACCESS_DENIED でない 403 は前の文を残したまま確かめを開いておく
+    // ACCESS_DENIED でない 403 は、ほかの失敗と同じく確かめに知らせを出し、確かめを開いておく
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
     await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
     await waitFor(() => expect(calls.filter((c) => c.method === 'DELETE').length).toBe(4))
+    expect(
+      await within(dialog).findByText('操作できませんでした。もう一度お試しください。'),
+    ).toBeInTheDocument()
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
     // AUTHENTICATION_REQUIRED でない 401 は確かめを閉じるだけ
     reply = { status: 401, body: {} }
     await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))

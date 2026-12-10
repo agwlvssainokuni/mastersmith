@@ -108,6 +108,7 @@ function roleRoutes(extra: Record<string, Handler> = {}): Record<string, Handler
 describe('ロールの詳細（権限の設定）', () => {
   it('木をたどり、テーブルとカラムの権限を保存する', async () => {
     let reply: Reply = { status: 204 }
+    openAt('/admin/roles/1')
     const { container, calls } = renderApp('/admin/roles/1', {
       routes: roleRoutes({ [`PUT ${P}`]: () => reply }),
     })
@@ -196,15 +197,16 @@ describe('ロールの詳細（権限の設定）', () => {
     await saveAndSee('ほかの操作と重なりました。少し待ってからもう一度お試しください。')
     reply = 'network'
     await saveAndSee('操作できませんでした。もう一度お試しください。')
-    // ACCESS_DENIED でない 403（シェルは扱わない）は知らせを出さず、未保存の変更を残す
+    // ACCESS_DENIED でない 403（シェルは扱わない）は、ほかの失敗と同じく知らせ、未保存の変更を残す
     await userEvent.click(screen.getByRole('button', { name: '知らせを閉じる' }))
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
     const puts = calls.filter((c) => c.method === 'PUT').length
-    await userEvent.click(screen.getByRole('button', { name: '保存' }))
-    await waitFor(() => expect(calls.filter((c) => c.method === 'PUT').length).toBe(puts + 1))
+    await saveAndSee('操作できませんでした。もう一度お試しください。')
+    expect(calls.filter((c) => c.method === 'PUT').length).toBe(puts + 1)
     await waitFor(() => expect(screen.getByRole('button', { name: '保存' })).toHaveFocus())
-    expect(screen.queryByRole('button', { name: '知らせを閉じる' })).not.toBeInTheDocument()
     expect(screen.getByText('保存していない変更: 1 件')).toBeInTheDocument()
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
+    expect(refreshCalls(calls)).toHaveLength(0)
     reply = { status: 409, body: { code: 'ROLE_NO_CHANGE' } }
     await saveAndSee('変わる点がありませんでした。')
     expect(await screen.findByText('変更はありません')).toBeInTheDocument()
@@ -573,7 +575,8 @@ describe('ロールの詳細（割り当て）', () => {
     ])
   })
 
-  it('利用者を外すのが ACCESS_DENIED でない 403 なら、知らせを出さない', async () => {
+  it('利用者を外すのが ACCESS_DENIED でない 403 なら、ほかの失敗と同じく知らせる', async () => {
+    openAt('/admin/roles/1/assignments')
     const { calls } = renderApp('/admin/roles/1/assignments', {
       routes: assignRoutes({
         'GET /api/admin/users/2/roles': {
@@ -586,12 +589,16 @@ describe('ロールの詳細（割り当て）', () => {
     await waitFor(() =>
       expect(calls.some((c) => c.path === '/api/admin/roles/1/assignments/users/2')).toBe(true),
     )
-    // 外した後の読み直しを待ってから、知らせが無いことを見る
+    expect(
+      await screen.findByText('操作できませんでした。もう一度お試しください。'),
+    ).toBeInTheDocument()
+    // 外した後は割り当てを読み直す。シェルは扱わず、ログイン状態も読み直さない
     await waitFor(() =>
       expect(calls.filter((c) => c.path === '/api/admin/roles/1/assignments')).toHaveLength(2),
     )
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '知らせを閉じる' })).not.toBeInTheDocument()
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
+    expect(refreshCalls(calls)).toHaveLength(0)
   })
 
   it('グループを外す', async () => {

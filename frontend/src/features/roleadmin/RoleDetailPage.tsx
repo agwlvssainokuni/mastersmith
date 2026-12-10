@@ -20,7 +20,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { useI18n } from '../../app/i18n/I18nContext'
 import { useUnsavedGuard } from '../../app/unsaved/UnsavedGuard'
 import { ConfirmDialog, NoticeBar, useSlow, type Notice } from '../../shared/admin/adminParts'
-import { api } from '../../shared/api/apiClient'
+import { api, shellHandles } from '../../shared/api/apiClient'
 import { AppLink } from '../../shared/ui/AppLink'
 import { TargetTree, type TreeItem } from '../../shared/ui/TargetTree'
 import { CandidateDialog, failureText } from './entityParts'
@@ -63,7 +63,7 @@ export function RoleDetailPage({ params }: { params: Record<string, string | und
     void api<{ name: string }>('GET', `/api/admin/roles/${id}`).then((r) => {
       if (r.ok) setRole({ status: 'ready', name: r.data.name })
       else if (r.status === 404) setRole({ status: 'notFound' })
-      else if (r.status !== 403) setRole({ status: 'failed' })
+      else if (!shellHandles(r.status, r.problem.code)) setRole({ status: 'failed' })
     })
   }, [id])
 
@@ -155,7 +155,7 @@ function PermissionsTab({ roleId }: { roleId: number }) {
       return r.data.items
     }
     if (r.problem.code === 'DSL_NOT_APPLIED') setSchemas({ status: 'dslNotApplied' })
-    else if (r.status !== 403) setSchemas({ status: 'failed' })
+    else if (!shellHandles(r.status, r.problem.code)) setSchemas({ status: 'failed' })
     return null
   }
 
@@ -368,7 +368,7 @@ function PermissionsTab({ roleId }: { roleId: number }) {
         setNotice({ variant: 'danger', text: t('roleadmin.roleNotFound') })
       } else if (code === 'ROLE_BUSY') {
         setNotice({ variant: 'warning', text: t('entity.error.busy') })
-      } else if (r.status !== 403) {
+      } else if (!shellHandles(r.status, r.problem.code)) {
         setNotice({ variant: 'danger', text: t('entity.error.other') })
       }
     }
@@ -388,7 +388,8 @@ function PermissionsTab({ roleId }: { roleId: number }) {
     if (r.ok) setNotice({ variant: 'success', text: t('roleadmin.cleared') })
     else if (r.problem.code === 'ROLE_NO_CHANGE')
       setNotice({ variant: 'info', text: t('roleadmin.nothingToClear') })
-    else if (r.status !== 403) setNotice({ variant: 'danger', text: t('entity.error.other') })
+    else if (!shellHandles(r.status, r.problem.code))
+      setNotice({ variant: 'danger', text: t('entity.error.other') })
     setCounter((x) => x + 1)
     if (selected?.table) void loadColumns(selected.schema, selected.table)
   }
@@ -631,7 +632,7 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
   useEffect(() => {
     void api<Assignments>('GET', base).then((r) => {
       if (r.ok) setData(r.data)
-      else if (r.status !== 403) setData('failed')
+      else if (!shellHandles(r.status, r.problem.code)) setData('failed')
     })
   }, [base, counter])
 
@@ -653,7 +654,8 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
       })
     else if (r.problem.code === 'ROLE_NO_CHANGE')
       setNotice({ variant: 'info', text: t('roleadmin.alreadyUnassigned') })
-    else if (r.status !== 403) setNotice({ variant: 'danger', text: failureText(t, r) })
+    else if (!shellHandles(r.status, r.problem.code))
+      setNotice({ variant: 'danger', text: failureText(t, r) })
     window.setTimeout(reload, 0)
   }
 
@@ -695,7 +697,8 @@ function AssignmentsTab({ roleId, roleName }: { roleId: number; roleName: string
       })
     else if (r.problem.code === 'ROLE_NO_CHANGE')
       setNotice({ variant: 'info', text: t('roleadmin.alreadyUnassigned') })
-    else if (r.status !== 403) setNotice({ variant: 'danger', text: failureText(t, r) })
+    else if (!shellHandles(r.status, r.problem.code))
+      setNotice({ variant: 'danger', text: failureText(t, r) })
     reload()
   }
 

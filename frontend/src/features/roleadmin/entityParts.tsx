@@ -25,7 +25,7 @@ import {
   useSlow,
   type Notice,
 } from '../../shared/admin/adminParts'
-import { api, type ApiResult } from '../../shared/api/apiClient'
+import { api, type ApiResult, shellHandles } from '../../shared/api/apiClient'
 import { AppLink } from '../../shared/ui/AppLink'
 import { codePoints, trimWhiteSpace } from '../../shared/validation/userInput'
 
@@ -107,7 +107,7 @@ export function NameDialog({
     else if (code.endsWith('_NAME_DUPLICATE'))
       setServerError(t('entity.error.duplicate', { kind: t(`kind.${kind}`) }))
     else if (code.endsWith('_NO_CHANGE')) setServerError(t('entity.error.noChange'))
-    else if (r.status !== 403) setFailure(failureText(t, r))
+    else if (!shellHandles(r.status, r.problem.code)) setFailure(failureText(t, r))
   }
 
   const shownError = serverError ?? (touched && err ? t(`entity.error.${err}`) : undefined)
@@ -231,7 +231,7 @@ export function EntityListPage(p: EntityListProps) {
           listHeading.current?.focus()
       } else {
         paged.current = null
-        if (r.status !== 403) setStatus('failed')
+        if (!shellHandles(r.status, r.problem.code)) setStatus('failed')
       }
     })
   }, [page, counter, p.apiPath])
@@ -279,7 +279,7 @@ export function EntityListPage(p: EntityListProps) {
       reload()
       return
     }
-    if (r.status !== 403) setDeleteError(failureText(t, r))
+    if (!shellHandles(r.status, r.problem.code)) setDeleteError(failureText(t, r))
   }
 
   const rows = (data?.items ?? []).map(p.toRow)

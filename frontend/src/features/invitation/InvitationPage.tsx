@@ -19,7 +19,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useI18n } from '../../app/i18n/I18nContext'
 import { LANGUAGES, LANGUAGE_NAMES, type Language } from '../../app/i18n/types'
 import { ConfirmDialog, NoticeBar, pages, type Notice } from '../../shared/admin/adminParts'
-import { api, type ApiResult } from '../../shared/api/apiClient'
+import { api, type ApiResult, shellHandles } from '../../shared/api/apiClient'
 import { Time } from '../../shared/ui/Time'
 
 interface InvitationRow {
@@ -130,7 +130,7 @@ export function InvitationPage() {
       } else {
         paged.current = null
         focusRow.current = null
-        if (r.status !== 403) setStatus('failed')
+        if (!shellHandles(r.status, r.problem.code)) setStatus('failed')
       }
     })
   }, [page, counter])
@@ -149,7 +149,7 @@ export function InvitationPage() {
       if (r.data?.sendResult === 'SENT')
         toast.show({ message: t('invitation.resent'), variant: 'success' })
       else setNotice({ variant: 'warning', text: t('invitation.resentFailed') })
-    } else if (r.status !== 403) {
+    } else if (!shellHandles(r.status, r.problem.code)) {
       setNotice({ variant: 'danger', text: errorText(t, r) })
     }
     reload()
@@ -166,7 +166,8 @@ export function InvitationPage() {
     setCancelBusy(false)
     setCancelling(null)
     if (r.ok) toast.show({ message: t('invitation.cancelled'), variant: 'success' })
-    else if (r.status !== 403) setNotice({ variant: 'danger', text: errorText(t, r) })
+    else if (!shellHandles(r.status, r.problem.code))
+      setNotice({ variant: 'danger', text: errorText(t, r) })
     window.setTimeout(reload, 0)
   }
 
@@ -408,7 +409,7 @@ function InviteDialog({
         ? (r.problem.unavailableReasons as string[])
         : []
       setReasons(list)
-    } else if (r.status !== 403) setFailure(errorText(t, r))
+    } else if (!shellHandles(r.status, r.problem.code)) setFailure(errorText(t, r))
     emailRef.current?.focus()
   }
 

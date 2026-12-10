@@ -245,7 +245,8 @@ describe('利用者の管理', () => {
 
   it('操作の拒否を知らせる', async () => {
     let reply: unknown = { status: 409, body: { code: 'USER_ADMIN_LAST_ADMIN' } }
-    renderApp('/admin/users', {
+    atAdminUsers()
+    const { calls } = renderApp('/admin/users', {
       routes: routes({ 'POST /api/admin/users/4/revoke-admin': () => reply as never }),
     })
     await screen.findByText('1〜4 件目 / 全 25 件')
@@ -275,13 +276,14 @@ describe('利用者の管理', () => {
     reply = 'network'
     await revoke()
     expect(await screen.findByText(/操作を完了できませんでした/)).toBeInTheDocument()
-    // ACCESS_DENIED でない 403 は、画面は code によらず知らせず、シェルも扱わない
+    // ACCESS_DENIED でない 403 はシェルが扱わず、ほかの失敗と同じく画面が知らせる
     await userEvent.click(screen.getByRole('button', { name: '知らせを閉じる' }))
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
     await revoke()
-    expect(screen.queryByText(/操作を完了できませんでした/)).not.toBeInTheDocument()
+    expect(await screen.findByText(/操作を完了できませんでした/)).toBeInTheDocument()
     expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
-    expect(screen.getByText('1〜4 件目 / 全 25 件')).toBeInTheDocument()
+    expect(refreshCalls(calls)).toHaveLength(0)
+    expect(await screen.findByText('1〜4 件目 / 全 25 件')).toBeInTheDocument()
   })
 
   it('一覧の 403（ACCESS_DENIED）はシェルが権限の無い表示に替え、ログインの状態を読み直す', async () => {
@@ -298,6 +300,19 @@ describe('利用者の管理', () => {
     // 画面の失敗の知らせを重ねて出さない
     expect(screen.queryByText(/利用者の一覧を読み込めませんでした。/)).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: /検索/ })).not.toBeInTheDocument()
+    expect(listCalls(calls).length).toBe(1)
+  })
+
+  it('一覧の ACCESS_DENIED でない 403 は、ほかの失敗と同じく読み込みの失敗を出す', async () => {
+    atAdminUsers()
+    const { calls } = renderApp('/admin/users', {
+      routes: { 'GET /api/admin/users': { status: 403, body: { code: 'FORBIDDEN' } } },
+    })
+    expect(await screen.findByText(/利用者の一覧を読み込めませんでした。/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'もう一度読み込む' })).toBeInTheDocument()
+    expect(screen.queryByText('利用者を読み込んでいます…')).not.toBeInTheDocument()
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
+    expect(refreshCalls(calls)).toHaveLength(0)
     expect(listCalls(calls).length).toBe(1)
   })
 

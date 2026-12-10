@@ -30,7 +30,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../../app/i18n/I18nContext'
 import { ConfirmDialog, Mark, NoticeBar, type Notice } from '../../shared/admin/adminParts'
 import { dispositionName, saveBlob } from '../../shared/admin/download'
-import { api, apiResponse, type ApiResult } from '../../shared/api/apiClient'
+import {
+  api,
+  apiResponse,
+  type ApiResult,
+  problemCode,
+  shellHandles,
+} from '../../shared/api/apiClient'
 import { Time, useMinuteText } from '../../shared/ui/Time'
 
 interface UserRef {
@@ -210,7 +216,7 @@ export function DslPage() {
       load()
       return true
     }
-    if (r.status === 403) return false
+    if (shellHandles(r.status, r.problem.code)) return false
     if (r.problem.code === 'DSL_INVALID' && onInvalid) {
       onInvalid(toErrors(r))
       load()
@@ -266,7 +272,7 @@ export function DslPage() {
       }
       return
     }
-    if (r.status === 403) return
+    if (shellHandles(r.status, r.problem.code)) return
     if (r.problem.code === 'DSL_INVALID') {
       // 保存したプレビューが今の書式で読めない（UI-754）。誤りの一覧に切り替える
       setPreview({ state: 'invalid', errors: toErrors(r) })
@@ -294,8 +300,8 @@ export function DslPage() {
       return
     }
     if (!response.ok) {
-      if (response.status === 403 || response.status === 401) return
       const code = await problemCode(response)
+      if (shellHandles(response.status, code) || response.status === 401) return
       if (code === 'DSL_PREVIEW_NOT_FOUND' || code === 'DSL_APPLIED_NOT_FOUND') {
         // 無い（404）の後は今の状態と開いているタブを読み直す（UI-751）
         setNotice({ variant: 'danger', text: t(`dsl.err.${code}`) })
@@ -466,18 +472,6 @@ export function DslPage() {
       )}
     </section>
   )
-}
-
-/** 失敗の応答の `code` を読む（読めなければ undefined）。 */
-async function problemCode(response: Response): Promise<string | undefined> {
-  try {
-    const body: unknown = await response.clone().json()
-    if (body && typeof body === 'object' && 'code' in body && typeof body.code === 'string')
-      return body.code
-  } catch {
-    // 本文が JSON でない
-  }
-  return undefined
 }
 
 function toErrors(r: ApiResult<unknown>): ErrorList {

@@ -375,7 +375,9 @@ describe('適用と破棄', () => {
     expect(within(dialog).queryByText(/対象DB との食い違い \d+件/)).not.toBeInTheDocument()
   })
 
-  it('適用の失敗（置き換え・破棄・サーバー・権限）', async () => {
+  it('適用の失敗（置き換え・破棄・サーバー・ACCESS_DENIED でない 403）', async () => {
+    // 道を合わせても、ACCESS_DENIED でない 403 ではシェルが権限の無い表示にしないことを見る
+    openAtDsl()
     let applyReply: Reply = { status: 409, body: { code: 'DSL_PREVIEW_CHANGED' } }
     let status: unknown = statusWithPreview
     const { calls } = renderApp('/admin/dsl', {
@@ -421,12 +423,16 @@ describe('適用と破棄', () => {
     await applyOnce()
     expect(await screen.findByText(/サーバーで問題が起きました/)).toBeInTheDocument()
 
-    // ACCESS_DENIED でない 403（シェルは扱わない）でも画面の知らせは出さない
+    // ACCESS_DENIED でない 403（シェルは扱わない）は、ほかの失敗と同じく画面が知らせる
     applyReply = { status: 403, body: {} }
     await userEvent.click(button('知らせを閉じる'))
     await applyOnce()
+    expect(await screen.findByText(/操作を受け付けられませんでした/)).toBeInTheDocument()
     expect(screen.queryByText(/サーバーで問題が起きました/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '知らせを閉じる' })).not.toBeInTheDocument()
+    // シェルの権限の無い表示にはならず、ログイン状態も読み直さない
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
+    expect(tab('プレビュー')).toBeInTheDocument()
+    expect(calls.filter((c) => c.path === '/api/auth/session/refresh')).toHaveLength(0)
     expect(calls.filter((c) => c.path === '/api/admin/dsl/apply')).toHaveLength(4)
   })
 

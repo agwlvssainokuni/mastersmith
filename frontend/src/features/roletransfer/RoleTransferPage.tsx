@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../../app/i18n/I18nContext'
 import { ConfirmDialog, Mark, NoticeBar, useSlow, type Notice } from '../../shared/admin/adminParts'
 import { dispositionName, saveBlob } from '../../shared/admin/download'
-import { api, apiResponse } from '../../shared/api/apiClient'
+import { api, apiResponse, problemCode, shellHandles } from '../../shared/api/apiClient'
 
 const LIMIT = 5_242_880
 
@@ -90,7 +90,9 @@ export function RoleTransferPage() {
     const response = await apiResponse('GET', '/api/admin/role-transfer/export')
     setExporting(false)
     if (!response || !response.ok) {
-      if (response?.status !== 403) setNotice({ variant: 'danger', text: t('roletransfer.failed') })
+      const code = response ? await problemCode(response) : undefined
+      if (!response || !shellHandles(response.status, code))
+        setNotice({ variant: 'danger', text: t('roletransfer.failed') })
       return
     }
     const { plain } = dispositionName(response.headers.get('Content-Disposition'))
@@ -134,7 +136,7 @@ export function RoleTransferPage() {
               ? 'roletransfer.busy'
               : 'roletransfer.failed'
     if (code === 'ROLE_TRANSFER_STALE') setCheck(null)
-    if (status !== 403)
+    if (!shellHandles(status, code))
       setNotice({ variant: code === 'ROLE_NO_CHANGE' ? 'info' : 'warning', text: t(key) })
   }
 

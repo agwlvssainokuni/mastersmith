@@ -193,7 +193,8 @@ describe('権限の書き出し', () => {
 
   it('書き出せない', async () => {
     let reply: Reply = { status: 500, body: {} }
-    renderApp(PATH, {
+    atRoleTransfer()
+    const { calls } = renderApp(PATH, {
       routes: { 'GET /api/admin/role-transfer/export': () => reply },
     })
     await findHeading('権限の受け渡し')
@@ -212,12 +213,15 @@ describe('権限の書き出し', () => {
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '知らせを閉じる' }))
 
-    // ACCESS_DENIED でない 403 は、画面は code によらず知らせず、シェルも扱わない
+    // ACCESS_DENIED でない 403 はシェルが扱わず、ほかの失敗と同じく画面が知らせる
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
     await userEvent.click(exportButton)
+    expect(
+      await screen.findByText('操作できませんでした。もう一度お試しください。'),
+    ).toBeInTheDocument()
     await waitFor(() => expect(exportButton).toHaveAttribute('aria-disabled', 'false'))
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
+    expect(refreshCalls(calls)).toEqual([])
     expect(saved).toEqual([])
   })
 
@@ -469,6 +473,7 @@ describe('権限の読み込み', () => {
 
   it('確かめの失敗を出し分ける', async () => {
     let reply: Reply = { status: 413, body: { code: 'PAYLOAD_TOO_LARGE' } }
+    atRoleTransfer()
     const { calls } = renderApp(PATH, {
       routes: { 'POST /api/admin/role-transfer/check': () => reply },
     })
@@ -490,21 +495,17 @@ describe('権限の読み込み', () => {
     await expectNotice('操作できませんでした。もう一度お試しください。')
     reply = 'network'
     await expectNotice('操作できませんでした。もう一度お試しください。')
-    // ACCESS_DENIED でない 403 は、画面は code によらず知らせず、シェルも扱わない
+    // ACCESS_DENIED でない 403 はシェルが扱わず、ほかの失敗と同じく画面が知らせる
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
-    await userEvent.click(check)
-    await waitFor(() =>
-      expect(calls.filter((c) => c.path === '/api/admin/role-transfer/check').length).toBe(6),
-    )
-    await waitFor(() => expect(check).toHaveAttribute('aria-disabled', 'false'))
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: '確かめた結果' })).not.toBeInTheDocument()
+    await expectNotice('操作できませんでした。もう一度お試しください。')
+    expect(calls.filter((c) => c.path === '/api/admin/role-transfer/check').length).toBe(6)
     expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
     expect(refreshCalls(calls)).toEqual([])
   })
 
   it('適用の失敗を出し分ける', async () => {
     let reply: Reply = { status: 409, body: { code: 'ROLE_NO_CHANGE' } }
+    atRoleTransfer()
     const { calls } = renderApp(PATH, {
       routes: {
         'POST /api/admin/role-transfer/check': { body: checkResult },
@@ -546,12 +547,10 @@ describe('権限の読み込み', () => {
     await expectNotice('操作できませんでした。もう一度お試しください。')
     reply = 'network'
     await expectNotice('操作できませんでした。もう一度お試しください。')
-    // ACCESS_DENIED でない 403 は、画面は code によらず知らせず、シェルも扱わない
+    // ACCESS_DENIED でない 403 はシェルが扱わず、ほかの失敗と同じく画面が知らせる
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
-    await applyOnce()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await expectNotice('操作できませんでした。もう一度お試しください。')
     expect(calls.filter((c) => c.path === '/api/admin/role-transfer/apply').length).toBe(6)
-    expect(screen.getByRole('heading', { name: '確かめた結果' })).toBeInTheDocument()
     expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
     expect(refreshCalls(calls)).toEqual([])
   })

@@ -42,6 +42,14 @@ export type ApiResult<T> =
   | { ok: true; status: number; data: T }
   | { ok: false; status: number; problem: Problem; networkError: boolean }
 
+/**
+ * シェルが扱う失敗か（/api/admin/ の 403 / ACCESS_DENIED。シェルが権限が無い表示に替え、ログイン状態を読み直す。UI-041）。
+ * 画面はこのときだけ自分の知らせを出さない。ほかの 403 は、ほかの失敗と同じく画面が知らせる。
+ */
+export function shellHandles(status: number, code: string | undefined): boolean {
+  return status === 403 && code === 'ACCESS_DENIED'
+}
+
 /** トークンを付けず、401 でも更新しない道（AUTH-123）。 */
 const PUBLIC_PATHS = new Set([
   '/api/auth/login',
@@ -185,7 +193,7 @@ async function exchange<R>(
     }
   }
   const last = outcome(result)
-  if (last.status === 403 && last.code === 'ACCESS_DENIED' && bare.startsWith('/api/admin/')) {
+  if (shellHandles(last.status, last.code) && bare.startsWith('/api/admin/')) {
     listeners.forEach((l) => l.onAdminForbidden?.(pathname))
     void refreshSession()
   }
@@ -230,7 +238,7 @@ export async function logout(): Promise<void> {
 }
 
 /** 失敗の応答の code（本文は読み残すため写しから読む）。読めなければ undefined。 */
-async function problemCode(response: Response): Promise<string | undefined> {
+export async function problemCode(response: Response): Promise<string | undefined> {
   if (response.ok) return undefined
   try {
     const parsed: unknown = await response.clone().json()
