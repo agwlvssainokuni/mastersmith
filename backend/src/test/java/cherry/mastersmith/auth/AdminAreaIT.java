@@ -113,6 +113,11 @@ class AdminAreaIT {
         assertThat(rows.getFirst().get("FAILURE_REASON")).isEqualTo("NOT_ADMIN");
         assertThat(rows.getFirst().get("ENTERED_EMAIL")).isEqualTo(email);
         assertThat(rows.getFirst().get("REQUEST_PATH")).isEqualTo("/api/admin/users");
+        // 領域の根 /api/admin も管理の領域で（AUTH-091・SEC-005）、拒否の監査は同じ形（AUTH-110・SEC-025）。
+        assertThat(rows.get(1).get("FAILURE_REASON")).isEqualTo("NOT_ADMIN");
+        assertThat(rows.get(1).get("RESULT")).isEqualTo("FAILURE");
+        assertThat(rows.get(1).get("ENTERED_EMAIL")).isEqualTo(email);
+        assertThat(rows.get(1).get("REQUEST_PATH")).isEqualTo("/api/admin");
     }
 
     @Test

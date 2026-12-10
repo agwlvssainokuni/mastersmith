@@ -128,6 +128,8 @@ class ValueConversionTest {
         assertThat(ValueCodec.fractionDigits(parse(DbProduct.POSTGRESQL, "timestamp", "2026-01-01T00:00:00.1230")
                         .value()))
                 .isEqualTo(3);
+        // BIZ-059 の AC の値。DATETIME は DB の値のまま出し、時間帯で変換しない。2026-03-08T02:30 は
+        // 夏時間の切り替えで飛ばされる地域がある時刻で、その影響を受けないことも併せて確かめる。
         assertThat(ValueCodec.formatLocal(java.time.LocalDateTime.parse("2026-03-08T02:30:00.12"), 3))
                 .isEqualTo("2026-03-08T02:30:00.120");
         assertThat(ValueCodec.formatLocal(java.time.LocalDateTime.parse("2026-03-08T02:30:00"), 0))

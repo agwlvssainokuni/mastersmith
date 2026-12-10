@@ -24,13 +24,18 @@ import cherry.mastersmith.support.AuthHttp;
 import cherry.mastersmith.support.TestUsers;
 import cherry.mastersmith.support.WebIntegrationTest;
 import cherry.mastersmith.targetdb.TargetDbContainers;
+import com.zaxxer.hikari.HikariDataSource;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -38,6 +43,9 @@ import org.springframework.test.context.DynamicPropertySource;
 @Tag("internal-db-postgres")
 @WebIntegrationTest
 class InternalDbPostgresIT extends ApiTestBase {
+
+    @Autowired
+    HikariDataSource dataSource;
 
     static String url() {
         var pg = TargetDbContainers.postgres();
@@ -115,10 +123,26 @@ class InternalDbPostgresIT extends ApiTestBase {
             assertThat(json(response).get("code").asString()).isEqualTo("USER_ADMIN_BUSY");
             assertThat(waited).isBetween(Duration.ofMillis(2500), Duration.ofMillis(8000));
         }
-        // 上限切れの後も、接続の待ちの上限は 2 秒のまま
-        for (int i = 0; i < 5; i++) {
-            assertThat(jdbc.sql("SHOW lock_timeout").query(String.class).single())
-                    .isEqualTo("2s");
+        // 上限切れの後も、接続の待ちの上限は 2 秒のまま（IDB-034: FOR UPDATE の上限は問い合わせの間だけ上書きし、
+        // 終わると接続の 2 秒へ戻る）。プールの上限の数だけ接続を同時に借りて、プールのどの接続にも上書きが
+        // 残っていないことを確かめる（同時に借りるので、プールにある接続をすべて見ることになる）。
+        int poolSize = dataSource.getMaximumPoolSize();
+        List<Connection> borrowed = new ArrayList<>();
+        try {
+            for (int i = 0; i < poolSize; i++) {
+                borrowed.add(dataSource.getConnection());
+            }
+            for (Connection c : borrowed) {
+                try (Statement s = c.createStatement();
+                        ResultSet rs = s.executeQuery("SHOW lock_timeout")) {
+                    assertThat(rs.next()).isTrue();
+                    assertThat(rs.getString(1)).isEqualTo("2s");
+                }
+            }
+        } finally {
+            for (Connection c : borrowed) {
+                c.close();
+            }
         }
         // 排他が解けた後は同じ操作が通る
         assertThat(call("POST", "/api/admin/users/" + targetId + "/suspend", token, null)

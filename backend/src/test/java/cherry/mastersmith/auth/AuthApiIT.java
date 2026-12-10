@@ -193,6 +193,7 @@ class AuthApiIT {
         assertThat(reuse.statusCode()).isEqualTo(401);
         assertThat(json(reuse).get("code").asString()).isEqualTo("REFRESH_FAILED");
         assertThat(reuse.headers().allValues("Set-Cookie").getFirst()).contains("Max-Age=0");
+        // 再利用を検知しても断るだけで、ほかのリフレッシュトークン（回転で得た c2）は無効にしない（AUTH-029・注 N2）。
         assertThat(AuthHttp.refresh(http, c2).statusCode()).isEqualTo(200);
         assertProblem(AuthHttp.refresh(http, null), 401, "REFRESH_FAILED");
         assertProblem(AuthHttp.refresh(http, "unknown-value"), 401, "REFRESH_FAILED");

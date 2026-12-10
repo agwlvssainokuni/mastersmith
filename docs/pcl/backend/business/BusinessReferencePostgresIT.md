@@ -168,12 +168,12 @@
 - C02〜C06 は1回の CREATE の定義の応答をカラムごとに確かめているが、参照先の性質が別なので列を分けた。
 - C13 は 4つの形の誤りをループで確かめ、IN・OU が同じ（400・`fieldErrors` なし・`definitionChanged` なし）なので1列にまとめた。
 - C12 は 403 で、候補に無い（権限の無い secret の）条件の確認が、id の値の型の検査（C11 では 400）より先であることを示す。
-- C17・C18 は、参照先に無い値・型の合わない値のラベルの取得を 400・404 でなく 403 にしている。本体（`ReferenceService.label`）も両方を `ACCESS_DENIED` にしているが、理由（値の有無を漏らさないため、など）はテストにもコードにも書かれていない。[要確認: ラベルの取得で参照先に無い値を 403 にする仕様の根拠]
+- C17・C18 は、参照先に無い値・型の合わない値のラベルの取得を 400・404 でなく 403 `ACCESS_DENIED` にしている。仕様どおり（`07-business-data.md` の BIZ-072「ラベルの1件読みで、`value` を値のカラムの型として読めない、または当たる行が無い」は、名前・権限・DSL と区別しない同じ 403。BIZ-074 と AC「ラベルの1件読みで無い値 → 403」「`INTEGER` の値のカラムに `abc` → 403（問い合わせない）」）。テストにもその旨のコメントを足した。
 - C20 は参照元のカラムが READ（FULL でない）だと参照の API を使えないことを示す（本体は `source.full()` を見る）。
 - C32 は、big に id 1 の行があるのに `REFERENCE_NOT_FOUND` になる。本体（`ReferenceService.checkBeforeWrite`）は、参照先が AVAILABLE でない（TOO_MANY など）と値の有無を見ずに `REFERENCE_NOT_FOUND` にする。
 - C33 は、テストの中で対象DB を直接書き換え（行の category を OLD にし、参照先の OLD を消す）、そのうえで同じ値の更新が通ることを確かめる。消した OLD は次のテストの `@BeforeEach` で戻す。
 - 誤りの応答は、HTTP 状態と code の両方を確かめる（補助の `problem` は「状態 code」の形の文字を返す）。以前は C11〜C14・C17〜C20・C30 が状態だけ、C25・C28・C34・C35 が code だけ、C29・C31・C32 が `fieldErrors` だけだったのを直した。
-- C31 は、理由が `NOT_EDITABLE_NOT_NULL` なのに code は `BUSINESS_REFERENCE_NOT_FOUND`（409）になる。本体（`ReferenceService.checkBeforeWrite`）が、参照先を選べない必須のカラムの欠けを参照の誤りと同じ並びに入れて `BUSINESS_REFERENCE_NOT_FOUND` で返すため。参照でない列の同じ理由（`BusinessWritePostgresIT` の C34）は `BUSINESS_SAVE_REJECTED` になり、そろっていない。テストは本体の今の振る舞いに合わせた。[要確認: 参照先を選べない必須のカラムの欠けの code を BUSINESS_REFERENCE_NOT_FOUND にする仕様か]
+- C31 は、理由が `NOT_EDITABLE_NOT_NULL` で code は `BUSINESS_REFERENCE_NOT_FOUND`（409）になる。仕様どおり（`07-business-data.md` の BIZ-075 の 3 の表「`NO_PERMISSION`・`TOO_MANY` で本文の値が空 → 409、そのカラムに `NOT_EDITABLE_NOT_NULL`」、4「`REFERENCE_NOT_FOUND`・`NOT_EDITABLE_NOT_NULL` を `fieldErrors` に並べて 409 `BUSINESS_REFERENCE_NOT_FOUND`」、AC「NOT NULL の参照項目の参照先が 201 行、値は空 → 409 `BUSINESS_REFERENCE_NOT_FOUND`」）。参照でない列の同じ理由（`BusinessWritePostgresIT` の C34）が `BUSINESS_SAVE_REJECTED` になるのは別の決まり（BIZ-051 の NOT NULL の違反の行。対象DB が保存を拒んだときで `field: ""`）で、参照の項目は保存前の参照の確かめ（⑩）でまとめる。テストのコメントも仕様の ID に直した。
 - C24・C25・C27〜C35 は書き込みの API を通すが、監査の記録は確かめていない。
 - 未網羅: 参照の値が NULL の更新（参照を外す）、LOOKUP の候補の検索で page が 1,000,000 を超える場合、参照先の行が 2つ以上一致する場合。
 

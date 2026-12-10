@@ -57,6 +57,7 @@ class MailSettingsTest {
         MailProperties both = mail("mailpit", 1025);
         both.setUsername("u");
         both.setPassword("p");
+        // 資格情報があるのに暗号化なしは spring.mail.username で示す（USR-027 の AC）。
         assertThat(MailSettings.evaluate(both, from).invalidSettings()).containsExactly("spring.mail.username");
 
         assertThat(MailSettings.evaluate(mail("mailpit", 1025), new AppMailProperties("NoReply@example.com", null))

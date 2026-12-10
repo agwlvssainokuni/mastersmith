@@ -71,6 +71,6 @@
 
 - `invalidCases` は7つ、`classifiesEncryption` は3つの独立した設定の組を順に判定しているので、組ごとに列を分けた（C03〜C09、C10〜C12）。
 - C09 は状態が INVALID であることだけを確かめ、`invalidSettings` の中身（実装では `spring.mail.protocol`）は確かめていない。C11・C12 は暗号化だけを確かめ、状態は確かめていない（C12 は username・password が無く、実装では CONFIGURED になる見込み）。
-- [要確認: C04 で、暗号化なしで username と password を両方設定した誤りを `spring.mail.username` で示すこと。テストと実装はそうなっているが、どの設定の名前で示すかを決めた仕様の根拠はテストからは分からない]
+- C04 で、暗号化なしで username と password を両方設定した誤りを `spring.mail.username` で示すのは仕様どおり（`04-users.md` の USR-027 の AC「資格情報の両方を足し、暗号化なし → `INVALID`（項目 `spring.mail.username`）」）。テストにもその旨のコメントを足した。C03（username だけ → `spring.mail.password`）・C05・C06・C07・C08 の項目の名前も同じ AC の表にある。
 - host が空白だけ・from-name の改行・from の形の誤り（`@` が無いなど）・`timeout`・`writetimeout` の誤り・`spring.mail.ssl.enabled` や `mail.smtps.ssl.enable` による SMTPS・SMTPS のときの `ssl.protocols` などは確かめていない。
 - 誤りが複数重なるときの並び順は確かめていない（どの列も `containsExactly` で1つだけ）。

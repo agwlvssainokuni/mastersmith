@@ -3,7 +3,7 @@
 - 対象: `backend/src/test/java/cherry/mastersmith/auth/LoginLockIT.java`
 - 種別: 結合テスト（`@WebIntegrationTest`: Spring Boot をランダムポートで起動し、組み込み H2（メモリ）と実際の HTTP でログインする。時計は `MutableClock` に差し替え）
 - 対象クラス: `cherry.mastersmith.auth.LoginService`・`LoginAttemptRepository`
-- 仕様メモ: ログインの連続失敗とロック（AUTH-070〜075）。パスワード違いを閾値（既定 5 回）続けるとロックし、ロックの間（既定 30 分）は正しいパスワードでも失敗（理由 `ACCOUNT_LOCKED`）。ロックの期限ちょうどで解け、成功すると数を 0 に戻す。状態は `login_attempt_states`（`subject_id`・`consecutive_failures`・`locked_until`）。未登録のメールアドレスは負の `subject_id` の行で扱い、誰もロックしない。停止中の利用者の失敗は数えない。補助: `login(email, password)` はログインの状態コードを返す、`state(userId)` は状態の行、`lastReason(email)` はそのメールアドレスの最後の監査の失敗理由。各テストの前後で時計を実時刻に戻す。
+- 仕様メモ: ログインの連続失敗とロック（AUTH-070〜075）。ロック中の失敗の応答はほかの失敗と同じ 401 `AUTHENTICATION_FAILED`（AUTH-022・AUTH-075）。パスワード違いを閾値（既定 5 回）続けるとロックし、ロックの間（既定 30 分）は正しいパスワードでも失敗（理由 `ACCOUNT_LOCKED`）。ロックの期限ちょうどで解け、成功すると数を 0 に戻す。状態は `login_attempt_states`（`subject_id`・`consecutive_failures`・`locked_until`）。未登録のメールアドレスは負の `subject_id` の行で扱い、誰もロックしない。停止中の利用者の失敗は数えない。補助: `login(email, password)` はログインの状態コードを返す、`state(userId)` は状態の行、`lastReason(email)` はそのメールアドレスの最後の監査の失敗理由。各テストの前後で時計を実時刻に戻す。
 
 ## 1. マトリクス型PCL
 
@@ -29,6 +29,8 @@
 | OU | OU-1 | **[応答]** |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-1.1 | └ 401（毎回） | ◯ | ◯ | ◯ |  | ◯ |  | ◯ | ◯ |  | ◯ |
 | OU | OU-1.2 | └ 200 |  |  |  | ◯ |  | ◯ |  |  | ◯ |  |
+| OU | OU-1.3 | └ 本文の `code` が `AUTHENTICATION_FAILED`・`Set-Cookie` なし |  |  | ◯ |  |  |  |  |  |  |  |
+| OU | OU-1.4 | └ 本文が、パスワードの誤り（C02 の応答）と `instance`・`traceId` を除いて同じ |  |  | ◯ |  |  |  |  |  |  |  |
 | OU | OU-2 | **[`login_attempt_states`]** |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ `consecutive_failures` が 4 | ◯ |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.2 | └ `consecutive_failures` が 5 のまま（ロック中の失敗は数えない） |  |  | ◯ |  |  |  |  |  |  |  |
@@ -47,7 +49,7 @@
 
 - C01: `locksAfterThresholdAndUnlocksAfterDuration`（4 回の失敗）— まだロックしない
 - C02: `locksAfterThresholdAndUnlocksAfterDuration`（5 回目の失敗）— ロックする、理由は `PASSWORD_MISMATCH`
-- C03: `locksAfterThresholdAndUnlocksAfterDuration`（期限の 1 秒前に正しいパスワード）— 401・`ACCOUNT_LOCKED`、数は 5 のまま
+- C03: `locksAfterThresholdAndUnlocksAfterDuration`（期限の 1 秒前に正しいパスワード）— 401・`AUTHENTICATION_FAILED`（パスワードの誤りと同じ本文）・監査は `ACCOUNT_LOCKED`、数は 5 のまま
 - C04: `locksAfterThresholdAndUnlocksAfterDuration`（期限ちょうどに正しいパスワード）— 200、数とロックが戻る
 - C05: `wrongPasswordRightAfterUnlockCountsFromOne` — ロックが解けた直後の失敗は 1 から数える
 - C06: `successResetsCount` — 4 回失敗・成功・4 回失敗でもロックしない
@@ -62,6 +64,6 @@
 - C06 は失敗・成功・失敗の一連の操作で、ロックしないこと（`locked_until` が空）だけを確かめる。成功の直後に数が 0 になったことは直接は確かめていない。
 - C09 は、停止中の失敗を数えなかったため（3 回のまま）正しいパスワードで 200 になることの確認。
 - C05 はロックの期限ちょうどでの誤りの扱い。ロックの解けた後の誤りで再びロックに向けて 1 から数える。
-- C03 は応答 401 の本文の `code` を確かめていない（ロック中と通常の失敗の応答が同じかどうかは見ていない）。[要確認: ロック中の失敗の応答が `AUTHENTICATION_FAILED` と同じであること]
+- 直した: C03 で、ロック中の失敗の応答が `AUTHENTICATION_FAILED`・`Set-Cookie` なしで、本文が C02（パスワードの誤り）と `instance`・`traceId` を除いて同じことを確かめる（`03-auth.md` の AUTH-022・AUTH-075。理由によらず同じ応答で、理由は監査にだけ残す）。
 - C07 の負の `subject_id` の行の確認は、ほかのテストの未登録のメールアドレスの行も含めた全体の数（0 件）で見ている。
 - 閾値・ロックの長さを設定で変えた場合は確かめていない（既定の 5 回・30 分だけ）。

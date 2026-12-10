@@ -36,12 +36,12 @@
 | OU | OU-1.6 | └ 本文の `code` が `AUTHENTICATION_REQUIRED` | ◯ | ◯ |  |  |  |  |  |  |  | ◯ | ◯ |
 | OU | OU-2 | **[監査（`event_type = ACCESS_DENIED`）]** |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ `FAILURE_REASON` が `TOKEN_MISSING` | ◯ |  |  |  |  |  |  |  |  |  |  |
-| OU | OU-2.2 | └ `REQUEST_PATH` はクエリを除いたパス | ◯ | ◯ |  | ◯ |  |  |  |  |  |  |  |
-| OU | OU-2.3 | └ `RESULT` が `FAILURE` | ◯ | ◯ |  |  |  |  |  |  |  |  |  |
+| OU | OU-2.2 | └ `REQUEST_PATH` はクエリを除いたパス | ◯ | ◯ |  | ◯ | ◯ |  |  |  |  |  |  |
+| OU | OU-2.3 | └ `RESULT` が `FAILURE` | ◯ | ◯ |  |  | ◯ |  |  |  |  |  |  |
 | OU | OU-2.4 | └ `ENTERED_EMAIL` が空 | ◯ | ◯ |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.5 | └ `FAILURE_REASON` が `TOKEN_MALFORMED` |  | ◯ |  |  |  |  |  |  |  |  |  |
-| OU | OU-2.6 | └ `FAILURE_REASON` が `NOT_ADMIN` |  |  |  | ◯ |  |  |  |  |  |  |  |
-| OU | OU-2.7 | └ `ENTERED_EMAIL` がトークンの本人のメールアドレス |  |  |  | ◯ |  |  |  |  |  |  |  |
+| OU | OU-2.6 | └ `FAILURE_REASON` が `NOT_ADMIN` |  |  |  | ◯ | ◯ |  |  |  |  |  |  |
+| OU | OU-2.7 | └ `ENTERED_EMAIL` がトークンの本人のメールアドレス |  |  |  | ◯ | ◯ |  |  |  |  |  |  |
 | OU | OU-2.8 | └ 1要求につき1行記録される（行の数で確かめる） | ◯ | ◯ |  | ◯ | ◯ |  |  | ◯ |  |  |  |
 | OU | OU-2.9 | └ 記録されない |  |  | ◯ |  |  | ◯ | ◯ |  | ◯ | ◯ | ◯ |
 
@@ -51,7 +51,7 @@
 - C02: `anonymousAndInvalidTokensAreAudited`（形の壊れたトークン）— 401、`TOKEN_MALFORMED` の監査（2要求で2行）
 - C03: `outsideAdminAreaIsNotAudited` — 管理の領域の外の 401 は監査しない
 - C04: `nonAdminGets403WithEmailInAudit`（`/api/admin/users`）— 管理者でない者は 403・`ACCESS_DENIED`、`NOT_ADMIN` とメールアドレスを監査
-- C05: `nonAdminGets403WithEmailInAudit`（`/api/admin`）— 領域の根も 403 で監査に数えられる
+- C05: `nonAdminGets403WithEmailInAudit`（`/api/admin`）— 領域の根も 403 で、`NOT_ADMIN`・メールアドレス・`REQUEST_PATH` `/api/admin` を監査
 - C06: `nonAdminGets403WithEmailInAudit`（`/api/Admin/check`）— 大文字小文字の違う道は管理の領域でなく 404、監査しない
 - C07: `adminFlagIsReadPerRequest`（管理者）— 204
 - C08: `adminFlagIsReadPerRequest`（フラグを外した後）— 同じトークンで 403、監査1行
@@ -63,7 +63,7 @@
 
 - C01/C02 は1つのテストの2要求、C04〜C06 は1つのテストの3要求で、監査の行の数（2行）を合わせて確かめているため、OU-2.8/OU-2.9 は「行の数から導ける」ことを根拠に付けた。
 - C07〜C09 と C10/C11 は同じトークンを使い回す一連のシナリオで、状態ごとに列を分けた（前段の状態を引き継ぐ）。
-- C05（`/api/admin` への 403）の監査行の中身（`FAILURE_REASON`・`REQUEST_PATH`）は確かめていない（`code` は確かめる）。[要確認: `/api/admin` の拒否の監査の `REQUEST_PATH` と理由]
+- 直した: C05（`/api/admin` への 403）の監査行の中身（`FAILURE_REASON` `NOT_ADMIN`・`RESULT` `FAILURE`・`ENTERED_EMAIL` 本人・`REQUEST_PATH` `/api/admin`）を確かめる。根拠は `02-errors-security.md` の SEC-002 の 3・SEC-025、`03-auth.md` の AUTH-091（`/api/admin` そのものも管理の領域）・AUTH-110（403 は `NOT_ADMIN` とその利用者のメールアドレス）・AUTH-113（要求のパスは問い合わせを除く）。
 - 直した: C02 の監査の `REQUEST_PATH`・`RESULT`・`ENTERED_EMAIL`、C01/C02/C10/C11 の 401 の `code`（`AUTHENTICATION_REQUIRED`）、C05 の 403 の `code` を確かめるようにした。
 - 直した: 以前は各テストの前に `ACCESS_DENIED` の監査行を全部消していた（同じ内部DB を使うほかのテストの行も消えた）。今はテストの始めの `audit_event_id` の最大より後の行だけを見る。
 - 管理の領域で認証済み・管理者の要求の未定義の道（404）や 405 は `AuthApiIT` が受け持つ。

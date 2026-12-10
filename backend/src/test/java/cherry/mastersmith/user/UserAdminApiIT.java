@@ -287,6 +287,19 @@ class UserAdminApiIT extends ApiTestBase {
                 call("POST", "/api/admin/users/" + a.id() + "/reset-login-failures", a.token(), null),
                 409,
                 "USER_ADMIN_NO_CHANGE");
+        assertThat(auditReason("LOGIN_FAILURES_RESET", a.id())).isEqualTo("NO_CHANGE");
+        // reset-login-failures は自分自身にも許す（USR-036 の表の順 2）。失敗回数があれば 204 で戻す。
+        assertThat(AuthHttp.login(http, a.email(), "wrong-password-1").statusCode())
+                .isEqualTo(401);
+        assertThat(call("POST", "/api/admin/users/" + a.id() + "/reset-login-failures", a.token(), null)
+                        .statusCode())
+                .isEqualTo(204);
+        assertThat(auditReason("LOGIN_FAILURES_RESET", a.id())).isEqualTo("SUCCESS");
+        assertThat(jdbc.sql("SELECT consecutive_failures FROM login_attempt_states WHERE subject_id = ?")
+                        .param(a.id())
+                        .query(Integer.class)
+                        .single())
+                .isZero();
     }
 
     @Test

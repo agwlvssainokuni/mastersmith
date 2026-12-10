@@ -22,8 +22,10 @@ import cherry.mastersmith.support.HttpTestClient;
 import cherry.mastersmith.support.MutableClock;
 import cherry.mastersmith.support.TestUsers;
 import cherry.mastersmith.support.WebIntegrationTest;
+import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +33,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @WebIntegrationTest
 class LoginLockIT {
@@ -66,6 +70,13 @@ class LoginLockIT {
         return AuthHttp.login(http, email, password).statusCode();
     }
 
+    /** 本文から要求ごとに変わる instance・traceId を除いたもの。 */
+    private static ObjectNode bodyWithoutVolatile(HttpResponse<String> response) {
+        ObjectNode body = (ObjectNode) JsonMapper.builder().build().readTree(response.body());
+        body.remove(List.of("instance", "traceId"));
+        return body;
+    }
+
     private Map<String, Object> state(long userId) {
         return jdbc.sql("SELECT consecutive_failures, locked_until FROM login_attempt_states WHERE subject_id = ?")
                 .param(userId)
@@ -91,12 +102,19 @@ class LoginLockIT {
         assertThat(state(id).get("CONSECUTIVE_FAILURES")).isEqualTo(4);
         assertThat(state(id).get("LOCKED_UNTIL")).isNull();
         Instant t = clock.instant();
-        assertThat(login(email, WRONG)).isEqualTo(401);
+        HttpResponse<String> mismatch = AuthHttp.login(http, email, WRONG);
+        assertThat(mismatch.statusCode()).isEqualTo(401);
         assertThat(lastReason(email)).isEqualTo("PASSWORD_MISMATCH");
         assertThat(state(id).get("LOCKED_UNTIL")).isNotNull();
 
         clock.set(t.plus(Duration.ofMinutes(30)).minusSeconds(1));
-        assertThat(login(email, TestUsers.PASSWORD)).isEqualTo(401);
+        // ロック中の失敗は、パスワードの誤りと同じ 401 AUTHENTICATION_FAILED（AUTH-022・AUTH-075）。
+        // 本文は instance・traceId を除いて同じで、Set-Cookie も付けない。
+        HttpResponse<String> locked = AuthHttp.login(http, email, TestUsers.PASSWORD);
+        assertThat(locked.statusCode()).isEqualTo(401);
+        assertThat(locked.headers().firstValue("Set-Cookie")).isEmpty();
+        assertThat(bodyWithoutVolatile(locked).get("code").asString()).isEqualTo("AUTHENTICATION_FAILED");
+        assertThat(bodyWithoutVolatile(locked)).isEqualTo(bodyWithoutVolatile(mismatch));
         assertThat(lastReason(email)).isEqualTo("ACCOUNT_LOCKED");
         assertThat(state(id).get("CONSECUTIVE_FAILURES")).isEqualTo(5);
 

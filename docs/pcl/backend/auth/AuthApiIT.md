@@ -203,7 +203,7 @@
 - 列が 42 あるため、ログイン・更新とログアウト・アクセストークンと共通の応答の3つの表に分けた（行の採番は表ごと）。
 - 1つのテストに独立した要求が並ぶもの（`loginFailuresLookTheSame`・`loginValidationErrors`・`refreshRotatesAndRejectsReuse`・`refreshRequiresSameOrigin`・`logoutRevokesOnlyThatCookie`・`accessTokenValidation`・`loggedInRequestsGetNotFoundAndMethodNotAllowed`・`largeBodyIsRejectedAfterAuthentication`）は要求ごとに列を分けた。C09〜C11、C21〜C23、C24〜C26、C32〜C34 は前の要求の状態を引き継ぐ一連のシナリオ。
 - C28〜C30 はテスト内の `for` で同じ確認を3つの値に行っているもので、値ごとに列を分けた。
-- C10: 古い Cookie の再利用を検知した後も、回転で得た新しい Cookie（C11）は使える。再利用の検知で同じ系列を失効させない作りかどうかは、このテストからは「失効させない」としか読めない。[要確認: 再利用検知時に系列（新しい Cookie）を失効させない仕様でよいか]
+- C10・C11: 古い Cookie の再利用を検知しても 401 `REFRESH_FAILED` で断るだけで、回転で得た新しい Cookie（C11）は使える。これは仕様どおり（`03-auth.md` の AUTH-029 の「再利用の検出」・注 N2: 盗まれたトークンの再利用を検知しても、その利用者のほかのリフレッシュトークンは無効にしない）。テストにもその旨のコメントを足した。
 - 直した: 以前は状態コードだけだった C06・C08・C12/C13・C16・C18・C24〜C27・C31〜C34・C36〜C38・C41・C42 で本文の `code` も確かめる。C20 は負けた側の `code`（`REFRESH_FAILED`）も確かめる。
 - C20 の負けた側の Cookie の扱い（`Max-Age=0` か）は確かめていない。
 - C40 は「413 にならない」ことだけで、ちょうど 1 MiB の本文（JSON として不正）の応答の状態は確かめていない。

@@ -209,7 +209,7 @@
 - `preprocessesTypeNames` は同じ型名について `base` と `valueType`（と `parse`）を続けて確かめているので、型名ごとに1列にまとめた（C17・C18・C21・C24）。C19 は `base` の入力が `BIGINT(20)  UNSIGNED`、`valueType` の入力が `bigint(20) unsigned`（MariaDB）と少し違うが、同じ型の前処理の確認として1列にした。C27 は括弧の無い名 2つ（どちらも「変わらない」）を1列にまとめた。
 - C37（`int` に 20桁）は `INVALID_VALUE` でなく `OUT_OF_RANGE` になることを確かめている。桁あふれを範囲外として扱う仕様の確認。
 - C45 の比較は `OffsetDateTime.equals`（時差まで比べる）なので、解釈した値が時差 `Z`（+00:00）に直されていることまで確かめている。
-- C52・C53 の 2026-03-08T02:30 は地域によっては夏時間の切り替えで存在しない時刻だが、`LocalDateTime` のまま整形するため影響しないことを（意図して）確かめていると思われる。[要確認: 夏時間の切り替えの時刻を選んだ意図がテストに書かれていない]
+- C52・C53 の値（2026-03-08 02:30:00.120・桁 0 の 02:30:00）は `07-business-data.md` の BIZ-059 の AC（MySQL `datetime(3)`・`datetime`（桁 0））の値。`DATETIME` は DB の値のまま出し時間帯で変換しない（BIZ-059）ので、地域によっては夏時間の切り替えで飛ばされる時刻でも影響しない。直した: この意図をテストのコメントに書いた。
 - 未網羅: `ValueType` のうち DATE・TIME（時差なし時刻）・BIG_INTEGER の解釈の成功例、BINARY の解釈、`float`・`double` の値の解釈、文字の長さの検査は、このクラスでは扱っていない（長さ・桁の検査は `BusinessWritePostgresIT` の `validation` で API 経由に確かめている）。
 - 未網羅: MariaDB の `timestamp`、`bit(n)` の n が 1・8 以外。
 

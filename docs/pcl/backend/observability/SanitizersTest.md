@@ -3,7 +3,7 @@
 - 対象: `backend/src/test/java/cherry/mastersmith/observability/SanitizersTest.java`
 - 種別: 単体テスト（Micrometer の `KeyValues` と OpenTelemetry の `TestSpanData` を直接作って渡す）
 - 対象クラス: `Sanitizers`、`MaskingTraceInterceptor`（`render`）
-- 仕様メモ: 観測の記録から問い合わせの文字・例外の文を取り除く（PLT-062）。URL を値に持つキー（`http.url`・`url.full`・`url.path`・`http.target`・`uri`）は値を `?` の前までにし、問い合わせだけを表すキー（`url.query`・`http.query`）は消す。外部へ送るスパンでは、名前の問い合わせも取り除き、例外の出来事から `exception.message`・`exception.stacktrace` を消し、状態が ERROR なら説明を空にする。`render` は追跡のログで値を伏せる（`MaskingTraceInterceptorTest` の仕様メモを参照）。
+- 仕様メモ: 観測の記録から問い合わせの文字・例外の文を取り除く（`01-platform.md` の PLT-062）。URL を値に持つキー（`http.url`・`url.full`・`url.path`・`http.target`・`uri`）は値を `?` の前までにし、問い合わせだけを表すキー（`url.query`・`http.query`）は消す。外部へ送るスパンでは、名前の問い合わせも取り除き、例外の出来事から `exception.message`・`exception.stacktrace` を消し、状態が ERROR なら説明を空にする。`render` は追跡のログで値を伏せる（`MaskingTraceInterceptorTest` の仕様メモを参照）。
 
 ## 1. マトリクス型PCL
 
@@ -33,6 +33,9 @@
 | OU | OU-2.4 | └ スパンの文字列の表現に例外の文（`secret value`）が出ない | | | | | ◯ | ◯ | | | | |
 | OU | OU-2.5 | └ 状態のコードは ERROR のまま | | | | | | ◯ | | | | |
 | OU | OU-2.6 | └ 状態の説明は空 | | | | | | ◯ | | | | |
+| OU | OU-2.7 | └ スパンの名前は `?` の前まで（`GET /api/x`） | | | | ◯ | | | | | | |
+| OU | OU-2.8 | └ 属性 `url.query` が無い | | | | ◯ | | | | | | |
+| OU | OU-2.9 | └ 例外の出来事の属性に `exception.message`・`exception.stacktrace` が無く、`exception.type` の1つだけ | | | | | ◯ | | | | | |
 | OU | OU-3 | **[render の結果]** | | | | | | | | | | |
 | OU | OU-3.1 | └ `String[***]` | | | | | | | ◯ | | | |
 | OU | OU-3.2 | └ 値そのまま（`"42"`） | | | | | | | | ◯ | | |
@@ -56,6 +59,6 @@
 
 - `stripsQueriesFromKeyValues` は1回の呼び出しに3つのキーを入れ、キーごとに扱いが違うので3列に分けた。C03 はキーが残ることだけを確かめ、値（`GET`）は確かめていない。
 - `removesExceptionDetailsFromSpans` は1つのスパンに問い合わせ・例外の出来事・状態を入れ、確かめる観点が独立しているので3列に分けた。`secret value` は `exception.message` と状態の説明の両方に入れてあり、文字列の表現に出ないことの確認（OU-2.4）は C05・C06 の両方の根拠にした。
-- [要確認: OU-2.2・OU-2.4 はスパンの `toString` に名前・属性・出来事・状態の説明が含まれることを前提にした確認。スパンの名前（`GET /api/x?token=x`）・`url.query` の消去・`exception.stacktrace` の消去を個別には確かめていない（`exception.stacktrace` の値 `at ...` は文字列の表現でも確かめていない）]
+- 直した: OU-2.2・OU-2.4 はスパンの `toString` に頼ったまとめての確認なので、項目ごとの確認を足した（OU-2.7〜OU-2.9）。`url.query` の消去・`exception.message`・`exception.stacktrace` の消去は `01-platform.md` の PLT-062（「問い合わせだけを表す属性（`url.query`・`http.query`）は消します」「`exception.message`・`exception.stacktrace` を取り除き、`exception.type` だけを残します」）。スパンの名前の問い合わせの取り除き（OU-2.7）は仕様が属性についてだけ決めているもので、本体の作りを確かめている（テストのコメントにそう書いた）。
 - `rendersOnlySafeValues` は `MaskingTraceInterceptor.render` の確認で、`MaskingTraceInterceptorTest.rendersOnlySafeValues` と重なる。4つの入力ごとに4列（C07〜C10）に分けた。
 - `Sanitizers.attributes` の、URL を値に持つキーで値が文字列でない場合、`url.path`・`http.target`・`uri`・`http.query` の各キー、ERROR 以外の状態がそのまま残ること、ログの記録の伏せ字（`redactLogAttributes`・`logRecord`）は、このクラスでは確かめていない（伏せ字は `RedactingLogRecordExporterTest` が受け持つ）。

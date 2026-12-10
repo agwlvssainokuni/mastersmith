@@ -99,6 +99,20 @@ class AuditRecorderIT {
     }
 
     @Test
+    void detailAcceptsUpTo16384Characters() {
+        // detail の上限は 16,384 文字（UTF-16 の単位。SEC-020・IDB-012）。ちょうどは記録し、1つ超えると記録できない。
+        // C05・C07 の書き込みの失敗は、この上限を超えることで起こしている。
+        recorder.record(AuditEvent.builder(AuditEventType.ROLE_CREATED, AuditResult.SUCCESS)
+                .detail("z".repeat(16_384)));
+        assertThat(count()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT detail FROM audit_events", String.class))
+                .hasSize(16_384);
+        recorder.record(AuditEvent.builder(AuditEventType.ROLE_CREATED, AuditResult.SUCCESS)
+                .detail("z".repeat(16_385)));
+        assertThat(count()).isEqualTo(1);
+    }
+
+    @Test
     void failureDoesNotPropagateAndLogsOneError(CapturedOutput output) {
         // 列の長さ（32）を超える種類の値の代わりに、detail の上限を超えて書き込みを失敗させる
         recorder.record(AuditEvent.builder(AuditEventType.ROLE_CREATED, AuditResult.SUCCESS)

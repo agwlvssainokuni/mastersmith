@@ -40,6 +40,7 @@ class ExportEnabledIT extends ApiTestBase {
 
     @Test
     void appKeepsWorkingAndSendsLogsThroughOpenTelemetry() {
+        // GET /api/appearance は認証を求めない公開の口（SEC-002 の 5）。ほかの /api/** はログインが要り 401（SEC-002 の 6）。
         assertThat(http.get("/api/appearance").statusCode()).isEqualTo(200);
         assertThat(http.get("/api/no-such-api?token=x").statusCode()).isEqualTo(401);
         LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();

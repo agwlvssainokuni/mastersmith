@@ -226,6 +226,7 @@ class InvitationApiIT extends ApiTestBase {
                 call("POST", "/api/registration/complete", null, completeBody(oldToken)),
                 404,
                 "REGISTRATION_LINK_INVALID");
+        // 招待が REPLACED のトークンの理由は INVITATION_EXPIRED（USR-023 の表）。
         assertThat(lastRegistrationFailure()).isEqualTo("INVITATION_EXPIRED");
     }
 

@@ -266,6 +266,7 @@ class BusinessReferencePostgresIT extends ApiTestBase {
                         .get("label")
                         .asString())
                 .isEqualTo("エー");
+        // ラベルの1件読みで、当たる行が無い・値のカラムの型として読めない値は 400・404 でなく 403（BIZ-072・BIZ-074）
         assertThat(problem(refRows(Map.of("column", "customer_id", "value", "999"))))
                 .isEqualTo("403 ACCESS_DENIED");
         assertThat(problem(refRows(Map.of("column", "customer_id", "value", "abc"))))
@@ -342,7 +343,7 @@ class BusinessReferencePostgresIT extends ApiTestBase {
         assertThat(problem(required)).isEqualTo("400 VALIDATION_FAILED");
         assertThat(fieldErrors(required)).isEqualTo("[{\"field\":\"category\",\"reason\":\"REQUIRED\"}]");
         HttpResponse<String> tooMany = create("orders2", Map.of());
-        // 参照先が選べない必須のカラムに値が無い: 理由は NOT_EDITABLE_NOT_NULL だが、code は参照の確認のもの
+        // 参照先が選べない（TOO_MANY）必須のカラムに値が無い: 409 BUSINESS_REFERENCE_NOT_FOUND・NOT_EDITABLE_NOT_NULL（BIZ-075 の 3・4）
         assertThat(problem(tooMany)).isEqualTo("409 BUSINESS_REFERENCE_NOT_FOUND");
         assertThat(fieldErrors(tooMany)).isEqualTo("[{\"field\":\"big_id\",\"reason\":\"NOT_EDITABLE_NOT_NULL\"}]");
         HttpResponse<String> tooManyValue = create("orders2", Map.of("big_id", "1"));

@@ -77,11 +77,21 @@ class SanitizersTest {
                 .setStatus(StatusData.create(StatusCode.ERROR, "secret value"))
                 .build();
         SpanData clean = Sanitizers.span(span);
+        // 全体の文字列の表現に出ないこと（まとめての確認）に加えて、項目ごとにも確かめる（PLT-062）。
         assertThat(clean.toString()).doesNotContain("token=x").doesNotContain("secret value");
+        // スパンの名前の問い合わせも取り除く（本体の作り。仕様は属性について決めている）
+        assertThat(clean.getName()).isEqualTo("GET /api/x");
         assertThat(clean.getAttributes().get(AttributeKey.stringKey("url.full")))
                 .isEqualTo("http://h/api/x");
-        assertThat(clean.getEvents().get(0).getAttributes().get(AttributeKey.stringKey("exception.type")))
+        assertThat(clean.getAttributes().get(AttributeKey.stringKey("url.query")))
+                .isNull();
+        Attributes exception = clean.getEvents().get(0).getAttributes();
+        assertThat(exception.get(AttributeKey.stringKey("exception.type")))
                 .isEqualTo("java.lang.IllegalStateException");
+        assertThat(exception.get(AttributeKey.stringKey("exception.message"))).isNull();
+        assertThat(exception.get(AttributeKey.stringKey("exception.stacktrace")))
+                .isNull();
+        assertThat(exception.size()).isEqualTo(1);
         assertThat(clean.getStatus().getStatusCode()).isEqualTo(StatusCode.ERROR);
         assertThat(clean.getStatus().getDescription()).isEmpty();
     }

@@ -21,6 +21,8 @@ import cherry.mastersmith.auth.PasswordHasher;
 import cherry.mastersmith.support.AuthHttp;
 import cherry.mastersmith.support.HttpTestClient;
 import cherry.mastersmith.support.WebIntegrationTest;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -97,7 +99,12 @@ class InitialAdminIT {
                         .single())
                 .isEqualTo(1);
         assertThat(count("INITIAL_ADMIN_CREATED")).isEqualTo(1);
-        assertThat(output.getAll()).doesNotContain("initial-admin-pass").doesNotContain("\"" + EMAIL + "\"");
+        // run() の再実行のログ（既にいるため作らなかった INFO）。起動の時の作成のログは、出力の取り込みが
+        // テストのメソッドの間だけなので、ここでは見ない（InitialAdminFailureTest が logback で直接確かめる）。
+        assertThat(output.getAll())
+                .contains("a***@example.com")
+                .doesNotContain("initial-admin-pass")
+                .doesNotContain("\"" + EMAIL + "\"");
     }
 
     @Test
@@ -107,8 +114,9 @@ class InitialAdminIT {
         jdbc.sql("UPDATE users SET suspended = TRUE, admin_flag = FALSE, password_hash = ? WHERE user_id = ?")
                 .params(hasher.hash("another-password-1"), id)
                 .update();
-        jdbc.sql("UPDATE login_attempt_states SET consecutive_failures = 5 WHERE subject_id = ?")
-                .param(id)
+        // ロック中にしておく（救済で失敗回数 0・ロックなしに戻すことを見る。AUTH-072・AUTH-085）
+        jdbc.sql("UPDATE login_attempt_states SET consecutive_failures = 5, locked_until = ? WHERE subject_id = ?")
+                .params(OffsetDateTime.now(ZoneOffset.UTC).plusDays(1), id)
                 .update();
         long before = count("INITIAL_ADMIN_RESCUED");
 
@@ -123,6 +131,13 @@ class InitialAdminIT {
                 .query(String.class)
                 .single();
         assertThat(kind).isEqualTo("SUSPENDED+NO_ADMIN+PASSWORD");
+        Map<String, Object> attempt = jdbc.sql(
+                        "SELECT consecutive_failures, locked_until FROM login_attempt_states WHERE subject_id = ?")
+                .param(id)
+                .query()
+                .singleRow();
+        assertThat(attempt.get("CONSECUTIVE_FAILURES")).isEqualTo(0);
+        assertThat(attempt.get("LOCKED_UNTIL")).isNull();
         assertThat(AuthHttp.refresh(http, session.refreshCookie()).statusCode()).isEqualTo(401);
         assertThat(AuthHttp.login(http, EMAIL, "initial-admin-pass").statusCode())
                 .isEqualTo(200);
