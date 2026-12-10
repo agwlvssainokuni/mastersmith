@@ -1,6 +1,6 @@
 [versions]
 spring-boot = "4.2.0"
-cherry-mustache = "0.1.1"
+cherry-mustache = "0.1.2"
 nimbus-jose-jwt = "10.11"
 spotless = "8.12.0"
 palantir-java-format = "2.103.0"
