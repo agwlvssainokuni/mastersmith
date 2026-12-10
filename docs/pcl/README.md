@@ -94,7 +94,7 @@
 
 ### frontend
 
-テストファイル 20、テスト 236、列 744、`[要確認]` 12。
+テストファイル 20、テスト 242、列 777、`[要確認]` 4。
 
 | 場所 | テストファイル | 種別 | テスト | 列 | 要確認 |
 | :--- | :--- | :--- | ---: | ---: | ---: |
@@ -106,17 +106,17 @@
 | `src/app/shell` | [shell.test.tsx](frontend/src/app/shell/shell.test.md) | 単体 | 10 | 18 | 0 |
 | `src/features/auth` | [auth.test.tsx](frontend/src/features/auth/auth.test.md) | 単体 | 15 | 24 | 0 |
 | `src/features/dsl` | [dsl.test.tsx](frontend/src/features/dsl/dsl.test.md) | 単体 | 22 | 56 | 1 |
-| `src/features/invitation` | [invitation.test.tsx](frontend/src/features/invitation/invitation.test.md) | 単体 | 24 | 49 | 1 |
-| `src/features/preferences` | [preferences.test.tsx](frontend/src/features/preferences/preferences.test.md) | 単体 | 10 | 26 | 2 |
+| `src/features/invitation` | [invitation.test.tsx](frontend/src/features/invitation/invitation.test.md) | 単体 | 24 | 49 | 0 |
+| `src/features/preferences` | [preferences.test.tsx](frontend/src/features/preferences/preferences.test.md) | 単体 | 11 | 27 | 0 |
 | `src/features/registration` | [registration.test.tsx](frontend/src/features/registration/registration.test.md) | 単体 | 3 | 8 | 0 |
-| `src/features/roleadmin` | [groups.test.tsx](frontend/src/features/roleadmin/groups.test.md) | 単体 | 24 | 83 | 1 |
+| `src/features/roleadmin` | [groups.test.tsx](frontend/src/features/roleadmin/groups.test.md) | 単体 | 25 | 84 | 0 |
 | `src/features/roleadmin` | [roles.test.tsx](frontend/src/features/roleadmin/roles.test.md) | 単体 | 20 | 67 | 0 |
 | `src/features/roletransfer` | [roletransfer.test.tsx](frontend/src/features/roletransfer/roletransfer.test.md) | 単体 | 12 | 41 | 1 |
-| `src/features/tables` | [search.test.ts](frontend/src/features/tables/search.test.md) | 単体 | 6 | 63 | 2 |
+| `src/features/tables` | [search.test.ts](frontend/src/features/tables/search.test.md) | 単体 | 8 | 89 | 0 |
 | `src/features/tables` | [tables-behaviors.test.tsx](frontend/src/features/tables/tables-behaviors.test.md) | 単体 | 29 | 40 | 0 |
 | `src/features/tables` | [tables-pages.test.tsx](frontend/src/features/tables/tables-pages.test.md) | 単体 | 9 | 43 | 0 |
-| `src/features/tables` | [tables.test.ts](frontend/src/features/tables/tables.test.md) | 単体 | 10 | 61 | 1 |
-| `src/features/useradmin` | [useradmin.test.tsx](frontend/src/features/useradmin/useradmin.test.md) | 単体 | 12 | 41 | 1 |
+| `src/features/tables` | [tables.test.ts](frontend/src/features/tables/tables.test.md) | 単体 | 11 | 65 | 0 |
+| `src/features/useradmin` | [useradmin.test.tsx](frontend/src/features/useradmin/useradmin.test.md) | 単体 | 13 | 42 | 0 |
 | `src/shared/api` | [apiClient.test.ts](frontend/src/shared/api/apiClient.test.md) | 単体 | 15 | 41 | 1 |
 
 ## 作ってみて分かったこと
@@ -151,10 +151,15 @@ PCLを作って見つけたテストの弱いところは、次のように直�
 - **E2E の後片付け**: 業務データの E2E は作った行を消し、招待の E2E は残った招待を取り消して登録した利用者を停止にする。a11y は表示の設定を元に戻す。
 - **見つけて直した本体の不具合**: 英語・幅 360px の利用者の管理などの一覧で、表の横送りの囲み（`.ms-scroll`）が位置の基準でなかったため、表の中の読み上げ用の文字（絶対配置）が切り取りから抜けてページを 71px 押し広げていた（UI-901）。囲みに `position: relative` を足して直した。
 
-### frontend（本体が怪しい・仕様の判断が要るため、確かめを足していないもの）
+### frontend（本体が怪しかったため、本体を直したもの）
 
-- 一覧が `ACCESS_DENIED` でない 403、または道が違うときに「読み込んでいます」のまま残る（招待・利用者・グループの一覧）。
-- 日付の読み取り（`readable`）が実在しない日（`2026-02-30`）を受け付ける。年 1 の近くの日時が飛ぶ時刻として扱われる。
-- `TIME_TZ` を文字の順で比べるため、時差が違うと時点の順にならない。
-- 表示の設定のテーマの項目の誤り（`theme: INVALID_VALUE`）が、画面のどこにも出ない。言語を English に変えて保存すると「保存しました」が日本語で出る。
-- 権限の受け渡しの書き出しのファイル名で `filename*` を使わない。DSL の適用の確かめで `TARGET_` の警告を食い違いに数えない。
+- 管理の画面は 403 なら code によらず黙っていたが、シェルが扱うのは `/api/admin/` の 403 `ACCESS_DENIED` だけなので、ほかの 403 では一覧が「読み込んでいます」のまま残っていた。判定を `shellHandles`（`frontend/src/shared/api/apiClient.ts`）にまとめ、シェルが扱う 403 のときだけ黙り、ほかの 403 はほかの失敗と同じく知らせるようにした。
+- 日付の読み取り（`readable`）が暦に無い日（`2026-02-30`）を繰り上げて読んでいた。時刻の時・分・秒と時差の範囲も見ていなかった。暦と範囲を確かめるようにした。
+- `TIME_TZ` を文字の順で比べていたため、時差が違うと時点の順にならなかった。時差を引いた UTC の時刻で比べるようにした。
+- 年 1 の近くの日時の変換で、紀元前の年と 0〜99 年の扱いがずれていた（範囲の外が「飛ぶ時刻」になる）。直した。
+- 表示の設定の項目の誤り（`theme: INVALID_VALUE` など）が画面のどこにも出なかった。まとまりのすぐ下に出すようにした。言語を変えて保存したときの「保存しました」を、保存した言語で出すようにした。
+
+### frontend（仕様の判断が要るため、今の振る舞いのままのもの）
+
+- 権限の受け渡しの書き出しのファイル名で `filename*` を使わない。
+- DSL の適用の確かめで `TARGET_` の警告を食い違いに数えない。DSL の適用の 409 は code によらず置き換え・破棄の扱いになる。
