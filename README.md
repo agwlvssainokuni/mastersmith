@@ -58,6 +58,32 @@ docker compose up --build           # 127.0.0.1:8080 で待つ。内部DB（H2�
 docker compose --profile targetdb-postgres --profile mail up --build
 ```
 
+### 内部DB を対象DB にして試す
+
+内部DB を PostgreSQL にし、対象DB の接続先をその内部DB そのもの（スキーマ `public`）にすると、アプリ自身の表を業務の画面で見られます。`.env` に次をそろえます（パスワードは同じ値）。
+
+```sh
+MASTERSMITH_INTERNAL_DB_POSTGRES_USER=mastersmith
+MASTERSMITH_INTERNAL_DB_POSTGRES_PASSWORD=...
+MASTERSMITH_INTERNAL_DB_POSTGRES_DATABASE=mastersmith
+MASTERSMITH_DB_URL=jdbc:postgresql://internal-db-postgres:5432/mastersmith
+MASTERSMITH_DB_USERNAME=mastersmith
+MASTERSMITH_DB_PASSWORD=...
+MASTERSMITH_TARGET_DB_TYPE=postgresql
+MASTERSMITH_TARGET_DB_HOST=internal-db-postgres
+MASTERSMITH_TARGET_DB_PORT=5432
+MASTERSMITH_TARGET_DB_DATABASE=mastersmith
+MASTERSMITH_TARGET_DB_SCHEMA=public
+MASTERSMITH_TARGET_DB_USERNAME=mastersmith
+MASTERSMITH_TARGET_DB_PASSWORD=...
+```
+
+```sh
+docker compose --profile internal-db-postgres --profile mail up --build
+```
+
+管理の画面の DSL から [deploy/dsl/internal-db.yaml](deploy/dsl/internal-db.yaml) をアップロードして適用すると、表示名とメニューの階層（利用者・役割と権限・グループ・DSL・運用）がそろいます。業務の画面から書き込むとアプリ自身の表が変わるので、役割の権限は読み取り（`READ`）だけにするのが安全です。
+
 ### 画面の開発
 
 ```sh

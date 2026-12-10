@@ -1,0 +1,3560 @@
+# Copyright 2026 agwlvssainokuni
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# 内部DB を対象DB にしたときの DSL の見本（内部DB は PostgreSQL・スキーマ public）。
+# 対象DB の接続先を内部DB そのものにして（README の「内部DB を対象DB にして試す」）、管理の画面の DSL からアップロードする。
+# 業務の画面から書き込むとアプリ自身の表が変わるので、役割の権限は読み取りだけにするのが安全。
+version: 2
+menus:
+- label:
+    ja: 利用者
+    en: Users
+  items:
+  - label:
+      ja: 利用者
+      en: Users
+    table:
+      schema: public
+      name: users
+  - label:
+      ja: 招待
+      en: Invitations
+    table:
+      schema: public
+      name: invitations
+  - label:
+      ja: ログインの状態
+      en: Sign-in state
+    items:
+    - label:
+        ja: リフレッシュトークン
+        en: Refresh tokens
+      table:
+        schema: public
+        name: refresh_tokens
+    - label:
+        ja: ログイン失敗の状態
+        en: Login attempt states
+      table:
+        schema: public
+        name: login_attempt_states
+    - label:
+        ja: 作業の役割の選択
+        en: Work role selections
+      table:
+        schema: public
+        name: work_role_selections
+- label:
+    ja: 役割と権限
+    en: Roles and permissions
+  items:
+  - label:
+      ja: 役割
+      en: Roles
+    table:
+      schema: public
+      name: roles
+  - label:
+      ja: 権限の設定
+      en: Permission settings
+    table:
+      schema: public
+      name: permission_settings
+  - label:
+      ja: 割り当て
+      en: Assignments
+    items:
+    - label:
+        ja: 利用者への役割の割り当て
+        en: User role assignments
+      table:
+        schema: public
+        name: user_role_assignments
+    - label:
+        ja: グループへの役割の割り当て
+        en: Group role assignments
+      table:
+        schema: public
+        name: group_role_assignments
+- label:
+    ja: グループ
+    en: Groups
+  items:
+  - label:
+      ja: グループ
+      en: Groups
+    table:
+      schema: public
+      name: groups
+  - label:
+      ja: グループの所属
+      en: Group members
+    table:
+      schema: public
+      name: group_members
+- label:
+    ja: DSL
+    en: DSL
+  items:
+  - label:
+      ja: DSL 適用履歴
+      en: Applied DSL revisions
+    table:
+      schema: public
+      name: dsl_applied_revisions
+  - label:
+      ja: DSL プレビュー
+      en: DSL previews
+    table:
+      schema: public
+      name: dsl_previews
+- label:
+    ja: 運用
+    en: Operations
+  items:
+  - label:
+      ja: 監査ログ
+      en: Audit events
+    table:
+      schema: public
+      name: audit_events
+  - label:
+      ja: スキーマ移行履歴
+      en: Schema migration history
+    table:
+      schema: public
+      name: flyway_schema_history
+schemas:
+  public:
+    label:
+      ja: 内部DB
+      en: Internal DB
+    tables:
+      audit_events:
+        label:
+          ja: 監査ログ
+          en: Audit events
+        view: false
+        primaryKey:
+        - audit_event_id
+        foreignKeys: []
+        columns:
+          audit_event_id:
+            label:
+              ja: 監査 ID
+              en: Audit event ID
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: EQUALS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options: null
+          occurred_at:
+            label:
+              ja: 発生日時
+              en: Occurred at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          event_type:
+            label:
+              ja: 種類
+              en: Event type
+            dbType:
+              name: varchar
+              length: 32
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 32
+              origin: DB
+            options: null
+          result:
+            label:
+              ja: 結果
+              en: Result
+            dbType:
+              name: varchar
+              length: 16
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 4
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 16
+              origin: DB
+            options: null
+          entered_email:
+            label:
+              ja: 入力されたメールアドレス
+              en: Entered email
+            dbType:
+              name: varchar
+              length: 508
+              precision: null
+              scale: null
+              nullable: true
+            formPart: textarea
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 508
+              origin: DB
+            options: null
+          failure_reason:
+            label:
+              ja: 失敗の理由
+              en: Failure reason
+            dbType:
+              name: varchar
+              length: 32
+              precision: null
+              scale: null
+              nullable: true
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 5
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 32
+              origin: DB
+            options: null
+          source_ip:
+            label:
+              ja: 接続元 IP
+              en: Source IP
+            dbType:
+              name: varchar
+              length: 45
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 6
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 45
+              origin: DB
+            options: null
+          user_agent:
+            label:
+              ja: ユーザーエージェント
+              en: User agent
+            dbType:
+              name: varchar
+              length: 1024
+              precision: null
+              scale: null
+              nullable: true
+            formPart: textarea
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 1024
+              origin: DB
+            options: null
+          request_path:
+            label:
+              ja: 要求のパス
+              en: Request path
+            dbType:
+              name: varchar
+              length: 1024
+              precision: null
+              scale: null
+              nullable: true
+            formPart: textarea
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 1024
+              origin: DB
+            options: null
+          trace_id:
+            label:
+              ja: トレース ID
+              en: Trace ID
+            dbType:
+              name: varchar
+              length: 64
+              precision: null
+              scale: null
+              nullable: true
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 7
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 64
+              origin: DB
+            options: null
+          actor_user_id:
+            label:
+              ja: 操作した利用者
+              en: Actor user
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: true
+            formPart: number
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 8
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options: null
+          dsl_hash:
+            label:
+              ja: DSL の識別
+              en: DSL hash
+            dbType:
+              name: varchar
+              length: 64
+              precision: null
+              scale: null
+              nullable: true
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 9
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 64
+              origin: DB
+            options: null
+          dsl_source:
+            label:
+              ja: DSL の出どころ
+              en: DSL source
+            dbType:
+              name: varchar
+              length: 16
+              precision: null
+              scale: null
+              nullable: true
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 10
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 16
+              origin: DB
+            options: null
+          rejection_kind:
+            label:
+              ja: 拒否の種類
+              en: Rejection kind
+            dbType:
+              name: varchar
+              length: 32
+              precision: null
+              scale: null
+              nullable: true
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 11
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 32
+              origin: DB
+            options: null
+          target_user_id:
+            label:
+              ja: 対象の利用者
+              en: Target user
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: true
+            formPart: number
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 12
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options: null
+          target_invitation_id:
+            label:
+              ja: 対象の招待
+              en: Target invitation
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: true
+            formPart: number
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 13
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options: null
+          target_role_id:
+            label:
+              ja: 対象の役割
+              en: Target role
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: true
+            formPart: number
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 14
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options: null
+          target_group_id:
+            label:
+              ja: 対象のグループ
+              en: Target group
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: true
+            formPart: number
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 15
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options: null
+          detail:
+            label:
+              ja: 詳細
+              en: Detail
+            dbType:
+              name: varchar
+              length: 16384
+              precision: null
+              scale: null
+              nullable: true
+            formPart: textarea
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 16384
+              origin: DB
+            options: null
+          target_schema:
+            label:
+              ja: 対象のスキーマ
+              en: Target schema
+            dbType:
+              name: varchar
+              length: 255
+              precision: null
+              scale: null
+              nullable: true
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 16
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 255
+              origin: DB
+            options: null
+          target_table:
+            label:
+              ja: 対象のテーブル
+              en: Target table
+            dbType:
+              name: varchar
+              length: 255
+              precision: null
+              scale: null
+              nullable: true
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 17
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 255
+              origin: DB
+            options: null
+          work_role_id:
+            label:
+              ja: 作業の役割
+              en: Work role
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: true
+            formPart: number
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 18
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options: null
+      dsl_applied_revisions:
+        label:
+          ja: DSL 適用履歴
+          en: Applied DSL revisions
+        view: false
+        primaryKey:
+        - sequence_no
+        foreignKeys: []
+        columns:
+          sequence_no:
+            label:
+              ja: 通し番号
+              en: Sequence no.
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: EQUALS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options: null
+          revision_id:
+            label:
+              ja: 版の ID
+              en: Revision ID
+            dbType:
+              name: uuid
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: false
+              operator: null
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: false
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          yaml_bytes:
+            label:
+              ja: YAML の本文
+              en: YAML body
+            dbType:
+              name: bytea
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: false
+              operator: null
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: false
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          dsl_hash:
+            label:
+              ja: DSL の識別
+              en: DSL hash
+            dbType:
+              name: varchar
+              length: 64
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 64
+              origin: DB
+            options: null
+          source:
+            label:
+              ja: 出どころ
+              en: Source
+            dbType:
+              name: varchar
+              length: 16
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 16
+              origin: DB
+            options: null
+          applied_by_user_id:
+            label:
+              ja: 適用した利用者
+              en: Applied by
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 4
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          applied_at:
+            label:
+              ja: 適用日時
+              en: Applied at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 5
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+      dsl_previews:
+        label:
+          ja: DSL プレビュー
+          en: DSL previews
+        view: false
+        primaryKey:
+        - preview_slot
+        foreignKeys: []
+        columns:
+          preview_slot:
+            label:
+              ja: プレビューの枠
+              en: Preview slot
+            dbType:
+              name: int4
+              length: null
+              precision: 32
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: EQUALS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          preview_id:
+            label:
+              ja: プレビュー ID
+              en: Preview ID
+            dbType:
+              name: uuid
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: false
+              operator: null
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: false
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          yaml_bytes:
+            label:
+              ja: YAML の本文
+              en: YAML body
+            dbType:
+              name: bytea
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: false
+              operator: null
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: false
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          dsl_hash:
+            label:
+              ja: DSL の識別
+              en: DSL hash
+            dbType:
+              name: varchar
+              length: 64
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 64
+              origin: DB
+            options: null
+          source:
+            label:
+              ja: 出どころ
+              en: Source
+            dbType:
+              name: varchar
+              length: 16
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 16
+              origin: DB
+            options: null
+          placed_by_user_id:
+            label:
+              ja: 置いた利用者
+              en: Placed by
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 4
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          placed_at:
+            label:
+              ja: 置いた日時
+              en: Placed at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 5
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+      flyway_schema_history:
+        label:
+          ja: スキーマ移行履歴
+          en: Schema migration history
+        view: false
+        primaryKey:
+        - installed_rank
+        foreignKeys: []
+        columns:
+          installed_rank:
+            label:
+              ja: 適用順
+              en: Installed rank
+            dbType:
+              name: int4
+              length: null
+              precision: 32
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: EQUALS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          version:
+            label:
+              ja: 版
+              en: Version
+            dbType:
+              name: varchar
+              length: 50
+              precision: null
+              scale: null
+              nullable: true
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 50
+              origin: DB
+            options: null
+          description:
+            label:
+              ja: 説明
+              en: Description
+            dbType:
+              name: varchar
+              length: 200
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 200
+              origin: DB
+            options: null
+          type:
+            label:
+              ja: 種類
+              en: Type
+            dbType:
+              name: varchar
+              length: 20
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 4
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 20
+              origin: DB
+            options: null
+          script:
+            label:
+              ja: スクリプト
+              en: Script
+            dbType:
+              name: varchar
+              length: 1000
+              precision: null
+              scale: null
+              nullable: false
+            formPart: textarea
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 1000
+              origin: DB
+            options: null
+          checksum:
+            label:
+              ja: チェックサム
+              en: Checksum
+            dbType:
+              name: int4
+              length: null
+              precision: 32
+              scale: 0
+              nullable: true
+            formPart: number
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 5
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options: null
+          installed_by:
+            label:
+              ja: 適用した DB 利用者
+              en: Installed by
+            dbType:
+              name: varchar
+              length: 100
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 6
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 100
+              origin: DB
+            options: null
+          installed_on:
+            label:
+              ja: 適用日時
+              en: Installed on
+            dbType:
+              name: timestamp
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 7
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations: []
+            options: null
+          execution_time:
+            label:
+              ja: 実行時間（ミリ秒）
+              en: Execution time (ms)
+            dbType:
+              name: int4
+              length: null
+              precision: 32
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 8
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          success:
+            label:
+              ja: 成功
+              en: Success
+            dbType:
+              name: bool
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: checkbox
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 9
+              width: null
+              sortable: true
+              defaultSort: null
+              format: BOOLEAN_YES_NO
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+      group_members:
+        label:
+          ja: グループの所属
+          en: Group members
+        view: false
+        primaryKey:
+        - group_id
+        - user_id
+        foreignKeys:
+        - columns:
+          - group_id
+          referencedTable: groups
+          referencedColumns:
+          - group_id
+        - columns:
+          - user_id
+          referencedTable: users
+          referencedColumns:
+          - user_id
+        columns:
+          group_id:
+            label:
+              ja: グループ
+              en: Group
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: select
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options:
+              source: REFERENCE
+              table: groups
+              valueColumn: group_id
+              labelColumn: group_id
+          user_id:
+            label:
+              ja: 利用者
+              en: User
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: select
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options:
+              source: REFERENCE
+              table: users
+              valueColumn: user_id
+              labelColumn: user_id
+          added_at:
+            label:
+              ja: 追加日時
+              en: Added at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+      group_role_assignments:
+        label:
+          ja: グループへの役割の割り当て
+          en: Group role assignments
+        view: false
+        primaryKey:
+        - role_id
+        - group_id
+        foreignKeys:
+        - columns:
+          - group_id
+          referencedTable: groups
+          referencedColumns:
+          - group_id
+        - columns:
+          - role_id
+          referencedTable: roles
+          referencedColumns:
+          - role_id
+        columns:
+          role_id:
+            label:
+              ja: 役割
+              en: Role
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: select
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options:
+              source: REFERENCE
+              table: roles
+              valueColumn: role_id
+              labelColumn: role_id
+          group_id:
+            label:
+              ja: グループ
+              en: Group
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: select
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options:
+              source: REFERENCE
+              table: groups
+              valueColumn: group_id
+              labelColumn: group_id
+          assigned_at:
+            label:
+              ja: 割り当て日時
+              en: Assigned at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+      groups:
+        label:
+          ja: グループ
+          en: Groups
+        view: false
+        primaryKey:
+        - group_id
+        foreignKeys: []
+        columns:
+          group_id:
+            label:
+              ja: グループ ID
+              en: Group ID
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: EQUALS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options: null
+          name:
+            label:
+              ja: グループ名
+              en: Group name
+            dbType:
+              name: varchar
+              length: 128
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 128
+              origin: DB
+            options: null
+          name_key:
+            label:
+              ja: 名前の照合キー
+              en: Name key
+            dbType:
+              name: varchar
+              length: 256
+              precision: null
+              scale: null
+              nullable: false
+            formPart: textarea
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 256
+              origin: DB
+            options: null
+          created_at:
+            label:
+              ja: 作成日時
+              en: Created at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          updated_at:
+            label:
+              ja: 更新日時
+              en: Updated at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 4
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+      invitations:
+        label:
+          ja: 招待
+          en: Invitations
+        view: false
+        primaryKey:
+        - invitation_id
+        foreignKeys:
+        - columns:
+          - completed_user_id
+          referencedTable: users
+          referencedColumns:
+          - user_id
+        - columns:
+          - invited_by_user_id
+          referencedTable: users
+          referencedColumns:
+          - user_id
+        columns:
+          invitation_id:
+            label:
+              ja: 招待 ID
+              en: Invitation ID
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: EQUALS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options: null
+          email:
+            label:
+              ja: メールアドレス
+              en: Email
+            dbType:
+              name: varchar
+              length: 254
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 254
+              origin: DB
+            options: null
+          language:
+            label:
+              ja: 言語
+              en: Language
+            dbType:
+              name: varchar
+              length: 2
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 2
+              origin: DB
+            options: null
+          token_hash:
+            label:
+              ja: トークンのハッシュ
+              en: Token hash
+            dbType:
+              name: bytea
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: false
+              operator: null
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: false
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          invited_by_user_id:
+            label:
+              ja: 招待した利用者
+              en: Invited by
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: select
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 4
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options:
+              source: REFERENCE
+              table: users
+              valueColumn: user_id
+              labelColumn: user_id
+          invited_at:
+            label:
+              ja: 招待日時
+              en: Invited at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 5
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          expires_at:
+            label:
+              ja: 有効期限
+              en: Expires at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 6
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          send_result:
+            label:
+              ja: 送信の結果
+              en: Send result
+            dbType:
+              name: varchar
+              length: 8
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 7
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 8
+              origin: DB
+            options: null
+          state:
+            label:
+              ja: 状態
+              en: State
+            dbType:
+              name: varchar
+              length: 16
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 8
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 16
+              origin: DB
+            options: null
+          ended_at:
+            label:
+              ja: 終了日時
+              en: Ended at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: true
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 9
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations: []
+            options: null
+          completed_user_id:
+            label:
+              ja: 登録した利用者
+              en: Completed user
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: true
+            formPart: select
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 10
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options:
+              source: REFERENCE
+              table: users
+              valueColumn: user_id
+              labelColumn: user_id
+          pending_email:
+            label:
+              ja: 送信待ちのメール
+              en: Pending email
+            dbType:
+              name: varchar
+              length: 254
+              precision: null
+              scale: null
+              nullable: true
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 11
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 254
+              origin: DB
+            options: null
+      login_attempt_states:
+        label:
+          ja: ログイン失敗の状態
+          en: Login attempt states
+        view: false
+        primaryKey:
+        - subject_id
+        foreignKeys: []
+        columns:
+          subject_id:
+            label:
+              ja: 対象の識別
+              en: Subject ID
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: EQUALS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          consecutive_failures:
+            label:
+              ja: 連続の失敗回数
+              en: Consecutive failures
+            dbType:
+              name: int4
+              length: null
+              precision: 32
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          locked_until:
+            label:
+              ja: ロックの期限
+              en: Locked until
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: true
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations: []
+            options: null
+      permission_settings:
+        label:
+          ja: 権限の設定
+          en: Permission settings
+        view: false
+        primaryKey:
+        - role_id
+        - schema_name
+        - table_name
+        - column_name
+        foreignKeys:
+        - columns:
+          - role_id
+          referencedTable: roles
+          referencedColumns:
+          - role_id
+        columns:
+          role_id:
+            label:
+              ja: 役割
+              en: Role
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: select
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options:
+              source: REFERENCE
+              table: roles
+              valueColumn: role_id
+              labelColumn: role_id
+          schema_name:
+            label:
+              ja: スキーマ
+              en: Schema
+            dbType:
+              name: varchar
+              length: 256
+              precision: null
+              scale: null
+              nullable: false
+            formPart: textarea
+            search:
+              enabled: true
+              operator: EQUALS
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 256
+              origin: DB
+            options: null
+          table_name:
+            label:
+              ja: テーブル
+              en: Table
+            dbType:
+              name: varchar
+              length: 256
+              precision: null
+              scale: null
+              nullable: false
+            formPart: textarea
+            search:
+              enabled: true
+              operator: EQUALS
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 256
+              origin: DB
+            options: null
+          column_name:
+            label:
+              ja: カラム
+              en: Column
+            dbType:
+              name: varchar
+              length: 256
+              precision: null
+              scale: null
+              nullable: false
+            formPart: textarea
+            search:
+              enabled: true
+              operator: EQUALS
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 256
+              origin: DB
+            options: null
+          main_permission:
+            label:
+              ja: 主権限
+              en: Main permission
+            dbType:
+              name: varchar
+              length: 8
+              precision: null
+              scale: null
+              nullable: true
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 8
+              origin: DB
+            options: null
+          create_permission:
+            label:
+              ja: 作成の権限
+              en: Create permission
+            dbType:
+              name: bool
+              length: null
+              precision: null
+              scale: null
+              nullable: true
+            formPart: checkbox
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: BOOLEAN_YES_NO
+            detail:
+              visible: true
+            validations: []
+            options: null
+          delete_permission:
+            label:
+              ja: 削除の権限
+              en: Delete permission
+            dbType:
+              name: bool
+              length: null
+              precision: null
+              scale: null
+              nullable: true
+            formPart: checkbox
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 4
+              width: null
+              sortable: true
+              defaultSort: null
+              format: BOOLEAN_YES_NO
+            detail:
+              visible: true
+            validations: []
+            options: null
+          updated_at:
+            label:
+              ja: 更新日時
+              en: Updated at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 5
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+      refresh_tokens:
+        label:
+          ja: リフレッシュトークン
+          en: Refresh tokens
+        view: false
+        primaryKey:
+        - token_id
+        foreignKeys:
+        - columns:
+          - user_id
+          referencedTable: users
+          referencedColumns:
+          - user_id
+        columns:
+          token_id:
+            label:
+              ja: トークン ID
+              en: Token ID
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: EQUALS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options: null
+          user_id:
+            label:
+              ja: 利用者
+              en: User
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: select
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options:
+              source: REFERENCE
+              table: users
+              valueColumn: user_id
+              labelColumn: user_id
+          token_hash:
+            label:
+              ja: トークンのハッシュ
+              en: Token hash
+            dbType:
+              name: bytea
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: false
+              operator: null
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: false
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          issued_at:
+            label:
+              ja: 発行日時
+              en: Issued at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          expires_at:
+            label:
+              ja: 有効期限
+              en: Expires at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 4
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          revoked_at:
+            label:
+              ja: 失効日時
+              en: Revoked at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: true
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 5
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations: []
+            options: null
+      roles:
+        label:
+          ja: 役割
+          en: Roles
+        view: false
+        primaryKey:
+        - role_id
+        foreignKeys: []
+        columns:
+          role_id:
+            label:
+              ja: 役割 ID
+              en: Role ID
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: EQUALS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options: null
+          name:
+            label:
+              ja: 役割名
+              en: Role name
+            dbType:
+              name: varchar
+              length: 128
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 128
+              origin: DB
+            options: null
+          name_key:
+            label:
+              ja: 名前の照合キー
+              en: Name key
+            dbType:
+              name: varchar
+              length: 256
+              precision: null
+              scale: null
+              nullable: false
+            formPart: textarea
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 256
+              origin: DB
+            options: null
+          created_at:
+            label:
+              ja: 作成日時
+              en: Created at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          updated_at:
+            label:
+              ja: 更新日時
+              en: Updated at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 4
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+      user_role_assignments:
+        label:
+          ja: 利用者への役割の割り当て
+          en: User role assignments
+        view: false
+        primaryKey:
+        - role_id
+        - user_id
+        foreignKeys:
+        - columns:
+          - role_id
+          referencedTable: roles
+          referencedColumns:
+          - role_id
+        - columns:
+          - user_id
+          referencedTable: users
+          referencedColumns:
+          - user_id
+        columns:
+          role_id:
+            label:
+              ja: 役割
+              en: Role
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: select
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options:
+              source: REFERENCE
+              table: roles
+              valueColumn: role_id
+              labelColumn: role_id
+          user_id:
+            label:
+              ja: 利用者
+              en: User
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: select
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options:
+              source: REFERENCE
+              table: users
+              valueColumn: user_id
+              labelColumn: user_id
+          assigned_at:
+            label:
+              ja: 割り当て日時
+              en: Assigned at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+      users:
+        label:
+          ja: 利用者
+          en: Users
+        view: false
+        primaryKey:
+        - user_id
+        foreignKeys: []
+        columns:
+          user_id:
+            label:
+              ja: 利用者 ID
+              en: User ID
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: EQUALS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations: []
+            options: null
+          email:
+            label:
+              ja: メールアドレス
+              en: Email
+            dbType:
+              name: varchar
+              length: 254
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 254
+              origin: DB
+            options: null
+          password_hash:
+            label:
+              ja: パスワードのハッシュ
+              en: Password hash
+            dbType:
+              name: varchar
+              length: 100
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 100
+              origin: DB
+            options: null
+          admin_flag:
+            label:
+              ja: 管理者
+              en: Administrator
+            dbType:
+              name: bool
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: checkbox
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 4
+              width: null
+              sortable: true
+              defaultSort: null
+              format: BOOLEAN_YES_NO
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          created_at:
+            label:
+              ja: 作成日時
+              en: Created at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 5
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          language:
+            label:
+              ja: 言語
+              en: Language
+            dbType:
+              name: varchar
+              length: 2
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 6
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 2
+              origin: DB
+            options: null
+          theme:
+            label:
+              ja: テーマ
+              en: Theme
+            dbType:
+              name: varchar
+              length: 6
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 7
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 6
+              origin: DB
+            options: null
+          font_size:
+            label:
+              ja: 文字の大きさ
+              en: Font size
+            dbType:
+              name: varchar
+              length: 2
+              precision: null
+              scale: null
+              nullable: false
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 8
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 2
+              origin: DB
+            options: null
+          display_name:
+            label:
+              ja: 表示名
+              en: Display name
+            dbType:
+              name: varchar
+              length: 508
+              precision: null
+              scale: null
+              nullable: false
+            formPart: textarea
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: false
+              order: null
+              width: null
+              sortable: false
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            - type: maxLength
+              value: 508
+              origin: DB
+            options: null
+          suspended:
+            label:
+              ja: 利用停止
+              en: Suspended
+            dbType:
+              name: bool
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: checkbox
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 9
+              width: null
+              sortable: true
+              defaultSort: null
+              format: BOOLEAN_YES_NO
+            detail:
+              visible: true
+            validations: []
+            options: null
+          display_time_zone:
+            label:
+              ja: 表示のタイムゾーン
+              en: Display time zone
+            dbType:
+              name: varchar
+              length: 64
+              precision: null
+              scale: null
+              nullable: true
+            formPart: text
+            search:
+              enabled: true
+              operator: CONTAINS
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 10
+              width: null
+              sortable: true
+              defaultSort: null
+              format: null
+            detail:
+              visible: true
+            validations:
+            - type: maxLength
+              value: 64
+              origin: DB
+            options: null
+      work_role_selections:
+        label:
+          ja: 作業の役割の選択
+          en: Work role selections
+        view: false
+        primaryKey:
+        - user_id
+        foreignKeys:
+        - columns:
+          - user_id
+          referencedTable: users
+          referencedColumns:
+          - user_id
+        columns:
+          user_id:
+            label:
+              ja: 利用者
+              en: User
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: select
+            search:
+              enabled: true
+              operator: CHOICE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 1
+              width: null
+              sortable: true
+              defaultSort: ASC
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options:
+              source: REFERENCE
+              table: users
+              valueColumn: user_id
+              labelColumn: user_id
+          role_id:
+            label:
+              ja: 役割
+              en: Role
+            dbType:
+              name: int8
+              length: null
+              precision: 64
+              scale: 0
+              nullable: false
+            formPart: number
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 2
+              width: null
+              sortable: true
+              defaultSort: null
+              format: NUMBER_GROUPED
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
+          updated_at:
+            label:
+              ja: 更新日時
+              en: Updated at
+            dbType:
+              name: timestamptz
+              length: null
+              precision: null
+              scale: null
+              nullable: false
+            formPart: datetime
+            search:
+              enabled: true
+              operator: RANGE
+              default: null
+              collapsed: false
+            list:
+              visible: true
+              order: 3
+              width: null
+              sortable: true
+              defaultSort: null
+              format: DATETIME
+            detail:
+              visible: true
+            validations:
+            - type: required
+              origin: DB
+            options: null
