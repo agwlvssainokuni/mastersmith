@@ -28,9 +28,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * 書き出しは全ロールを出すため、準備でロール・権限・割り当てをすべて消す。ほかのテストと内部DB を分けるため、専用の文脈（別の H2）で動かす。
+ */
 @WebIntegrationTest
+@TestPropertySource(properties = "mastersmith.test.isolated-context=role-transfer")
 class RoleTransferIT extends ApiTestBase {
 
     @Autowired

@@ -1,7 +1,7 @@
 # RoleTransferIT
 
 - 対象: `backend/src/test/java/cherry/mastersmith/roletransfer/RoleTransferIT.java`
-- 種別: 結合テスト（`@WebIntegrationTest`：Spring Boot をランダムポートで起動し、組み込み H2（メモリ）に実 HTTP で API を呼ぶ）
+- 種別: 結合テスト（`@WebIntegrationTest`：Spring Boot をランダムポートで起動し、組み込み H2（メモリ）に実 HTTP で API を呼ぶ。`@TestPropertySource` の `mastersmith.test.isolated-context=role-transfer` で、ほかのテストと分けた専用の Spring の文脈（別の H2）で動かす）
 - 対象クラス: `cherry.mastersmith.roletransfer.RoleTransferController`・`RoleTransferService`・`TransferExporter`・`TransferParser`
 - 仕様メモ: 権限の受け渡し（ROLE-090〜096。管理者だけ）。書き出し（export）はロールと明示の設定を YAML の添付ファイル `role-permissions.yaml` で返す（ROLE-091）。確かめ（check）は YAML（`Content-Type: application/yaml`）を受けてロールごとの処理（CREATE／REPLACE）と追加・変更の件数、今の DSL に無い対象の数、ファイルに無いロール（untouchedRoles）、指紋（fingerprint）を返す。適用（apply）は指紋をヘッダー `X-Role-Transfer-Fingerprint`（小文字の 16 進 64 桁）で受け、確かめの後に状態が変わっていれば `ROLE_TRANSFER_STALE`（409）。同じ DSL を適用し直しただけでも指紋は変わる（ROLE-095 AC3）。適用の成否は監査 `ROLE_TRANSFER_APPLIED`。各テストの前にロール・権限・割り当てを全部消し、サンプル DSL を適用して管理者でログイン、後で DSL を消す。補助：テスト内の `yaml`（YAML 本文と指紋のヘッダーを付けて POST）、`ApiTestBase`、`TestDsl`。
 
@@ -86,4 +86,4 @@
 - C06 の監査の確認はテスト末尾にあるが、直前の古い指紋での適用の結果なので C06 に入れた。
 - 直した: 成功した適用（C05）の監査と適用後の内部DB の中身（「営業」の設定の置き換えで、ファイルに書かない作成の指定が消えること・「新規」の作成と DSL に無い OLD の設定）、C03 の失敗の監査、C03・C06・C08・C09・C11〜C13 の状態コードと code の両方、管理者でない利用者・未認証での受け渡しの API の拒否（C14〜C17）。
 - C04 の changed=1 は sales の主権限 READ→FULL を数えたと読める。
-- 各テストの前にロール・権限・割り当て・作業ロールの選択を全部消す（書き出しが全部のロールを出し、untouchedRoles が全部のロールを並べるため）。同じ Spring の文脈（同じ内部DB）を使うほかのテストクラスのロールも消えるので、実行の順によっては影響しうる（今のほかのテストは自分で作ったロールを使う）。
+- 各テストの前にロール・権限・割り当て・作業ロールの選択を全部消す（書き出しが全部のロールを出し、untouchedRoles が全部のロールを並べるため）。直した: もとはほかのテストクラスと同じ Spring の文脈（同じ内部DB）を使い、ほかのクラスのロールも消えて実行の順によっては影響しえた。`@TestPropertySource(properties = "mastersmith.test.isolated-context=role-transfer")` で専用の文脈（別の H2）で動かすようにしたので、消すのはこのクラスの内部DB だけになった。
