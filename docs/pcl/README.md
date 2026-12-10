@@ -22,26 +22,26 @@
 
 ### backend
 
-テストクラス 65、テストメソッド 286、列 1063、`[要確認]` 20。
+テストクラス 65、テストメソッド 289、列 1069、`[要確認]` 3。
 
 | パッケージ | テストクラス | 種別 | メソッド | 列 | 要確認 |
 | :--- | :--- | :--- | ---: | ---: | ---: |
 | `appearance` | [AppearanceIT.java](backend/appearance/AppearanceIT.md) | 結合 | 3 | 6 | 0 |
 | `appearance` | [AppearancePickTest.java](backend/appearance/AppearancePickTest.md) | 単体 | 1 | 4 | 0 |
-| `audit` | [AuditRecorderIT.java](backend/audit/AuditRecorderIT.md) | 結合 | 6 | 7 | 1 |
-| `auth` | [AdminAreaIT.java](backend/auth/AdminAreaIT.md) | 結合 | 5 | 11 | 1 |
-| `auth` | [AuthApiIT.java](backend/auth/AuthApiIT.md) | 結合 | 13 | 42 | 1 |
+| `audit` | [AuditRecorderIT.java](backend/audit/AuditRecorderIT.md) | 結合 | 7 | 9 | 0 |
+| `auth` | [AdminAreaIT.java](backend/auth/AdminAreaIT.md) | 結合 | 5 | 11 | 0 |
+| `auth` | [AuthApiIT.java](backend/auth/AuthApiIT.md) | 結合 | 13 | 42 | 0 |
 | `auth` | [AuthSettingsTest.java](backend/auth/AuthSettingsTest.md) | 単体 | 3 | 10 | 0 |
-| `auth` | [LoginLockIT.java](backend/auth/LoginLockIT.md) | 結合 | 6 | 10 | 1 |
+| `auth` | [LoginLockIT.java](backend/auth/LoginLockIT.md) | 結合 | 6 | 10 | 0 |
 | `auth` | [RefreshTokenCleanupIT.java](backend/auth/RefreshTokenCleanupIT.md) | 結合 | 1 | 4 | 0 |
 | `business` | [BizDslTest.java](backend/business/BizDslTest.md) | 単体 | 1 | 4 | 0 |
 | `business` | [BusinessReadMysqlFamilyTestBase.java](backend/business/BusinessReadMysqlFamilyTestBase.md) | 結合 | 4 | 16 | 0 |
 | `business` | [BusinessReadPostgresIT.java](backend/business/BusinessReadPostgresIT.md) | 結合 | 9 | 54 | 0 |
-| `business` | [BusinessReferencePostgresIT.java](backend/business/BusinessReferencePostgresIT.md) | 結合 | 4 | 35 | 2 |
+| `business` | [BusinessReferencePostgresIT.java](backend/business/BusinessReferencePostgresIT.md) | 結合 | 4 | 35 | 0 |
 | `business` | [BusinessTargetUnavailableIT.java](backend/business/BusinessTargetUnavailableIT.md) | 結合 | 4 | 9 | 0 |
 | `business` | [BusinessWritePostgresIT.java](backend/business/BusinessWritePostgresIT.md) | 結合 | 7 | 40 | 0 |
 | `business` | [RowValuesTest.java](backend/business/RowValuesTest.md) | 単体 | 4 | 11 | 0 |
-| `business/value` | [ValueConversionTest.java](backend/business/value/ValueConversionTest.md) | 単体 | 4 | 53 | 1 |
+| `business/value` | [ValueConversionTest.java](backend/business/value/ValueConversionTest.md) | 単体 | 4 | 53 | 0 |
 | `common/error` | [ErrorResponsesIT.java](backend/common/error/ErrorResponsesIT.md) | 結合 | 8 | 19 | 0 |
 | `common/error` | [ProblemCatalogTest.java](backend/common/error/ProblemCatalogTest.md) | 単体 | 3 | 7 | 0 |
 | `common/error` | [ProblemResponderTest.java](backend/common/error/ProblemResponderTest.md) | 単体 | 3 | 9 | 0 |
@@ -59,26 +59,26 @@
 | `dslmanage` | [DslWarningsTest.java](backend/dslmanage/DslWarningsTest.md) | 単体 | 4 | 17 | 0 |
 | `health` | [InternalDbHealthIndicatorTest.java](backend/health/InternalDbHealthIndicatorTest.md) | 単体 | 4 | 6 | 0 |
 | `internaldb` | [InternalDbMigrationRestartIT.java](backend/internaldb/InternalDbMigrationRestartIT.md) | 結合 | 1 | 2 | 0 |
-| `internaldb` | [InternalDbPostgresIT.java](backend/internaldb/InternalDbPostgresIT.md) | 結合 | 4 | 6 | 1 |
+| `internaldb` | [InternalDbPostgresIT.java](backend/internaldb/InternalDbPostgresIT.md) | 結合 | 4 | 6 | 0 |
 | `internaldb` | [InternalDbSchemaChecks.java](backend/internaldb/InternalDbSchemaChecks.md) | 結合 | 13 | 25 | 0 |
 | `internaldb` | [InternalDbStartupFailureIT.java](backend/internaldb/InternalDbStartupFailureIT.md) | 結合 | 5 | 5 | 2 |
 | `internaldb` | [InternalDbStartupFailureTest.java](backend/internaldb/InternalDbStartupFailureTest.md) | 単体 | 7 | 9 | 0 |
 | `internaldb` | [InternalDbUrlResolverTest.java](backend/internaldb/InternalDbUrlResolverTest.md) | 単体 | 4 | 9 | 0 |
-| `invitation` | [InvitationApiIT.java](backend/invitation/InvitationApiIT.md) | 結合 | 10 | 35 | 1 |
+| `invitation` | [InvitationApiIT.java](backend/invitation/InvitationApiIT.md) | 結合 | 10 | 35 | 0 |
 | `invitation` | [InvitationNotConfiguredIT.java](backend/invitation/InvitationNotConfiguredIT.md) | 結合 | 1 | 4 | 0 |
 | `invitation` | [InvitationSettingsTest.java](backend/invitation/InvitationSettingsTest.md) | 単体 | 3 | 11 | 0 |
 | `mail` | [MailServiceIT.java](backend/mail/MailServiceIT.md) | 結合 | 5 | 8 | 0 |
-| `mail` | [MailSettingsTest.java](backend/mail/MailSettingsTest.md) | 単体 | 4 | 12 | 1 |
+| `mail` | [MailSettingsTest.java](backend/mail/MailSettingsTest.md) | 単体 | 4 | 12 | 0 |
 | `mail` | [MailTemplatesTest.java](backend/mail/MailTemplatesTest.md) | 単体 | 3 | 5 | 0 |
-| `observability` | [ExportEnabledIT.java](backend/observability/ExportEnabledIT.md) | 結合 | 1 | 3 | 1 |
+| `observability` | [ExportEnabledIT.java](backend/observability/ExportEnabledIT.md) | 結合 | 1 | 3 | 0 |
 | `observability` | [MaskingTraceInterceptorTest.java](backend/observability/MaskingTraceInterceptorTest.md) | 単体 | 4 | 12 | 0 |
 | `observability` | [RedactingLogRecordExporterTest.java](backend/observability/RedactingLogRecordExporterTest.md) | 単体 | 3 | 8 | 0 |
-| `observability` | [SanitizersTest.java](backend/observability/SanitizersTest.md) | 単体 | 3 | 10 | 1 |
+| `observability` | [SanitizersTest.java](backend/observability/SanitizersTest.md) | 単体 | 3 | 10 | 0 |
 | `observability` | [TraceLoggingIT.java](backend/observability/TraceLoggingIT.md) | 結合 | 1 | 1 | 0 |
 | `observability` | [TracePropagationIT.java](backend/observability/TracePropagationIT.md) | 結合 | 1 | 1 | 0 |
 | `permission` | [EffectiveTest.java](backend/permission/EffectiveTest.md) | 単体 | 1 | 7 | 0 |
 | `permission` | [PermissionApiIT.java](backend/permission/PermissionApiIT.md) | 結合 | 4 | 30 | 0 |
-| `platform` | [PlatformRoutingIT.java](backend/platform/PlatformRoutingIT.md) | 結合 | 6 | 16 | 2 |
+| `platform` | [PlatformRoutingIT.java](backend/platform/PlatformRoutingIT.md) | 結合 | 6 | 17 | 1 |
 | `role` | [RoleGroupApiIT.java](backend/role/RoleGroupApiIT.md) | 結合 | 6 | 58 | 0 |
 | `roletransfer` | [RoleTransferIT.java](backend/roletransfer/RoleTransferIT.md) | 結合 | 4 | 17 | 0 |
 | `roletransfer` | [TransferParserTest.java](backend/roletransfer/TransferParserTest.md) | 単体 | 6 | 32 | 0 |
@@ -87,10 +87,10 @@
 | `targetdb` | [TargetDbErrorsTest.java](backend/targetdb/TargetDbErrorsTest.md) | 単体 | 2 | 36 | 0 |
 | `targetdb` | [TargetDbSettingsTest.java](backend/targetdb/TargetDbSettingsTest.md) | 単体 | 5 | 17 | 0 |
 | `user` | [EmailAndPasswordRulesTest.java](backend/user/EmailAndPasswordRulesTest.md) | 単体 | 4 | 21 | 0 |
-| `user` | [InitialAdminFailureTest.java](backend/user/InitialAdminFailureTest.md) | 単体 | 2 | 2 | 1 |
-| `user` | [InitialAdminIT.java](backend/user/InitialAdminIT.md) | 結合 | 2 | 3 | 2 |
+| `user` | [InitialAdminFailureTest.java](backend/user/InitialAdminFailureTest.md) | 単体 | 4 | 4 | 0 |
+| `user` | [InitialAdminIT.java](backend/user/InitialAdminIT.md) | 結合 | 2 | 3 | 0 |
 | `user` | [MeApiIT.java](backend/user/MeApiIT.md) | 結合 | 5 | 18 | 0 |
-| `user` | [UserAdminApiIT.java](backend/user/UserAdminApiIT.md) | 結合 | 8 | 42 | 1 |
+| `user` | [UserAdminApiIT.java](backend/user/UserAdminApiIT.md) | 結合 | 8 | 43 | 0 |
 
 ### frontend
 
@@ -132,15 +132,16 @@ PCLを作って見つけたテストの弱いところは、次のように直�
 - 共有の内部DB を大きく変えていたテスト（管理者の印を外す、リフレッシュトークンを全部消す、監査の行を消す）は、後片付けをするか、ほかの行に触れない作りにした。
 - 確かめていなかった経路を足した: 管理者でない利用者の拒否（利用者・招待・DSL 管理・権限の受け渡し）、最後の管理者の保護の `USER_ADMIN_LAST_ADMIN` と負けた側の `code`、成功と失敗の監査、内部DB の移行の失敗で起動が止まる経路、H2 の外部キーの削除の規則の比べ方。
 
-### backend（仕様の判断が要るため、今の振る舞いを確かめるだけにしたもの）
+### backend（仕様書に照らして決めたもの）
 
-- 内部DB の移行の失敗で ERROR が2件出る（Flyway 自身も1件出す）。決まりは「ERROR を1件」。
-- `/actuator/health/db` の 404 は Actuator 自身が返し、本文が空で `code` が無い。
-- 参照先を選べない必須のカラムに値が無いときの `code` が `BUSINESS_REFERENCE_NOT_FOUND`（参照でないカラムの同じ理由は `BUSINESS_SAVE_REJECTED`）。
-- リフレッシュの再利用を検知した後も、回転で得た新しい Cookie が使える。
-- 置き換え済みの招待の古いトークンで登録すると、監査の理由が `INVITATION_EXPIRED` になる。
-- 自分への `reset-login-failures` が `SELF_OPERATION` ではなく `USER_ADMIN_NO_CHANGE` になる。
-- `RoleTransferIT` は、書き出しが全ロールを出すため、準備でロール・権限・割り当てを全部消している（同じ Spring の文脈を使うほかのテストに影響しうる）。
+仕様の判断が要るとしていたものは、仕様書に照らして次のように決めました。PCLの `[要確認]` は、仕様の ID を書いて外しています。
+
+- **仕様と合わず、本体を直したもの**:
+  - 内部DB の移行の失敗で ERROR が2件出ていた（Flyway 自身も1件出す）。Flyway のそのロガーを止め、1件だけにした（PLT-031・IDB-038）。
+  - `/actuator/health/<部品>` の 404 は Actuator 自身が返し、本文が空で `code` が無かった。ほかの見つからない道と同じ 404 `NOT_FOUND` にそろえた（PLT-051・ERR-001）。
+- **仕様どおりだったもの**（テストで仕様の決まりを確かめる形にした）: 参照先を選べない必須のカラムの欠けの `code`（BIZ-075）、リフレッシュの再利用を検知した後もほかのトークンを無効にしないこと（AUTH-029・注 N2）、置き換え済みの招待のトークンの理由（USR-023）、自分への `reset-login-failures`（USR-036）、ロック中の失敗の応答（AUTH-022・AUTH-075）、管理の領域の拒否の監査（SEC-025・AUTH-113）、監査の detail の上限（SEC-020・IDB-012）など。
+- **テストの作りを直したもの**: `RoleTransferIT` は専用の文脈（別の H2）で動かし、ほかのテストの内部DB に触れない。PostgreSQL の待ちの上限の確かめは、プールのすべての接続を借りて読む。初期管理者のログは標準出力の取り込みに頼らずに確かめる。
+- **残るもの**: 届かない接続先の確かめが環境（127.0.0.1 の 1 番ポートが閉じていること）に頼る（`InternalDbStartupFailureIT`）。
 
 ### frontend（直したもの）
 
