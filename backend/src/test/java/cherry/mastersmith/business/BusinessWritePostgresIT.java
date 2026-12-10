@@ -401,8 +401,8 @@ class BusinessWritePostgresIT extends ApiTestBase {
         assertThat(problem(check)).isEqualTo("409 BUSINESS_SAVE_REJECTED");
         assertThat(lastAudit().get("FAILURE_REASON")).isEqualTo("BUSINESS_SAVE_REJECTED");
         assertThat(scalar("SELECT amount FROM bw.emp WHERE id = " + id)).isNull();
-        // トレース ID（乱数の 16 進数）にたまたま 950 が入ることがあるため、外してから確かめる
-        assertThat(check.body().replaceAll("\"traceId\":\"[0-9a-f]+\"", ""))
+        // トレース ID・DSL の識別などの 16 進数の値にたまたま 950 が入ることがあるため、外してから確かめる
+        assertThat(check.body().replaceAll("[0-9a-f]{16,}", ""))
                 .doesNotContain("950")
                 .doesNotContain("amount_check");
     }
