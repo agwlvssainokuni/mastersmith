@@ -30,14 +30,15 @@
 | OU | OU-1.8 | └ ENTERED_EMAIL が 254 コードポイントに切り詰め |  |  |  | ◯ |  |  |  |
 | OU | OU-1.9 | └ REQUEST_PATH が 512 文字に切り詰め |  |  |  | ◯ |  |  |  |
 | OU | OU-1.10 | └ FAILURE_REASON が USER_NOT_FOUND |  |  |  | ◯ |  |  |  |
-| OU | OU-1.11 | └ 行が 0 件（書き込みの失敗） |  |  |  |  | ◯ | ◯ |  |
+| OU | OU-1.11 | └ 行が 0 件（書き込みの失敗） |  |  |  |  | ◯ | ◯ | ◯ |
 | OU | OU-2 | **[呼び出し元への影響]** |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ 例外が呼び出し元に伝わらない（record が普通に戻る） |  |  |  |  | ◯ | ◯ | ◯ |
 | OU | OU-3 | **[ログの出力]** |  |  |  |  |  |  |  |
-| OU | OU-3.1 | └ 「監査イベントの記録に失敗しました」と exceptionType を含む |  |  |  |  | ◯ |  |  |
+| OU | OU-3.1 | └ 「監査イベントの記録に失敗しました」を含む |  |  |  |  | ◯ |  | ◯ |
 | OU | OU-3.2 | └ 失敗のログの行に auditEventType=BUSINESS_ROW_UPDATED・primaryKeyColumnCount=2・keyTruncated=true・exceptionType を含む |  |  |  |  |  | ◯ |  |
 | OU | OU-3.3 | └ 失敗のログの行に主キーの値・detail・exception（例外の本体）を含まない |  |  |  |  |  | ◯ |  |
 | OU | OU-3.4 | └ primaryKeyColumnCount・keyTruncated を出さない |  |  |  |  |  |  | ◯ |
+| OU | OU-3.5 | └ ERROR の行はちょうど1件で、その行に「監査イベントの記録に失敗しました」・auditEventType=ROLE_CREATED・exceptionType を含む |  |  |  |  | ◯ |  |  |
 
 ## 2. 列（チェック項目）とJUnitテストの対応表
 
@@ -53,7 +54,7 @@
 
 - `recordsAfterCommitOnly` は確定と巻き戻しの2つの場合を2列に分けた。巻き戻しの列（C03）は前段の確定で 1 件になった状態を引き継ぎ、その件数が変わらないことで確かめている。
 - OU-2.1（例外が伝わらない）は assert ではなく、record の呼び出しの後の文が実行されること（例外で抜けないこと）で暗に確かめている。
-- [要確認: `failureDoesNotPropagateAndLogsOneError` は名前に「1件」とあるが、ERROR のログが1件だけであること（件数）は検証していない。メッセージと exceptionType を含むことだけ]
+- `failureDoesNotPropagateAndLogsOneError` は、もとは ERROR のログが1件だけであること（件数）を見ていなかった。出力の中の `"level":"ERROR"` の行がちょうど1件で、その行が監査の記録の失敗であることを確かめるように直した（OU-3.5）。
 - [要確認: C05・C07 の書き込みの失敗は detail の上限（コード中のコメントでは 16,384）を超えることで起こしているが、上限の値そのものはテストでは確かめていない]
-- C07 は行の件数を確認していない（C05 と同じ入力なので 0 件のはず）。
+- C07 に、行が 0 件であること（OU-1.11）と失敗のログが出ること（OU-3.1）の確かめを足した。
 - 未網羅: HTTP の要求の中での記録（送信元 IP・User-Agent・traceId の取り込み）、User-Agent の切り詰め、`recordNow`、200 ミリ秒を超えたときの WARN。

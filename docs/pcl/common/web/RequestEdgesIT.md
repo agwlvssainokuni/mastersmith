@@ -26,13 +26,19 @@
 | IN | IN-2.10 | └ GET /api/problems/validation-failed?lang=en（余計な問い合わせ付き） |  |  |  |  |  |  |  |  |  | ◯ |
 | OU | OU-1 | **[状態コード]** |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-1.1 | └ 200 |  |  |  |  |  |  |  |  |  | ◯ |
-| OU | OU-1.2 | └ 400 |  | ◯ |  |  |  | ◯ | ◯ |  |  |  |
+| OU | OU-1.2 | └ 400 |  | ◯ |  |  | ◯ | ◯ | ◯ |  |  |  |
 | OU | OU-1.3 | └ 404 |  |  |  |  |  |  |  | ◯ | ◯ |  |
 | OU | OU-1.4 | └ 413 | ◯ |  |  |  |  |  |  |  |  |  |
-| OU | OU-2 | **[エラー応答の code]** |  |  |  |  |  |  |  |  |  |  |
+| OU | OU-1.5 | └ 405 |  |  | ◯ |  |  |  |  |  |  |  |
+| OU | OU-1.6 | └ 415 |  |  |  | ◯ |  |  |  |  |  |  |
+| OU | OU-2 | **[応答の code]** |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ METHOD_NOT_ALLOWED |  |  | ◯ |  |  |  |  |  |  |  |
 | OU | OU-2.2 | └ UNSUPPORTED_MEDIA_TYPE |  |  |  | ◯ |  |  |  |  |  |  |
 | OU | OU-2.3 | └ MALFORMED_REQUEST |  |  |  |  | ◯ |  |  |  |  |  |
+| OU | OU-2.4 | └ VALIDATION_FAILED |  | ◯ |  |  |  | ◯ | ◯ |  |  |  |
+| OU | OU-2.5 | └ NOT_FOUND |  |  |  |  |  |  |  | ◯ | ◯ |  |
+| OU | OU-2.6 | └ PAYLOAD_TOO_LARGE | ◯ |  |  |  |  |  |  |  |  |  |
+| OU | OU-2.7 | └ VALIDATION_FAILED（説明の本文の code） |  |  |  |  |  |  |  |  |  | ◯ |
 
 ## 2. 列（チェック項目）とJUnitテストの対応表
 
@@ -50,7 +56,7 @@
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - `chunkedBodiesAreCountedAgainstTheLimit` は2つの要求を2列に、`commonErrorResponses` は8つの要求を8列（C03〜C10）に分けた。
-- C03〜C05 は code だけを確認し状態コードは見ていない。C06〜C10 は状態コードだけで code は見ていない。
-- [要確認: C02 の {} が 400 になる理由（入力の検証の失敗など）と code はテストでは確かめていない。上限を通ったことの対照としてだけ使っている]
-- [要確認: C01 の 413 の code（PAYLOAD_TOO_LARGE と思われる）は確認していない。上限の 1MB は application.yaml の既定値で、テストの中で設定はしていない]
+- もとは C03〜C05 が code だけ、C01・C02・C06〜C10 が状態コードだけを見ていた。誤りの応答は、補助の `assertProblem` で状態コードと code の両方を確かめるように直した（C01〜C09）。C10 は誤りの応答ではないが、説明の本文の code も確かめるようにした。
+- C02 の {} が 400 になるのは、本文が上限の内で読まれ、入力の検証（現在のパスワードの必須など）で VALIDATION_FAILED になるため（`MeController.changePassword`）。
+- C01 の上限の 1MB は application.yaml の既定値で、テストの中で設定はしていない。
 - C10 は ?lang=en を付けているが、言語が英語になるか（または無視されるか）は確認していない。

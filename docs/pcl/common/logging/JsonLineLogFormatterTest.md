@@ -29,6 +29,7 @@
 | OU | OU-3.1 | └ 改行を ⏎ に置き換える（a ⏎ b ⏎ c ⏎ d） |  | ◯ |  |  |
 | OU | OU-4 | **[例外]** |  |  |  |  |
 | OU | OU-4.1 | └ exception に例外のクラス名とメッセージを含む |  |  | ◯ |  |
+| OU | OU-4.2 | └ exception にスタックの行（at …、投げたテストのメソッドの行を含む）が入る（複数行） |  |  | ◯ |  |
 | OU | OU-5 | **[エスケープ]** |  |  |  |  |
 | OU | OU-5.1 | └ \" \\ \u0001 \t にして引用符で囲む |  |  |  | ◯ |
 
@@ -36,12 +37,12 @@
 
 - C01: `writesOneJsonObjectPerLineWithFieldsInOrder` — 1行1件の JSON で項目の順が決まっている
 - C02: `replacesNewlinesInMessage` — メッセージの改行を置き換える
-- C03: `writesExceptionStackTrace` — 例外を1行で載せる
+- C03: `writesExceptionStackTrace` — 例外をスタックトレースごと1行で載せる
 - C04: `escapesControlCharacters` — JSON の文字列のエスケープ
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - 1テスト1列。分ける必要のある独立の入力は無かった。
-- [要確認: `writesExceptionStackTrace` は名前にスタックトレースとあるが、確認しているのはクラス名とメッセージを含むことだけで、スタックの各行（at ...）が入ることは検証していない]
+- `writesExceptionStackTrace` は、もとはクラス名とメッセージを含むことだけを見ていた。exception の値を行に分け、投げた所（このテストのメソッド）の `at …` の行が入ることを確かめるように直した（OU-4.2）。
 - C02 は改行を含むメッセージの置き換えだけで、例外のスタックトレースの中の改行の扱いは C03 の「1行であること」で間接に確かめている。
 - 未網羅: MDC に traceId・spanId が無いとき、logger・thread の値、WARN 以外の level。

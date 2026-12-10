@@ -27,8 +27,8 @@
 | OU | OU-1.3 | └ `MIGRATION_VALIDATION_FAILED` | | | | | | ◯ | | | |
 | OU | OU-1.4 | └ `UNKNOWN` | | | | | | | ◯ | | |
 | OU | OU-2 | **[分類の SQLState]** | | | | | | | | | |
-| OU | OU-2.1 | └ 連なりの中の SQLState をそのまま持つ | ◯ | ◯ | ◯ | ◯ | | | | | |
-| OU | OU-2.2 | └ `null` | | | | | | | ◯ | | |
+| OU | OU-2.1 | └ 連なりの中の SQLState をそのまま持つ | ◯ | ◯ | ◯ | ◯ | ◯ |  |  |  |  |
+| OU | OU-2.2 | └ `null` |  |  |  |  |  | ◯ | ◯ |  |  |
 | OU | OU-3 | **[分類の移行の版]** | | | | | | | | | |
 | OU | OU-3.1 | └ 移行のファイル名から取った版（`9`） | | | | ◯ | | | | | |
 | OU | OU-3.2 | └ 検証の失敗の文から取った版（`3`） | | | | | | ◯ | | | |
@@ -55,7 +55,7 @@
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - テストメソッド 7（すべて `@Test`）→ 列 9。`classifiesConnectionFailuresBySqlState` はループの中の 3 つの SQLState が独立した入力なので 3 列に分けた。
-- C05 は SQLState（`55P03`）を、C06 は SQLState（`null` のはず）を確かめていない。
+- C05 の SQLState（`55P03`）と C06 の SQLState（`null`）は、もとは確かめていなかった。確かめを足した（OU-2.1・OU-2.2）。
 - C09 の `report` が出す ERROR ログの中身（`failureKind`・`exceptionTypes`・`sqlState`）はこのテストでは確かめていない。ログの1件・秘匿は `InternalDbStartupFailureIT` が受け持つ（ただし移行の失敗の版 `migrationVersion` のログは IT にも無い）。
 - 分類の優先順（接続の失敗が Flyway の例外より先）を突き合わせる組み合わせ（例: `FlywayMigrateException` の原因が SQLState `08xxx`）は無い。
 - 例外の連なりが輪になっている場合（同じ例外を2度辿らない処理）は確かめていない。

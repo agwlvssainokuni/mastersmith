@@ -21,10 +21,11 @@
 | OU | OU-1.1 | └ 404 | ◯ | ◯ |  |
 | OU | OU-1.2 | └ 401 |  |  | ◯ |
 | OU | OU-2 | **[エラー応答の本文]** |  |  |  |
-| OU | OU-2.1 | └ code が NOT_FOUND | ◯ |  |  |
+| OU | OU-2.1 | └ code が NOT_FOUND | ◯ | ◯ |  |
 | OU | OU-2.2 | └ type が https://app.example.com/api/problems/not-found | ◯ |  |  |
 | OU | OU-2.3 | └ type が https://std.example.com/api/problems/not-found |  | ◯ |  |
 | OU | OU-2.4 | └ type が https://app.example.com/api/problems/authentication-required |  |  | ◯ |
+| OU | OU-2.5 | └ code が AUTHENTICATION_REQUIRED |  |  | ◯ |
 
 ## 2. 列（チェック項目）とJUnitテストの対応表
 
@@ -35,5 +36,5 @@
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - 1テスト1列。
-- C02 は code を確認していない（type の末尾 not-found で同じことを暗に見ている）。
+- C02・C03 は、もとは code を確かめていなかった（type の末尾で同じことを暗に見ていた）。状態コードと code の両方を確かめるように直した（OU-2.1・OU-2.5）。
 - 未網羅: 設定が false（既定）のときに転送元のヘッダーを無視すること、ポート（X-Forwarded-Port）の反映、通常の要求で Forwarded ヘッダーを使う場合。

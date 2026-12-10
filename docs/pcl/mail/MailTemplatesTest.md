@@ -20,6 +20,8 @@
 | OU | OU-1 | **[準備の結果]** | | | | | |
 | OU | OU-1.1 | └ 名前は `invitation_ja`・`invitation_en` の順のちょうど2つ | ◯ | | | | |
 | OU | OU-1.2 | └ `IllegalStateException` で準備を止める | | | | ◯ | ◯ |
+| OU | OU-1.3 | └ 文が `mail template is missing: invitation_en.html`（足りないファイルの名前） |  |  |  | ◯ |  |
+| OU | OU-1.4 | └ 文が `mail template has a syntax error: invitation_ja.html`（誤りのあるファイルの名前） |  |  |  |  | ◯ |
 | OU | OU-2 | **[描いた本文]** | | | | | |
 | OU | OU-2.1 | └ 件名は `MasterSmith への招待` | | ◯ | | | |
 | OU | OU-2.2 | └ 件名は `Invitation to MasterSmith` | | | ◯ | | |
@@ -40,6 +42,6 @@
 
 - `rendersBothLanguagesWithEscaping` は、読み込み・日本語を描く・英語を描くの独立した3つの確認なので3列に分けた。
 - C02 の「URL が2回」は `split(...)` の結果の数が3であることを根拠にした（テンプレートではリンクの `href` と本文の両方に URL を出す）。
-- C04・C05 は例外の型だけを確かめ、メッセージ（`mail template is missing: ...`・`... has a syntax error: ...`）は確かめていない。
+- C04・C05 は、もとは例外の型だけを確かめていた。例外の文（足りない・誤りのあるファイルの名前を含む）の確かめを足した（OU-1.3・OU-1.4）。
 - 置き場にカタログに無いテンプレートや名前の形の違うファイルがある場合（`load` の誤り）、カタログに無いテンプレートを `render` した場合（`IllegalArgumentException`）は確かめていない。
 - 英語の本文の有効時間の文（`This link is valid for 48 hours.`）は確かめていない。

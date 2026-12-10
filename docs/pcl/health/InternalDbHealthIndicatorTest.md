@@ -24,20 +24,26 @@
 | OU | OU-1 | **[状態]** | | | | | | |
 | OU | OU-1.1 | └ UP | ◯ | | | | | |
 | OU | OU-1.2 | └ DOWN | | ◯ | ◯ | ◯ | ◯ | ◯ |
+| OU | OU-2 | **[ログ（InternalDbHealthIndicator のロガーに付けた ListAppender で捕まえる）]** | | | | | | |
+| OU | OU-2.1 | └ 何も出さない | ◯ | | | | | |
+| OU | OU-2.2 | └ WARN・文 Internal DB health check failed を1件、reason が submit-failed・errorType が RejectedExecutionException | | ◯ | | | | |
+| OU | OU-2.3 | └ WARN・文 Internal DB health check failed を1件、reason が error・errorType が SQLException | | | ◯ | | | |
+| OU | OU-2.4 | └ WARN・文 Internal DB health check failed を1件、reason が timeout・timeoutMillis が 100 | | | | ◯ | | |
+| OU | OU-2.5 | └ WARN・文 Internal DB health check failed、reason が出た順に timeout・previous-check-running | | | | | ◯ | ◯ |
 
 ## 2. 列（チェック項目）とJUnitテストの対応表
 
 - C01: `upWhenSelectWorks（初めの確認）` — `SELECT 1` が通れば UP
 - C02: `upWhenSelectWorks（destroy の後）` — スレッドを止めた後は DOWN
 - C03: `downWhenConnectionFails` — 接続の失敗で DOWN
-- C04: `downOnTimeoutAndWhilePreviousCheckRuns` — 時間切れで DOWN
+- C04: `downOnTimeout` — 時間切れで DOWN
 - C05: `downWhilePreviousCheckIsStillRunning（1回目）` — 時間切れで DOWN（割り込みでも接続の処理が終わらない）
 - C06: `downWhilePreviousCheckIsStillRunning（2回目）` — 前の確認が動いている間は新しい確認を始めず DOWN
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - テストメソッド 4（すべて `@Test`）→ 列 6。`upWhenSelectWorks` と `downWhilePreviousCheckIsStillRunning` は前段を引き継ぐシナリオだが、呼び出しの時機（IN-3）が違うので 2 列ずつに分けた。C02 は C01 の、C06 は C05 の後の状態を前提にする。
-- DOWN の理由（`timeout`・`error`・`previous-check-running`・`submit-failed`）はログを捕まえておらず、どの経路で DOWN になったかは確かめていない。C02 は実装上 `submit-failed`、C06 は `previous-check-running` の経路と読めるが、テストでは区別できない。
-- `[要確認: downOnTimeoutAndWhilePreviousCheckRuns は名前に「前の確認が動いている間」を含むが、確かめるのは時間切れの DOWN の1回だけ。前の確認が動いている間の確かめは downWhilePreviousCheckIsStillRunning が受け持つ。名前と中身が合っていない]`
+- DOWN の理由（`timeout`・`error`・`previous-check-running`・`submit-failed`）は、もとはログを捕まえておらず区別していなかった。ロガーに Logback の `ListAppender` を付け、各列で WARN の `reason` などを確かめるように直した（OU-2）。OU-2.5 は C05・C06 の2回の呼び出しの後にまとめて1回確かめるので、両方の列の根拠にした。
+- もとの `downOnTimeoutAndWhilePreviousCheckRuns` は名前に「前の確認が動いている間」を含むが、確かめるのは時間切れの DOWN の1回だけだった。前の確認が動いている間は `downWhilePreviousCheckIsStillRunning` が受け持つので、名前を `downOnTimeout` に直した。
 - 時間切れの後、前の確認が終わってから再び確認すると UP に戻る（`running` の戻り）ことは確かめていない。
 - `HealthProperties` の制限時間の既定（2 秒）と、0 以下を拒む検査はこのテストでは確かめていない。

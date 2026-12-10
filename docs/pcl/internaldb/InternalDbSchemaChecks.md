@@ -37,6 +37,7 @@
 | OU | OU-5.2 | └ 子の表・列から親の表・列への参照が一致 | | | | | | ◯ | ◯ | | |
 | OU | OU-5.3 | └ `RESTRICT` を付けた外部キーの削除の規則が `RESTRICT`（IDB-023） | | | | | | ◯ | | | |
 | OU | OU-5.4 | └ どの外部キーにも削除の指定（RESTRICT・CASCADE・SET NULL・SET DEFAULT）が無く、完全に一致（IDB-025） | | | | | | | ◯ | | |
+| OU | OU-5.5 | └ `RESTRICT` を付けていない外部キーの削除の規則が、指定なしか `RESTRICT` のどちらか（CASCADE・SET NULL・SET DEFAULT でない） | | | | | | ◯ | | | |
 | OU | OU-6 | **[移行の履歴]** | | | | | | | | | |
 | OU | OU-6.1 | └ 成功した版付きの行が説明 `initial schema` の1件だけ | | | | | | | | ◯ | |
 | OU | OU-6.2 | └ 版付きの行の版が `1` だけ（失敗の行も含めて） | | | | | | | | ◯ | |
@@ -130,7 +131,7 @@
 - テストメソッド 13（すべて `@Test`。抽象クラスに書かれ、`InternalDbSchemaIT`（H2）と `InternalDbSchemaPostgresIT`（PostgreSQL）の両方で流れる。具象クラスには `@Test` が無いため、PCL はこのファイル1本にまとめた）→ 列 25。列が 25 に達するので、カタログの照合（C01〜C09）と制約の違反（C10〜C25）の 2 表に分けた。行の採番は表ごとに独立。
 - 内部DB の種類で確かめ方が変わるもの（`columnsMatchTheSpecification` の型の読み替え、`foreignKeysMatch` の削除の規則）は H2・PostgreSQL で列を分けた。それ以外は同じ確かめを両方で流すので、1 列で IN-1.1・IN-1.2 の両方に ◯ を付けた。
 - 1つのメソッドに独立した違反の確かめが並ぶもの（`usersUniqueEmailAndDefaults`・`dslPreviewChecks`・`invitationPendingEmailUniqueness`・`permissionSettingChecks`・`foreignKeysRejectDeletingReferencedParents`）は確かめごとに列を分けた。C10 と C11、C16〜C18 は同じ準備（同じトランザクション）の中の連続した確かめで、C11 は C10 の行を、C17・C18 は C16 の行を前提にする。
-- `foreignKeysMatch` の H2 の側では、`RESTRICT` を付けていない外部キーを `startsWith` で比べるため、削除の規則が CASCADE などのとき末尾に付く `UNEXPECTED_RULE` を見逃す。`[要確認: H2 で RESTRICT なしの外部キーに CASCADE 等が付いていないことを確かめたいなら、比べ方が足りない]`
+- `foreignKeysMatch` の H2 の側は、もとは `RESTRICT` を付けていない外部キーを `startsWith` で比べていたため、削除の規則が CASCADE などのとき末尾に付く `UNEXPECTED_RULE` を見逃していた。指定なしか ` RESTRICT` 付きのどちらかに限る比べ方に直した（OU-5.5）。
 - C17 は生成列を `query(String.class).optional()` が空であることで確かめる。行が無い場合も空になるので、「行はあり、値が NULL」を厳密には区別していない（直前に同じ宛先で行を足しているため、実質は NULL の確かめ）。
 - 検査の制約のうち `ck_invitations_send_result` は名前の照合（C04）だけで、違反は起こしていない。一意の制約のうち `uk_refresh_tokens_token_hash`・`uk_dsl_previews_preview_id`・`uk_dsl_applied_revisions_revision_id`・`uk_invitations_token_hash`・`uk_groups_name_key`・`uk_roles_name_key` も同じく違反は確かめていない。
 - 外部キーの違反は2件（C24・C25）だけ。`fk_group_role_assignments_*`・`fk_permission_settings_role`・`fk_work_role_selections_user` などの削除の拒否は確かめていない。

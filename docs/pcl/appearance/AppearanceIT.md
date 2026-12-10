@@ -20,11 +20,12 @@
 | IN | IN-3.1 | └ 許す値に無い値（pink） |  |  |  |  | ◯ |  |
 | IN | IN-3.2 | └ 大文字と小文字だけ違う値（Green） |  |  |  |  |  | ◯ |
 | OU | OU-1 | **[HTTP の応答]** |  |  |  |  |  |  |
-| OU | OU-1.1 | └ 状態 200 | ◯ |  |  |  |  |  |
+| OU | OU-1.1 | └ 状態 200 | ◯ |  |  | ◯ |  |  |
 | OU | OU-1.2 | └ 本文が {"brandColor":"blue","fontFamily":"sans"} | ◯ |  |  |  |  |  |
 | OU | OU-1.3 | └ Cache-Control: no-store | ◯ |  |  |  |  |  |
 | OU | OU-1.4 | └ 本文が {"brandColor":"green","fontFamily":"serif"} |  |  |  | ◯ |  |  |
 | OU | OU-1.5 | └ 状態 401 |  | ◯ | ◯ |  |  |  |
+| OU | OU-1.6 | └ エラー応答の code が AUTHENTICATION_REQUIRED |  | ◯ | ◯ |  |  |  |
 | OU | OU-2 | **[pick の戻り値]** |  |  |  |  |  |  |
 | OU | OU-2.1 | └ 既定 blue を返す |  |  |  |  | ◯ | ◯ |
 
@@ -40,6 +41,6 @@
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - `returnsDefaultsWithoutAuthentication` は3つの要求（GET・PUT・不正なトークンの GET）を3列に、`invalidFallsBack` は2つの値を2列に分けた。
-- C04 は本文だけを確認しており、状態コード・Cache-Control は見ていない。
+- C04 は、もとは本文だけを確かめていた。状態コード 200 の確かめを足した（Cache-Control は見ていない）。C02・C03 は、もとは状態コードだけを見ていた。code も確かめるように直した（OU-1.6）。
 - PUT が 401 になるのは、`/api/appearance` で認証なしに許されるのが GET だけだからと読める（`ErrorResponsesIT` C06 でも同じ要求を確認している）。PUT の受け口があるかどうかはこのテストでは分からない。
 - 許されない設定値で起動したときの応答（既定にして返すこと）と WARN の出力は、HTTP の段では検証していない（`pick` の直接呼び出しで代わりに確認）。

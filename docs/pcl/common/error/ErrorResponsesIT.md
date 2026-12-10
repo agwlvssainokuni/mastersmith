@@ -35,7 +35,7 @@
 | OU | OU-1 | **[状態コード]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-1.1 | └ 200 |  |  |  |  |  |  |  |  | ◯ | ◯ |  |  |  |  |  |  |  |  |  |
 | OU | OU-1.2 | └ 400 |  |  |  |  |  |  |  |  |  |  |  |  | ◯ | ◯ | ◯ | ◯ |  |  |  |
-| OU | OU-1.3 | └ 401 | ◯ |  | ◯ | ◯ | ◯ | ◯ | ◯ | ◯ |  |  | ◯ |  |  |  |  |  |  |  |  |
+| OU | OU-1.3 | └ 401 | ◯ | ◯ | ◯ | ◯ | ◯ | ◯ | ◯ | ◯ |  |  | ◯ |  |  |  |  |  |  |  |  |
 | OU | OU-1.4 | └ 404 |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |
 | OU | OU-1.5 | └ 500 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |
 | OU | OU-2 | **[応答のヘッダー]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
@@ -47,7 +47,7 @@
 | OU | OU-3 | **[エラー応答の本文]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-3.1 | └ キーが type・title・status・detail・instance・code・traceId の順でちょうど | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-3.2 | └ type が http://localhost:{port}/api/problems/authentication-required | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| OU | OU-3.3 | └ status が 401・code が AUTHENTICATION_REQUIRED | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| OU | OU-3.3 | └ status が 401・code が AUTHENTICATION_REQUIRED（本文の status） | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-3.4 | └ instance が問い合わせを除いたパス /api/me/preferences | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-3.5 | └ traceId が 16 進 32 桁 | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-3.6 | └ title が「ログインが必要です」（日本語） | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
@@ -55,6 +55,7 @@
 | OU | OU-3.8 | └ code が NOT_FOUND |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |
 | OU | OU-3.9 | └ code が REQUEST_REJECTED・type が /api/problems/request-rejected で終わる・traceId がある |  |  |  |  |  |  |  |  |  |  |  |  | ◯ | ◯ | ◯ | ◯ |  |  |  |
 | OU | OU-3.10 | └ code が INTERNAL_ERROR |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |
+| OU | OU-3.11 | └ code が AUTHENTICATION_REQUIRED |  | ◯ | ◯ | ◯ | ◯ | ◯ | ◯ | ◯ |  |  | ◯ |  |  |  |  |  |  |  |  |
 | OU | OU-4 | **[画面の本文]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-4.1 | └ 本文に test index を含む（画面の index を返す） |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |
 
@@ -84,7 +85,7 @@
 
 - `accessLevelsForAnonymousRequests` は8つの要求を8列（C03〜C10）に、`nonNormalizedPathsAreRejectedFirst` は4つのパスを4列（C13〜C16）に、`sessionCookieIsNeverCreated` は2つの要求を2列に分けた。
 - `errorPathDirectlyIs500Problem` は GET・POST・PUT・PATCH・DELETE のループだが、IN・OU が同じなので1列（C17）にまとめた。
-- C02 は title だけ、C03〜C11 は状態コードだけ、C18 は Set-Cookie だけを確認しており、それ以外の項目は見ていない。
+- もとは C02 は title だけ、C03〜C11 は状態コードだけを確かめていた。誤りの応答（C02〜C08・C11）は、補助の `assertProblem` で状態コードと code の両方を確かめるように直した（OU-1.3・OU-3.11）。C09・C10 は成功の応答なので状態コードだけ。C18 は Set-Cookie だけを確認しており、それ以外の項目は見ていない。
 - C13〜C16 の type はベースURL まで含めた値ではなく末尾だけ（endsWith）を確認している。
 - C11 は認証が本文の上限（`RequestBodyLimitFilter` は認証と認可の後に置く）より先に効くことの確認。
 - OU-4.1 の test index はテスト用の資源の index の内容と読める（テストの資源の中身はこのクラスからは分からない）。
