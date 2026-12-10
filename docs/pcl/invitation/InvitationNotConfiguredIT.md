@@ -21,20 +21,23 @@
 | OU | OU-1.2 | └ 400 を返す |  | ◯ |  |  |
 | OU | OU-1.3 | └ 200 を返す |  |  |  | ◯ |
 | OU | OU-2 | **[応答の中身]** |  |  |  |  |
-| OU | OU-2.1 | └ code `INVITATION_NOT_CONFIGURED` | ◯ |  |  |  |
+| OU | OU-2.1 | └ code `INVITATION_NOT_CONFIGURED` | ◯ |  | ◯ |  |
 | OU | OU-2.2 | └ unavailableReasons が ["BASE_URL_NOT_CONFIGURED","SMTP_NOT_CONFIGURED"] | ◯ |  |  |  |
 | OU | OU-2.3 | └ invitationEnabled が false |  |  |  | ◯ |
+| OU | OU-2.4 | └ code `VALIDATION_FAILED`・fieldErrors が email REQUIRED の1件 |  | ◯ |  |  |
+| OU | OU-3 | **[内部DB]** |  |  |  |  |
+| OU | OU-3.1 | └ そのメールアドレスの招待の行が無い | ◯ |  |  |  |
 
 ## 2. 列（チェック項目）とJUnitテストの対応表
 
-- C01: `invitationIsUnavailableWithoutBaseUrlAndMail`（作成）— 503 と使えない理由
-- C02: `invitationIsUnavailableWithoutBaseUrlAndMail`（メールアドレスが空）— 400
-- C03: `invitationIsUnavailableWithoutBaseUrlAndMail`（再送）— 503
+- C01: `invitationIsUnavailableWithoutBaseUrlAndMail`（作成）— 503 と使えない理由、招待は作られない
+- C02: `invitationIsUnavailableWithoutBaseUrlAndMail`（メールアドレスが空）— 400・VALIDATION_FAILED と email REQUIRED
+- C03: `invitationIsUnavailableWithoutBaseUrlAndMail`（再送）— 503・INVITATION_NOT_CONFIGURED
 - C04: `invitationIsUnavailableWithoutBaseUrlAndMail`（一覧）— 200 と invitationEnabled false
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - テストメソッド 1 ／ 列 4。呼ぶ API ごとに確かめることが違うので4列に分けた。
-- C02 は入力誤りが設定の判定より先に返ることを示すと読めるが、確かめているのは 400 だけで fieldErrors の中身は確かめていない。
-- C03 は存在しない ID（999999）でも 503 で、存在の確認より設定の判定が先と読めるが、code・理由の一覧は確かめていない。
-- 招待が作られないこと（内部DB に行が無いこと）・監査は確かめていない。管理者でない利用者の拒否もこのクラスでは扱っていない。
+- C02 は入力誤り（400・VALIDATION_FAILED・email REQUIRED）が設定の判定より先に返ることを示す（直した: 以前は 400 だけを見ていた）。
+- C03 は存在しない ID（999999）でも 503・INVITATION_NOT_CONFIGURED で、存在の確認より設定の判定が先と読める（直した: code を足した）。理由の一覧は確かめていない。
+- 直した: C01 で招待の行が作られないことを確かめる。監査は確かめていない。管理者でない利用者の拒否は `InvitationApiIT` が受け持つ。

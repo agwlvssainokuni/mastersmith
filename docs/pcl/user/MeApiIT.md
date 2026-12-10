@@ -38,7 +38,7 @@
 | OU | OU-1 | **[応答]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-1.1 | └ 200 |  | ◯ |  |  |  |  |  |  | ◯ | ◯ |  |  |  |  |  |  |  |  |
 | OU | OU-1.2 | └ 204 |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |
-| OU | OU-1.3 | └ 400 |  |  |  |  | ◯ |  |  | ◯ |  |  |  |  |  |  |  | ◯ | ◯ |  |
+| OU | OU-1.3 | └ 400 |  |  |  |  | ◯ | ◯ | ◯ | ◯ |  |  | ◯ | ◯ | ◯ | ◯ |  | ◯ | ◯ | ◯ |
 | OU | OU-2 | **[本文]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ 項目は `displayName`・`language`・`theme`・`fontSize`・`displayTimeZone` の5つ（この順） | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.2 | └ `displayTimeZone` が null | ◯ |  |  | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
@@ -52,6 +52,8 @@
 | OU | OU-2.10 | └ `fieldErrors` が displayName REQUIRED だけ |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |
 | OU | OU-2.11 | └ `code` が `PASSWORD_CURRENT_MISMATCH` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ | ◯ |  |
 | OU | OU-2.12 | └ `fieldErrors` が currentPassword REQUIRED → newPassword TOO_SHORT → newPasswordConfirmation MISMATCH の順 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |
+| OU | OU-2.13 | └ `code` が `VALIDATION_FAILED` |  |  |  |  | ◯ | ◯ | ◯ |  |  |  | ◯ | ◯ | ◯ | ◯ |  |  |  | ◯ |
+| OU | OU-2.14 | └ `language` が `en`・`theme` が `dark`・`fontSize` が `lg`（送った値） |  | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-3 | **[事後の状態]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-3.1 | └ 読み直した氏名が絵文字 254 文字（そのまま保存） |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |  |
 | OU | OU-3.2 | └ 保存済みの氏名が誤りの要求で変わらない（読み直しで確かめる） |  |  |  |  |  |  |  |  |  |  | ◯ | ◯ | ◯ | ◯ |  |  |  |  |
@@ -62,34 +64,35 @@
 | OU | OU-3.7 | └ 監査 `PASSWORD_CHANGED`・`SUCCESS`（実行者も対象も本人） |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |
 | OU | OU-3.8 | └ 監査 `PASSWORD_CHANGED`・理由 `CURRENT_PASSWORD_MISMATCH`（2要求で2件） |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ | ◯ |  |
 | OU | OU-3.9 | └ ログインの連続失敗は 0 のまま |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ | ◯ |  |
+| OU | OU-3.10 | └ 内部DB の `email` と `admin_flag`（false）は変わらない |  | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| OU | OU-3.11 | └ 管理の領域の確かめ（`/api/admin/check`）は 403 のまま |  | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 
 ## 2. 列（チェック項目）とJUnitテストの対応表
 
 - C01: `readsAndSavesPreferences`（初期の読み出し）— 5項目、タイムゾーンは null
-- C02: `readsAndSavesPreferences`（全項目の保存）— 200、氏名の前後の空白を除く
+- C02: `readsAndSavesPreferences`（全項目の保存）— 200、氏名の前後の空白を除き、送った言語・テーマ・文字の大きさを返す。`admin`・`email` は無視され内部DB で変わらない
 - C03: `readsAndSavesPreferences`（タイムゾーンの省略）— 前の値のまま
 - C04: `readsAndSavesPreferences`（タイムゾーンに null）— 消える
-- C05: `validatesPreferencesInOrder`（複数の誤り）— 400、項目の順の `fieldErrors`
-- C06: `validatesPreferencesInOrder`（タイムゾーンが文字列でない）— INVALID_VALUE
-- C07: `validatesPreferencesInOrder`（タイムゾーンの綴りの誤り）— INVALID_VALUE
+- C05: `validatesPreferencesInOrder`（複数の誤り）— 400・`VALIDATION_FAILED`、項目の順の `fieldErrors`
+- C06: `validatesPreferencesInOrder`（タイムゾーンが文字列でない）— 400・`VALIDATION_FAILED`・INVALID_VALUE
+- C07: `validatesPreferencesInOrder`（タイムゾーンの綴りの誤り）— 400・`VALIDATION_FAILED`・INVALID_VALUE
 - C08: `validatesPreferencesInOrder`（JSON でない）— 400・`MALFORMED_REQUEST`
 - C09: `displayNameRules`（前後の全角空白・タブ）— 200
 - C10: `displayNameRules`（絵文字 254 文字）— 200、そのまま保存
-- C11: `displayNameRules`（255 文字）— TOO_LONG
-- C12: `displayNameRules`（ゼロ幅空白）— INVALID_CHARACTER
-- C13: `displayNameRules`（改行）— INVALID_CHARACTER
-- C14: `displayNameRules`（全角空白だけ）— REQUIRED
+- C11: `displayNameRules`（255 文字）— 400・`VALIDATION_FAILED`・TOO_LONG
+- C12: `displayNameRules`（ゼロ幅空白）— 400・`VALIDATION_FAILED`・INVALID_CHARACTER
+- C13: `displayNameRules`（改行）— 400・`VALIDATION_FAILED`・INVALID_CHARACTER
+- C14: `displayNameRules`（全角空白だけ）— 400・`VALIDATION_FAILED`・REQUIRED
 - C15: `changesPassword` — 204、新旧のパスワードでのログイン、既存のセッションはそのまま、監査
 - C16: `rejectsWrongCurrentPassword`（誤った現在のパスワード）— 400・`PASSWORD_CURRENT_MISMATCH`、監査、ログインの失敗に数えない
 - C17: `rejectsWrongCurrentPassword`（73 バイトの現在のパスワード）— C16 と同じ
-- C18: `rejectsWrongCurrentPassword`（入力の誤り）— 項目の順の `fieldErrors`
+- C18: `rejectsWrongCurrentPassword`（入力の誤り）— 400・`VALIDATION_FAILED`、項目の順の `fieldErrors`
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - C01〜C04 は同じ利用者の設定を順に書き換える一連のシナリオで、段ごとに列を分けた。
 - C06/C07 はテスト内の `for` で7つの値を同じ確認にかけているもので、文字列でない値（3つ）と文字列の綴りの誤り（4つ）の2列にまとめた。
 - C09〜C14 はテスト内の表（`cases`）の行ごとに列を分けた。C11〜C14 の OU-3.2 は、最後の読み出しが C10 の値であることから導いた。C09 の保存後の値（前後の空白の除き方）は確かめていない。
-- C02 で変えられない項目 `admin`・`email` を送っても 200 になることは確かめているが、それらが変わらなかったことは確かめていない。[要確認: `admin`・`email` を無視することの事後の確認]
-- C02 の `language`・`theme`・`fontSize` の保存結果、C05〜C07・C11〜C14・C18 の状態コードは確かめていない（`fieldErrors` だけ）。
+- 直した: C02 で変えられない項目 `admin`・`email` を送ったあと、内部DB の `email`・`admin_flag` が変わらず、管理の領域にも入れないことを確かめる。C02 の応答の `language`・`theme`・`fontSize` も確かめる。C05〜C07・C11〜C14・C18 で状態コード 400 と `code` `VALIDATION_FAILED` も確かめる。
 - C16/C17 の監査は2つの要求を合わせた件数（2件）で確かめている。
 - 未認証・他人の設定の扱い、新しいパスワードが現在と同じ場合はこのクラスでは確かめていない。

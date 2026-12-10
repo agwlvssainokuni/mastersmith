@@ -3,7 +3,7 @@
 - 対象: `backend/src/test/java/cherry/mastersmith/auth/AdminAreaIT.java`
 - 種別: 結合テスト（`@WebIntegrationTest`: Spring Boot をランダムポートで起動し、組み込み H2（メモリ）と実際の HTTP で動かす。時計は `MutableClock` に差し替え）
 - 対象クラス: `cherry.mastersmith.auth.AuthSecurityConfig`・`cherry.mastersmith.auth.BearerTokenAuthenticationFilter`・`cherry.mastersmith.auth.AdminCheckController`（管理の領域 `/api/admin/**` のアクセスの決まりと拒否の監査）
-- 仕様メモ: 管理の領域（`/api/admin` 以下）へのアクセスを拒んだときだけ、監査 `audit_events` に `ACCESS_DENIED` を1要求1行で残す（AUTH-094 ほか）。`GET /api/admin/check` は管理の領域を見せてよいかの確かめで、通れば 204。管理者フラグはトークンに入れず要求ごとに DB から読む。停止中・期限切れのトークンは 401 だが監査しない。各テストの前に `ACCESS_DENIED` の監査行を消し、時計を実時刻に戻す。補助: `TestUsers.create(email, admin)` で利用者を直接作る（パスワードは共通の見本値）、`AuthHttp.loginOk` でログインしてアクセストークンを得る、`TestUsers.setAdmin`/`setSuspended` で DB を直接書き換える。
+- 仕様メモ: 管理の領域（`/api/admin` 以下）へのアクセスを拒んだときだけ、監査 `audit_events` に `ACCESS_DENIED` を1要求1行で残す（AUTH-094 ほか）。`GET /api/admin/check` は管理の領域を見せてよいかの確かめで、通れば 204。管理者フラグはトークンに入れず要求ごとに DB から読む。停止中・期限切れのトークンは 401 だが監査しない。各テストの前に監査の行の番号の最大を覚え、それより後の `ACCESS_DENIED` の行だけを見る（ほかのテストの行は消さない）。時計は実時刻に戻す。補助: `TestUsers.create(email, admin)` で利用者を直接作る（パスワードは共通の見本値）、`AuthHttp.loginOk` でログインしてアクセストークンを得る、`TestUsers.setAdmin`/`setSuspended` で DB を直接書き換える。
 
 ## 1. マトリクス型PCL
 
@@ -30,14 +30,15 @@
 | OU | OU-1 | **[応答]** |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-1.1 | └ 401 | ◯ | ◯ | ◯ |  |  |  |  |  |  | ◯ | ◯ |
 | OU | OU-1.2 | └ 403 |  |  |  | ◯ | ◯ |  |  | ◯ |  |  |  |
-| OU | OU-1.3 | └ 本文の `code` が `ACCESS_DENIED` |  |  |  | ◯ |  |  |  |  |  |  |  |
+| OU | OU-1.3 | └ 本文の `code` が `ACCESS_DENIED` |  |  |  | ◯ | ◯ |  |  |  |  |  |  |
 | OU | OU-1.4 | └ 404 |  |  |  |  |  | ◯ |  |  |  |  |  |
 | OU | OU-1.5 | └ 204（管理の領域を見てよい） |  |  |  |  |  |  | ◯ |  | ◯ |  |  |
+| OU | OU-1.6 | └ 本文の `code` が `AUTHENTICATION_REQUIRED` | ◯ | ◯ |  |  |  |  |  |  |  | ◯ | ◯ |
 | OU | OU-2 | **[監査（`event_type = ACCESS_DENIED`）]** |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ `FAILURE_REASON` が `TOKEN_MISSING` | ◯ |  |  |  |  |  |  |  |  |  |  |
-| OU | OU-2.2 | └ `REQUEST_PATH` はクエリを除いたパス | ◯ |  |  | ◯ |  |  |  |  |  |  |  |
-| OU | OU-2.3 | └ `RESULT` が `FAILURE` | ◯ |  |  |  |  |  |  |  |  |  |  |
-| OU | OU-2.4 | └ `ENTERED_EMAIL` が空 | ◯ |  |  |  |  |  |  |  |  |  |  |
+| OU | OU-2.2 | └ `REQUEST_PATH` はクエリを除いたパス | ◯ | ◯ |  | ◯ |  |  |  |  |  |  |  |
+| OU | OU-2.3 | └ `RESULT` が `FAILURE` | ◯ | ◯ |  |  |  |  |  |  |  |  |  |
+| OU | OU-2.4 | └ `ENTERED_EMAIL` が空 | ◯ | ◯ |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.5 | └ `FAILURE_REASON` が `TOKEN_MALFORMED` |  | ◯ |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.6 | └ `FAILURE_REASON` が `NOT_ADMIN` |  |  |  | ◯ |  |  |  |  |  |  |  |
 | OU | OU-2.7 | └ `ENTERED_EMAIL` がトークンの本人のメールアドレス |  |  |  | ◯ |  |  |  |  |  |  |  |
@@ -55,14 +56,14 @@
 - C07: `adminFlagIsReadPerRequest`（管理者）— 204
 - C08: `adminFlagIsReadPerRequest`（フラグを外した後）— 同じトークンで 403、監査1行
 - C09: `adminFlagIsReadPerRequest`（フラグを戻した後）— 同じトークンで再び 204
-- C10: `expiredAndSuspendedAreNotAudited`（停止中）— 401、監査しない
+- C10: `expiredAndSuspendedAreNotAudited`（停止中）— 401・`AUTHENTICATION_REQUIRED`、監査しない
 - C11: `expiredAndSuspendedAreNotAudited`（期限切れ）— 停止を解いてから 6 分進めると 401、監査しない
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - C01/C02 は1つのテストの2要求、C04〜C06 は1つのテストの3要求で、監査の行の数（2行）を合わせて確かめているため、OU-2.8/OU-2.9 は「行の数から導ける」ことを根拠に付けた。
 - C07〜C09 と C10/C11 は同じトークンを使い回す一連のシナリオで、状態ごとに列を分けた（前段の状態を引き継ぐ）。
-- C05（`/api/admin` への 403）の監査行の中身（`FAILURE_REASON`・`REQUEST_PATH`）は確かめていない。[要確認: `/api/admin` の拒否の監査の `REQUEST_PATH` と理由]
-- C02 の監査で `REQUEST_PATH`・`RESULT`・`ENTERED_EMAIL` は確かめていない（`FAILURE_REASON` だけ）。
-- C10/C11 は 401 の本文の `code` を確かめていない。
+- C05（`/api/admin` への 403）の監査行の中身（`FAILURE_REASON`・`REQUEST_PATH`）は確かめていない（`code` は確かめる）。[要確認: `/api/admin` の拒否の監査の `REQUEST_PATH` と理由]
+- 直した: C02 の監査の `REQUEST_PATH`・`RESULT`・`ENTERED_EMAIL`、C01/C02/C10/C11 の 401 の `code`（`AUTHENTICATION_REQUIRED`）、C05 の 403 の `code` を確かめるようにした。
+- 直した: 以前は各テストの前に `ACCESS_DENIED` の監査行を全部消していた（同じ内部DB を使うほかのテストの行も消えた）。今はテストの始めの `audit_event_id` の最大より後の行だけを見る。
 - 管理の領域で認証済み・管理者の要求の未定義の道（404）や 405 は `AuthApiIT` が受け持つ。

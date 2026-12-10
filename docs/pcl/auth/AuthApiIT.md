@@ -37,11 +37,12 @@
 | OU | OU-2.2 | └ `expiresAt` が秒までの UTC（`yyyy-MM-ddTHH:mm:ssZ`） | ◯ |  |  |  |  |  |  |  |
 | OU | OU-2.3 | └ `user.email` は正規化した値（前後の空白を除き小文字） | ◯ |  |  |  |  |  |  |  |
 | OU | OU-2.4 | └ `user.admin` が false・`user.theme` が `system` | ◯ |  |  |  |  |  |  |  |
-| OU | OU-2.5 | └ `code` が `AUTHENTICATION_FAILED` |  | ◯ | ◯ |  |  |  |  |  |
+| OU | OU-2.5 | └ `code` が `AUTHENTICATION_FAILED` |  | ◯ | ◯ |  |  |  |  | ◯ |
 | OU | OU-2.6 | └ パスワード違いと未登録で本文が同じ（`instance`・`traceId` を除く） |  | ◯ | ◯ |  |  |  |  |  |
 | OU | OU-2.7 | └ `code` が `VALIDATION_FAILED`、`fieldErrors` が email REQUIRED → password REQUIRED の順 |  |  |  | ◯ |  |  |  |  |
 | OU | OU-2.8 | └ `code` が `MALFORMED_REQUEST` |  |  |  |  | ◯ |  |  |  |
 | OU | OU-2.9 | └ `code` が `METHOD_NOT_ALLOWED`、`Allow` に POST を含む |  |  |  |  |  |  | ◯ |  |
+| OU | OU-2.10 | └ `code` が `UNSUPPORTED_MEDIA_TYPE` |  |  |  |  |  | ◯ |  |  |
 | OU | OU-3 | **[リフレッシュの Cookie]** |  |  |  |  |  |  |  |  |
 | OU | OU-3.1 | └ `Set-Cookie: mastersmith_refresh=…`（`Path=/api/auth/session`・`Max-Age=86400`・`Secure`・`HttpOnly`・`SameSite=Strict`・`Domain` 無し） | ◯ |  |  |  |  |  |  |  |
 | OU | OU-3.2 | └ Cookie の値は 43 文字 | ◯ |  |  |  |  |  |  |  |
@@ -84,11 +85,13 @@
 | OU | OU-1.5 | └ 200 と 401 が1つずつ（勝つのは一方だけ） |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |
 | OU | OU-2 | **[本文・Cookie]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.1 | └ 新しい Cookie の値が元の値と違う（回転） | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| OU | OU-2.2 | └ `code` が `REFRESH_FAILED` |  | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| OU | OU-2.2 | └ `code` が `REFRESH_FAILED` |  | ◯ |  | ◯ | ◯ |  |  | ◯ |  |  |  |  |  |  |  |
 | OU | OU-2.3 | └ `Set-Cookie` に `Max-Age=0`（Cookie を消す） |  | ◯ |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |
 | OU | OU-2.4 | └ `code` が `ORIGIN_NOT_ALLOWED`、`Set-Cookie` が無い |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |
+| OU | OU-2.5 | └ `code` が `ORIGIN_NOT_ALLOWED` |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |
+| OU | OU-2.6 | └ 負けた側（401）の `code` が `REFRESH_FAILED` |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |
 | OU | OU-3 | **[事後の状態]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| OU | OU-3.1 | └ ログアウトした Cookie では更新できない（401） |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |
+| OU | OU-3.1 | └ ログアウトした Cookie では更新できない（401・`REFRESH_FAILED`） |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |
 | OU | OU-3.2 | └ ログアウトした側のアクセストークンは引き続き使える（`/api/admin/check` が 204） |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |
 | OU | OU-3.3 | └ 別のセッションの Cookie は更新できる（200） |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |
 | OU | OU-3.4 | └ 監査 `LOGGED_OUT` が1件 |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |
@@ -137,10 +140,15 @@
 | OU | OU-1.5 | └ 413 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  | ◯ |
 | OU | OU-1.6 | └ 413 にならない |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |
 | OU | OU-2 | **[本文・ヘッダー]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| OU | OU-2.1 | └ `code` が `AUTHENTICATION_REQUIRED` |  |  |  |  | ◯ | ◯ | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |
-| OU | OU-2.2 | └ `code` が `NOT_FOUND` |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |
+| OU | OU-2.1 | └ `code` が `AUTHENTICATION_REQUIRED` |  |  | ◯ | ◯ | ◯ | ◯ | ◯ | ◯ | ◯ |  |  |  |  |  |  |  |  |  |  |
+| OU | OU-2.2 | └ `code` が `NOT_FOUND` |  |  |  |  |  |  |  |  |  |  |  | ◯ | ◯ | ◯ |  |  |  |  |  |
 | OU | OU-2.3 | └ `Allow` に GET を含む |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |
 | OU | OU-2.4 | └ `code` が `PAYLOAD_TOO_LARGE`、`Cache-Control` は `no-store` だけ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |
+| OU | OU-2.5 | └ `code` が `ACCESS_DENIED` | ◯ | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |
+| OU | OU-2.6 | └ `code` が `AUTHENTICATION_FAILED` |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |  |  |
+| OU | OU-2.7 | └ `code` が `REFRESH_FAILED` |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |  |
+| OU | OU-2.8 | └ `code` が `METHOD_NOT_ALLOWED` |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |
+| OU | OU-2.9 | └ `code` が `PAYLOAD_TOO_LARGE` |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |
 | OU | OU-3 | **[監査・DB]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-3.1 | └ 監査 `LOGIN_FAILED`・理由 `ACCOUNT_SUSPENDED` |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |  |  |
 | OU | OU-3.2 | └ `refresh_tokens` の失効済みの行が無い（停止しただけでは失効させない） |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |  |
@@ -152,43 +160,43 @@
 - C03: `loginFailuresLookTheSame`（未登録）— C02 と同じ本文、`USER_NOT_FOUND` の監査
 - C04: `loginValidationErrors`（空のメール・パスワード）— 400・`VALIDATION_FAILED`・項目の誤りの順
 - C05: `loginValidationErrors`（壊れた JSON）— 400・`MALFORMED_REQUEST`
-- C06: `loginValidationErrors`（text/plain）— 415
+- C06: `loginValidationErrors`（text/plain）— 415・`UNSUPPORTED_MEDIA_TYPE`
 - C07: `loginValidationErrors`（GET）— 405・`METHOD_NOT_ALLOWED`・`Allow`
-- C08: `passwordOver72BytesCountsAsMismatch` — 72 バイトを超えるパスワードはパスワード違いとして 401
+- C08: `passwordOver72BytesCountsAsMismatch` — 72 バイトを超えるパスワードはパスワード違いとして 401・`AUTHENTICATION_FAILED`
 - C09: `refreshRotatesAndRejectsReuse`（初回の更新）— 200、Cookie が変わる
 - C10: `refreshRotatesAndRejectsReuse`（古い Cookie の再利用）— 401・`REFRESH_FAILED`・Cookie を消す
 - C11: `refreshRotatesAndRejectsReuse`（新しい Cookie）— 再利用の後も 200
-- C12: `refreshRotatesAndRejectsReuse`（Cookie 無し）— 401
-- C13: `refreshRotatesAndRejectsReuse`（未知の値）— 401
+- C12: `refreshRotatesAndRejectsReuse`（Cookie 無し）— 401・`REFRESH_FAILED`
+- C13: `refreshRotatesAndRejectsReuse`（未知の値）— 401・`REFRESH_FAILED`
 - C14: `refreshIgnoresExpiredAccessToken` — 期限切れのアクセストークンが付いていても更新は 200
 - C15: `refreshExpiresExactlyAtTtl`（24 時間 − 1 秒）— 200
-- C16: `refreshExpiresExactlyAtTtl`（24 時間ちょうど）— 401
+- C16: `refreshExpiresExactlyAtTtl`（24 時間ちょうど）— 401・`REFRESH_FAILED`
 - C17: `refreshRequiresSameOrigin`（Origin 無し）— 403・`ORIGIN_NOT_ALLOWED`
-- C18: `refreshRequiresSameOrigin`（ほかの Origin でログアウト）— 403
+- C18: `refreshRequiresSameOrigin`（ほかの Origin でログアウト）— 403・`ORIGIN_NOT_ALLOWED`
 - C19: `refreshRequiresSameOrigin`（大文字の Origin）— 200（大文字小文字を区別しない）
-- C20: `concurrentRefreshLetsExactlyOneWin` — 同じ Cookie の同時の更新は一方だけ成功
+- C20: `concurrentRefreshLetsExactlyOneWin` — 同じ Cookie の同時の更新は一方だけ成功、負けた側は `REFRESH_FAILED`
 - C21: `logoutRevokesOnlyThatCookie`（ログアウト）— 204・Cookie を消す・監査、その Cookie だけ失効
 - C22: `logoutRevokesOnlyThatCookie`（ログアウト済みの Cookie で再度）— 204、監査は増えない
 - C23: `logoutRevokesOnlyThatCookie`（Cookie 無し）— 204、監査は増えない
-- C24: `accessTokenValidation`（発行直後）— 有効で、管理者でないので 403
-- C25: `accessTokenValidation`（5 分 − 1 秒）— まだ有効で 403
-- C26: `accessTokenValidation`（5 分ちょうど）— 401
-- C27: `accessTokenValidation`（クエリで渡す）— 受け付けず 401
+- C24: `accessTokenValidation`（発行直後）— 有効で、管理者でないので 403・`ACCESS_DENIED`
+- C25: `accessTokenValidation`（5 分 − 1 秒）— まだ有効で 403・`ACCESS_DENIED`
+- C26: `accessTokenValidation`（5 分ちょうど）— 401・`AUTHENTICATION_REQUIRED`
+- C27: `accessTokenValidation`（クエリで渡す）— 受け付けず 401・`AUTHENTICATION_REQUIRED`
 - C28: `accessTokenValidation`（`abc`）— 401・`AUTHENTICATION_REQUIRED`
 - C29: `accessTokenValidation`（改ざん）— 401・`AUTHENTICATION_REQUIRED`
 - C30: `accessTokenValidation`（alg none）— 401・`AUTHENTICATION_REQUIRED`
-- C31: `accessTokenValidation`（認証を求めない道に壊れたトークン）— 401
-- C32: `accessTokenValidation`（停止後のアクセストークン）— 401
-- C33: `accessTokenValidation`（停止後のログイン）— 401・`ACCOUNT_SUSPENDED` の監査
-- C34: `accessTokenValidation`（停止後の更新）— 401、リフレッシュトークンの行は失効させていない
+- C31: `accessTokenValidation`（認証を求めない道に壊れたトークン）— 401・`AUTHENTICATION_REQUIRED`
+- C32: `accessTokenValidation`（停止後のアクセストークン）— 401・`AUTHENTICATION_REQUIRED`
+- C33: `accessTokenValidation`（停止後のログイン）— 401・`AUTHENTICATION_FAILED`・`ACCOUNT_SUSPENDED` の監査
+- C34: `accessTokenValidation`（停止後の更新）— 401・`REFRESH_FAILED`、リフレッシュトークンの行は失効させていない
 - C35: `loggedInRequestsGetNotFoundAndMethodNotAllowed`（`/api/no-such-api`）— 404・`NOT_FOUND`
-- C36: `loggedInRequestsGetNotFoundAndMethodNotAllowed`（`/api/admin/no-such-api`）— 404
-- C37: `loggedInRequestsGetNotFoundAndMethodNotAllowed`（`/api/admin/`）— 404
-- C38: `loggedInRequestsGetNotFoundAndMethodNotAllowed`（PUT）— 405・`Allow: GET`
+- C36: `loggedInRequestsGetNotFoundAndMethodNotAllowed`（`/api/admin/no-such-api`）— 404・`NOT_FOUND`
+- C37: `loggedInRequestsGetNotFoundAndMethodNotAllowed`（`/api/admin/`）— 404・`NOT_FOUND`
+- C38: `loggedInRequestsGetNotFoundAndMethodNotAllowed`（PUT）— 405・`METHOD_NOT_ALLOWED`・`Allow: GET`
 - C39: `largeBodyIsRejectedAfterAuthentication`（1 MiB 超え）— 413・`PAYLOAD_TOO_LARGE`・`no-store`
 - C40: `largeBodyIsRejectedAfterAuthentication`（ちょうど 1 MiB）— 413 にならない
-- C41: `largeBodyIsRejectedAfterAuthentication`（管理者でない者の DSL の 10 MiB 超え）— 認可が先で 403
-- C42: `largeBodyIsRejectedAfterAuthentication`（行の検索の 64 KiB 超え）— 413
+- C41: `largeBodyIsRejectedAfterAuthentication`（管理者でない者の DSL の 10 MiB 超え）— 認可が先で 403・`ACCESS_DENIED`
+- C42: `largeBodyIsRejectedAfterAuthentication`（行の検索の 64 KiB 超え）— 413・`PAYLOAD_TOO_LARGE`
 
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
@@ -196,8 +204,8 @@
 - 1つのテストに独立した要求が並ぶもの（`loginFailuresLookTheSame`・`loginValidationErrors`・`refreshRotatesAndRejectsReuse`・`refreshRequiresSameOrigin`・`logoutRevokesOnlyThatCookie`・`accessTokenValidation`・`loggedInRequestsGetNotFoundAndMethodNotAllowed`・`largeBodyIsRejectedAfterAuthentication`）は要求ごとに列を分けた。C09〜C11、C21〜C23、C24〜C26、C32〜C34 は前の要求の状態を引き継ぐ一連のシナリオ。
 - C28〜C30 はテスト内の `for` で同じ確認を3つの値に行っているもので、値ごとに列を分けた。
 - C10: 古い Cookie の再利用を検知した後も、回転で得た新しい Cookie（C11）は使える。再利用の検知で同じ系列を失効させない作りかどうかは、このテストからは「失効させない」としか読めない。[要確認: 再利用検知時に系列（新しい Cookie）を失効させない仕様でよいか]
-- C06（415）・C12/C13・C16・C18・C26〜C27・C31〜C32・C34 は状態コードだけで、本文の `code` を確かめていない。
-- C20 は同時実行の結果の組だけを見ており、負けた側の `code`・Cookie の扱いは確かめていない。
+- 直した: 以前は状態コードだけだった C06・C08・C12/C13・C16・C18・C24〜C27・C31〜C34・C36〜C38・C41・C42 で本文の `code` も確かめる。C20 は負けた側の `code`（`REFRESH_FAILED`）も確かめる。
+- C20 の負けた側の Cookie の扱い（`Max-Age=0` か）は確かめていない。
 - C40 は「413 にならない」ことだけで、ちょうど 1 MiB の本文（JSON として不正）の応答の状態は確かめていない。
 - C41 は認可（管理者でない）が本文の大きさより先に効くことの確認。管理者が DSL のプレビューに 10 MiB を超える本文を送ったときの 413 はこのクラスでは見ていない。
 - ログインの連続失敗とロックは `LoginLockIT`、管理の領域の拒否の監査は `AdminAreaIT` が受け持つ。

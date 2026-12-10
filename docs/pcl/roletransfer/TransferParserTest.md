@@ -55,8 +55,10 @@
 | OU | OU-2.7 | └ INVALID_ROLE_NAME を含む |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.8 | └ INVALID_TARGET_NAME を含む |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-2.9 | └ COLUMN_AUX_NOT_ALLOWED を含む |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |  |  |  |  |  |
-| OU | OU-2.10 | └ 誤りが1件以上ある（理由は問わない） |  |  |  |  |  |  |  |  |  |  |  |  | ◯ | ◯ | ◯ | ◯ | ◯ |  |  |  |  |  |  |
-| OU | OU-2.11 | └ 誤りは INVALID_VALUE の1件だけ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ | ◯ | ◯ |  |  |  |
+| OU | OU-2.10 | └ 誤りは DUPLICATE_ROLE の1件だけ |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |  |  |  |
+| OU | OU-2.11 | └ 誤りは INVALID_VALUE の1件だけ |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  | ◯ | ◯ | ◯ | ◯ |  |  |  |
+| OU | OU-2.12 | └ 誤りは TAG_NOT_ALLOWED の1件だけ |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |  |
+| OU | OU-2.13 | └ 誤りは TOO_MANY_ALIASES の1件だけ |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ |  |  |  |  |  |  |  |
 | OU | OU-3 | **[誤りの位置]** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | OU | OU-3.1 | └ 1件目の誤りが 1 行 1 列（根）を指す |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | ◯ | ◯ |  |
 
@@ -96,11 +98,11 @@
 - C10: `reportsErrors`（9つ目）— 対象の名前の誤り
 - C11: `reportsErrors`（10個目）— 列に create
 - C12: `reportsErrors`（11個目）— ロールの中の知らない項目
-- C13: `reportsErrors`（12個目）— 大文字小文字違いのロール名
-- C14: `reportsErrors`（13個目）— roles の型の誤り
-- C15: `reportsErrors`（14個目）— タグ
-- C16: `reportsErrors`（15個目）— アンカーとエイリアス
-- C17: `reportsErrors`（16個目）— 空のファイル
+- C13: `reportsErrors`（12個目）— 大文字小文字違いのロール名は DUPLICATE_ROLE
+- C14: `reportsErrors`（13個目）— roles の型の誤りは INVALID_VALUE
+- C15: `reportsErrors`（14個目）— タグは TAG_NOT_ALLOWED
+- C16: `reportsErrors`（15個目）— アンカーとエイリアスは TOO_MANY_ALIASES
+- C17: `reportsErrors`（16個目）— 空のファイルは INVALID_VALUE（根が対応表でない）
 - C18: `nullColumnIsOneError`（値 ""）— 誤りは1件
 - C19: `nullColumnIsOneError`（値 " null"）— 誤りは1件
 - C20: `nullColumnIsOneError`（値 " ~"）— 誤りは1件
@@ -120,7 +122,7 @@
 ## 3. 変換メモ・抜け漏れ/要確認事項
 
 - テストメソッド 6 ／ 列 32。`reportsErrors` は 16 の独立した入力なので 16 列（C02〜C17）。`nullColumnIsOneError`・`rootErrorsPointToRoot` の繰り返しは要素ごとに列に分けた。`quotesNamesThatNeedIt` の 13 個の名前は、引用符が要る理由の種類ごとに6列（C24〜C29）にまとめた（同じ IN/OU になるため）。32 列あるので表を2つに分けた。
-- C13〜C17 は誤りが1件以上あることだけで理由を確かめていない。C13 は [要確認: 本体は全角の Ａ と ａ を小文字化した鍵で重複とし `DUPLICATE_ROLE` を返すと読めるが、テストでは理由を確かめていない]。`DUPLICATE_ROLE` という理由はどのテストでも確かめていない。
+- 直した: C13〜C17 は以前は誤りが1件以上あることだけを見ていたが、理由の一覧（1件）まで確かめる。C13 は本体が全角の Ａ と ａ を正規化・小文字化した鍵で重複とし `DUPLICATE_ROLE` を返すことを確かめる。C16 はエイリアスを1つも許さない（上限 0）ため TOO_MANY_ALIASES、C17 は根が無い（対応表でない）ため INVALID_VALUE。
 - 誤りの位置（行・列）を確かめるのは C21・C22 だけで、他の誤りの位置は確かめていない。
 - C23 はファイル全体が上限を超える場合だけで、1行が長すぎる場合（`MAX_LINE`）の TooLarge は確かめていない。
 - C01 は Parsed であることだけで、読み取った中身（ロール名・設定の値）は確かめていない。
