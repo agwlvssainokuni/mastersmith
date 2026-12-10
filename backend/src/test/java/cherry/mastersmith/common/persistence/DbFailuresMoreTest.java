@@ -16,10 +16,18 @@
 package cherry.mastersmith.common.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import cherry.mastersmith.common.error.ErrorLogging;
 import java.sql.SQLException;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 
 class DbFailuresMoreTest {
@@ -49,10 +57,56 @@ class DbFailuresMoreTest {
 
     @Test
     void logsFailuresWithoutExceptionTextForLocks() {
-        ErrorLogging.expected("VALIDATION_FAILED", 400, null);
-        ErrorLogging.expected("VALIDATION_FAILED", 400, new IllegalArgumentException("x"));
-        ErrorLogging.unexpected("INTERNAL_ERROR", 500, new SQLException("row values", "55P03"));
-        ErrorLogging.unexpected("INTERNAL_ERROR", 500, new IllegalStateException("boom"));
-        ErrorLogging.unexpected("INTERNAL_ERROR", 500, null);
+        Logger logger = (Logger) LoggerFactory.getLogger(ErrorLogging.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            ErrorLogging.expected("VALIDATION_FAILED", 400, null);
+            ErrorLogging.expected("VALIDATION_FAILED", 400, new IllegalArgumentException("x"));
+            ErrorLogging.unexpected("INTERNAL_ERROR", 500, new SQLException("row values", "55P03"));
+            ErrorLogging.unexpected("INTERNAL_ERROR", 500, new IllegalStateException("boom"));
+            ErrorLogging.unexpected("INTERNAL_ERROR", 500, null);
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        var events = appender.list;
+        assertThat(events)
+                .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
+                .containsExactly(
+                        tuple(Level.WARN, "Request failed"),
+                        tuple(Level.WARN, "Request failed"),
+                        tuple(Level.ERROR, "Request failed"),
+                        tuple(Level.ERROR, "Request failed"),
+                        tuple(Level.ERROR, "Request failed"));
+        // 想定内の失敗: スタックトレースなし。例外があれば型だけ
+        assertThat(events.get(0).getThrowableProxy()).isNull();
+        assertThat(keyValues(events.get(0)))
+                .containsEntry("code", "VALIDATION_FAILED")
+                .containsEntry("status", 400)
+                .doesNotContainKey("exceptionType");
+        assertThat(events.get(1).getThrowableProxy()).isNull();
+        assertThat(keyValues(events.get(1))).containsEntry("exceptionType", IllegalArgumentException.class.getName());
+        // 排他の失敗: 例外の文（row values）とスタックトレースを出さず、例外の型だけ
+        assertThat(events.get(2).getThrowableProxy()).isNull();
+        assertThat(keyValues(events.get(2)))
+                .containsEntry("code", "INTERNAL_ERROR")
+                .containsEntry("status", 500)
+                .containsEntry("exceptionClass", SQLException.class.getName());
+        assertThat(keyValues(events.get(2)).values())
+                .noneMatch(v -> String.valueOf(v).contains("row values"));
+        // ほかの想定外の失敗: 例外（文とスタックトレース）を付ける
+        assertThat(events.get(3).getThrowableProxy()).isNotNull();
+        assertThat(events.get(3).getThrowableProxy().getClassName()).isEqualTo(IllegalStateException.class.getName());
+        assertThat(events.get(3).getThrowableProxy().getMessage()).isEqualTo("boom");
+        assertThat(keyValues(events.get(3))).doesNotContainKey("exceptionClass");
+        // 例外が無いとき: 例外なしの ERROR
+        assertThat(events.get(4).getThrowableProxy()).isNull();
+        assertThat(keyValues(events.get(4))).containsEntry("code", "INTERNAL_ERROR");
+    }
+
+    private static Map<String, Object> keyValues(ILoggingEvent event) {
+        return event.getKeyValuePairs().stream().collect(Collectors.toMap(p -> p.key, p -> p.value));
     }
 }

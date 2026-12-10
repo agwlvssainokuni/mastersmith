@@ -16,6 +16,7 @@
 package cherry.mastersmith.mail;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.icegreen.greenmail.junit5.GreenMailExtension;
 import com.icegreen.greenmail.util.ServerSetupTest;
@@ -23,6 +24,7 @@ import jakarta.mail.internet.MimeMessage;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -70,18 +72,25 @@ class MailServiceIT {
     }
 
     @Test
-    void rejectsLineBreaksWithoutConnecting() {
-        MailService service = service("127.0.0.1", ServerSetupTest.SMTP.getPort(), null);
-        assertThat(service.send("invitation", "ja", "a@example.com\r\nBcc: x@example.com", values())
-                        .failureKind())
-                .isEqualTo(MailFailureKind.INVALID_INPUT);
-        assertThat(service.send("invitation", "fr", "a@example.com", values()).failureKind())
-                .isEqualTo(MailFailureKind.INVALID_INPUT);
-        assertThat(service.send("unknown", "ja", "a@example.com", values()).failureKind())
-                .isEqualTo(MailFailureKind.TEMPLATE_ERROR);
-        assertThat(service.send("invitation", "ja", "a@example.com", Map.of("registrationUrl", "x"))
-                        .failureKind())
-                .isEqualTo(MailFailureKind.INVALID_INPUT);
+    void rejectsLineBreaksWithoutConnecting() throws IOException {
+        // 待ち受けるだけで受け付けない口を SMTP の宛先にし、送る前の確かめで返す（接続しない）ことを見る
+        try (ServerSocket server = new ServerSocket(0)) {
+            MailService service = service("127.0.0.1", server.getLocalPort(), "500");
+            assertThat(service.send("invitation", "ja", "a@example.com\r\nBcc: x@example.com", values())
+                            .failureKind())
+                    .isEqualTo(MailFailureKind.INVALID_INPUT);
+            assertThat(service.send("invitation", "fr", "a@example.com", values())
+                            .failureKind())
+                    .isEqualTo(MailFailureKind.INVALID_INPUT);
+            assertThat(service.send("unknown", "ja", "a@example.com", values()).failureKind())
+                    .isEqualTo(MailFailureKind.TEMPLATE_ERROR);
+            assertThat(service.send("invitation", "ja", "a@example.com", Map.of("registrationUrl", "x"))
+                            .failureKind())
+                    .isEqualTo(MailFailureKind.INVALID_INPUT);
+            // 接続が来ていれば accept が返る。来ていないので時間切れになる
+            server.setSoTimeout(300);
+            assertThatThrownBy(server::accept).isInstanceOf(SocketTimeoutException.class);
+        }
         assertThat(greenMail.getReceivedMessages()).isEmpty();
     }
 

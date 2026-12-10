@@ -79,9 +79,15 @@ class JsonLineLogFormatterTest {
     void writesExceptionStackTrace() {
         String line = formatter.format(event("failed", new IllegalStateException("boom")));
         JsonNode node = mapper.readTree(line);
-        assertThat(node.get("exception").asString())
-                .contains("IllegalStateException")
-                .contains("boom");
+        String exception = node.get("exception").asString();
+        assertThat(exception).contains("IllegalStateException").contains("boom");
+        // スタックの各行（at ...）が、投げた所（このメソッド）を含めて入る
+        assertThat(exception.lines())
+                .hasSizeGreaterThan(1)
+                .anySatisfy(l -> assertThat(l)
+                        .matches("\\s+at "
+                                + JsonLineLogFormatterTest.class.getName().replace(".", "\\.")
+                                + "\\.writesExceptionStackTrace\\(.*"));
         assertThat(line.strip()).doesNotContain("\n");
     }
 

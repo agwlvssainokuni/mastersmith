@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import cherry.mastersmith.support.WebIntegrationTest;
 import java.util.Map;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -103,7 +104,12 @@ class AuditRecorderIT {
         recorder.record(AuditEvent.builder(AuditEventType.ROLE_CREATED, AuditResult.SUCCESS)
                 .detail("x".repeat(20_000)));
         assertThat(count()).isZero();
-        assertThat(output.getOut()).contains("監査イベントの記録に失敗しました").contains("\"exceptionType\"");
+        // ERROR の行は、監査の記録の失敗の1件だけ
+        assertThat(output.getOut().lines().filter(l -> l.contains("\"level\":\"ERROR\"")))
+                .singleElement(InstanceOfAssertFactories.STRING)
+                .contains("監査イベントの記録に失敗しました")
+                .contains("\"auditEventType\":\"ROLE_CREATED\"")
+                .contains("\"exceptionType\"");
     }
 
     @Test
@@ -133,6 +139,8 @@ class AuditRecorderIT {
     void nonBusinessFailureDoesNotLogKeySummary(CapturedOutput output) {
         recorder.record(AuditEvent.builder(AuditEventType.ROLE_CREATED, AuditResult.SUCCESS)
                 .detail("y".repeat(20_000)));
+        assertThat(count()).isZero();
+        assertThat(output.getOut()).contains("監査イベントの記録に失敗しました");
         assertThat(output.getOut()).doesNotContain("primaryKeyColumnCount").doesNotContain("keyTruncated");
     }
 }

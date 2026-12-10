@@ -17,15 +17,25 @@ package cherry.mastersmith.health;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.io.PrintWriter;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 import javax.sql.DataSource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.health.contributor.Status;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
@@ -48,6 +58,32 @@ class InternalDbHealthIndicatorTest {
                 });
     }
 
+    private final ch.qos.logback.classic.Logger logger =
+            (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(InternalDbHealthIndicator.class);
+    private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+
+    @BeforeEach
+    void captureLogs() {
+        appender.start();
+        logger.addAppender(appender);
+    }
+
+    @AfterEach
+    void releaseLogs() {
+        logger.detachAppender(appender);
+    }
+
+    /** DOWN にしたときの WARN のキーと値（出た順）。 */
+    private List<Map<String, Object>> downLogs() {
+        return appender.list.stream()
+                .peek(e -> {
+                    assertThat(e.getLevel()).isEqualTo(Level.WARN);
+                    assertThat(e.getFormattedMessage()).isEqualTo("Internal DB health check failed");
+                })
+                .map(e -> e.getKeyValuePairs().stream().collect(Collectors.toMap(p -> p.key, p -> p.value)))
+                .toList();
+    }
+
     static InternalDbHealthIndicator indicator(DataSource ds, long millis) {
         return new InternalDbHealthIndicator(ds, new HealthProperties(Duration.ofMillis(millis)));
     }
@@ -57,8 +93,14 @@ class InternalDbHealthIndicatorTest {
         DriverManagerDataSource h2 = new DriverManagerDataSource("jdbc:h2:mem:health");
         var indicator = indicator(h2, 2000);
         assertThat(indicator.health().getStatus()).isEqualTo(Status.UP);
+        assertThat(appender.list).isEmpty();
         indicator.destroy();
         assertThat(indicator.health().getStatus()).isEqualTo(Status.DOWN);
+        assertThat(downLogs())
+                .singleElement()
+                .satisfies(kv -> assertThat(kv)
+                        .containsEntry("reason", "submit-failed")
+                        .containsEntry("errorType", RejectedExecutionException.class.getName()));
     }
 
     @Test
@@ -69,11 +111,16 @@ class InternalDbHealthIndicatorTest {
                 }),
                 2000);
         assertThat(indicator.health().getStatus()).isEqualTo(Status.DOWN);
+        assertThat(downLogs())
+                .singleElement()
+                .satisfies(kv -> assertThat(kv)
+                        .containsEntry("reason", "error")
+                        .containsEntry("errorType", SQLException.class.getName()));
         indicator.destroy();
     }
 
     @Test
-    void downOnTimeoutAndWhilePreviousCheckRuns() throws Exception {
+    void downOnTimeout() throws Exception {
         CountDownLatch release = new CountDownLatch(1);
         var indicator = indicator(
                 dataSource(() -> {
@@ -86,6 +133,10 @@ class InternalDbHealthIndicatorTest {
                 }),
                 100);
         assertThat(indicator.health().getStatus()).isEqualTo(Status.DOWN);
+        assertThat(downLogs())
+                .singleElement()
+                .satisfies(
+                        kv -> assertThat(kv).containsEntry("reason", "timeout").containsEntry("timeoutMillis", 100L));
         release.countDown();
         indicator.destroy();
     }
@@ -113,6 +164,7 @@ class InternalDbHealthIndicatorTest {
         assertThat(indicator.health().getStatus()).isEqualTo(Status.DOWN);
         started.await();
         assertThat(indicator.health().getStatus()).isEqualTo(Status.DOWN);
+        assertThat(downLogs()).extracting(kv -> kv.get("reason")).containsExactly("timeout", "previous-check-running");
         release.countDown();
         indicator.destroy();
     }
