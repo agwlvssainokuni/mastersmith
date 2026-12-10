@@ -15,7 +15,43 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { adminApi } from './support/api'
 import { login } from './support/page'
+
+/** このテストで作った社員の氏名の頭（途中で失敗しても後片付けで消す）。 */
+let createdPrefix: string | null = null
+
+test.afterEach(async () => {
+  if (!createdPrefix) return
+  const prefix = createdPrefix
+  createdPrefix = null
+  const { ctx, call } = await adminApi()
+  try {
+    const table = { schema: 'sample', table: 'emp' }
+    const def = await call('POST', '/api/tables/definition', table)
+    const definitionId = def.body.definitionId
+    const found = await call('POST', '/api/tables/rows/search', {
+      ...table,
+      definitionId,
+      page: 1,
+      size: 100,
+    })
+    expect(found.status, '後片付けの検索').toBe(200)
+    const rows = found.body.items.filter((r: { values: Record<string, string | null> }) =>
+      r.values.name?.startsWith(prefix),
+    )
+    for (const row of rows) {
+      const deleted = await call('POST', '/api/tables/rows/delete', {
+        ...table,
+        definitionId,
+        key: row.key,
+      })
+      expect(deleted.status, `後片付けの削除 ${JSON.stringify(row.key)}`).toBe(200)
+    }
+  } finally {
+    await ctx.dispose()
+  }
+})
 
 // 業務データの一連の操作（一覧 → 作成 → 詳細 → 更新 → 削除）。対象DB は見本の PostgreSQL
 test('社員を作って直して消す', async ({ page }) => {
@@ -34,6 +70,7 @@ test('社員を作って直して消す', async ({ page }) => {
   await page.getByRole('button', { name: '保存' }).click()
   await expect(page.getByText(/件の入力を確かめてください/)).toBeVisible()
   const name = `E2E 社員 ${Date.now()}`
+  createdPrefix = name
   await page.getByLabel(/^氏名/).fill(name)
   await page.getByRole('button', { name: '保存' }).click()
   await expect(page.getByText('作成しました。')).toBeVisible()

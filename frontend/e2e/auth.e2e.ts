@@ -15,15 +15,30 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { userEmail, userPassword } from './support/env'
 import { login } from './support/page'
 
 test('未ログインはログインへ移り、誤ったパスワードでは入れない', async ({ page }) => {
   await page.goto('/admin/users')
   await expect(page).toHaveURL(/\/login$/)
+  // 登録済みの利用者（管理者でない人）で、パスワードだけを誤る
+  await page.getByLabel('メールアドレス').fill(userEmail)
+  await page.getByLabel('パスワード').fill(`${userPassword()}-wrong`)
+  await page.getByRole('button', { name: 'ログイン' }).click()
+  await expect(page.getByText('メールアドレスまたはパスワードが正しくありません')).toBeVisible()
+  await expect(page.getByLabel('パスワード')).toHaveValue('')
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'ログイン' })).toBeVisible()
+  // 登録の無いメールアドレスも同じ文（どちらが誤りかを明かさない）
   await page.getByLabel('メールアドレス').fill('nobody@example.com')
   await page.getByLabel('パスワード').fill('wrong-password')
   await page.getByRole('button', { name: 'ログイン' }).click()
+  // 応答を待つ（失敗ではパスワードを空にする）
+  await expect(page.getByLabel('パスワード')).toHaveValue('')
   await expect(page.getByText('メールアドレスまたはパスワードが正しくありません')).toBeVisible()
+  await expect(page).toHaveURL(/\/login$/)
+  // 同じ利用者は正しいパスワードなら入れる（1回の誤りでは止まらない）
+  await login(page, userEmail, userPassword())
 })
 
 test('ログインは読み込み直しても続き、ログアウトで終わる', async ({ page }) => {

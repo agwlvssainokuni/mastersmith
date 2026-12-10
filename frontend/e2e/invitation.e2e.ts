@@ -15,12 +15,44 @@
  */
 
 import { expect, test } from '@playwright/test'
+import { adminApi } from './support/api'
 import { registrationLink } from './support/mail'
 import { login } from './support/page'
+
+/** このテストで招待したメールアドレス。 */
+let invited: string | null = null
+
+/**
+ * 後片付け: 使われずに残った招待は取り消し、登録まで進んだ利用者は利用停止にする
+ * （利用者を消す API は無いため、行は残る。メールアドレスに時刻を入れて次の実行と重ならないようにしている）。
+ */
+test.afterEach(async () => {
+  if (!invited) return
+  const email = invited
+  invited = null
+  const { ctx, call } = await adminApi()
+  try {
+    const invitations = await call('GET', '/api/admin/invitations')
+    for (const i of invitations.body.items.filter((i: { email: string }) => i.email === email)) {
+      const cancelled = await call('POST', `/api/admin/invitations/${i.invitationId}/cancel`)
+      expect(cancelled.status, '招待の取り消し').toBe(204)
+    }
+    const users = await call('GET', `/api/admin/users?q=${encodeURIComponent(email)}`)
+    for (const u of users.body.items.filter(
+      (u: { email: string; suspended: boolean }) => u.email === email && !u.suspended,
+    )) {
+      const suspended = await call('POST', `/api/admin/users/${u.userId}/suspend`)
+      expect(suspended.status, '利用者の利用停止').toBe(204)
+    }
+  } finally {
+    await ctx.dispose()
+  }
+})
 
 // 招待と登録（AC-UI-12）: 管理者が画面から招待し、届いたリンクから登録し、その人でログインする
 test('招待から登録してログインする', async ({ page, browser }) => {
   const email = `e2e-invitee-${Date.now()}@example.com`
+  invited = email
   await login(page)
   await page.goto('/admin/invitations')
   await page.getByRole('button', { name: '招待する' }).first().click()
