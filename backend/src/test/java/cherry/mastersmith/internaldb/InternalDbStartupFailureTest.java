@@ -66,6 +66,7 @@ class InternalDbStartupFailureTest {
         var c = InternalDbStartupFailure.classify(new RuntimeException(new SQLException("lock", "55P03")));
         assertThat(c.kind()).isEqualTo(InternalDbFailureKind.MIGRATION_FAILED);
         assertThat(c.migrationVersion()).isNull();
+        assertThat(c.sqlState()).isEqualTo("55P03");
     }
 
     @Test
@@ -75,6 +76,7 @@ class InternalDbStartupFailureTest {
                         "Validate failed: Migrations have failed validation\nMigration checksum mismatch for migration version 3"));
         assertThat(c.kind()).isEqualTo(InternalDbFailureKind.MIGRATION_VALIDATION_FAILED);
         assertThat(c.migrationVersion()).isEqualTo("3");
+        assertThat(c.sqlState()).isNull();
     }
 
     @Test

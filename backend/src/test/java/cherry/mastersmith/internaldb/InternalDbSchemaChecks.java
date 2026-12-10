@@ -497,7 +497,8 @@ abstract class InternalDbSchemaChecks {
                 if (value.endsWith(" RESTRICT")) {
                     assertThat(actual.get(name)).as(name).isEqualTo(value);
                 } else {
-                    assertThat(actual.get(name)).as(name).startsWith(value);
+                    // 指定なしは、指定なしか RESTRICT のどちらかで返る。CASCADE などの規則（UNEXPECTED_RULE）は許さない
+                    assertThat(actual.get(name)).as(name).isIn(value, value + " RESTRICT");
                 }
             });
         }

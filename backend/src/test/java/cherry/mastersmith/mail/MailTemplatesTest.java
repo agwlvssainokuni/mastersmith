@@ -41,13 +41,15 @@ class MailTemplatesTest {
     @Test
     void failsWhenALanguageIsMissing() {
         assertThatThrownBy(() -> MailTemplates.of(Map.of("invitation_ja.html", "<html lang=\"ja\"></html>")))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("mail template is missing: invitation_en.html");
     }
 
     @Test
     void failsOnSyntaxError() {
         assertThatThrownBy(() -> MailTemplates.of(
                         Map.of("invitation_ja.html", "{{#a}}", "invitation_en.html", "<html lang=\"en\"></html>")))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("mail template has a syntax error: invitation_ja.html");
     }
 }
