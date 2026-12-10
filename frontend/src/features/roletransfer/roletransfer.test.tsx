@@ -19,7 +19,14 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { roleTransferMessages } from './messages'
-import { findHeading, renderApp, type Reply } from '../../test/harness'
+import {
+  findHeading,
+  normalUser,
+  renderApp,
+  session,
+  type Call,
+  type Reply,
+} from '../../test/harness'
 
 const PATH = '/admin/role-transfer'
 
@@ -76,6 +83,18 @@ const checkResult = {
 
 const yaml = (name = 'roles.yaml', text = 'version: 1\nroles: []\n') =>
   new File([text], name, { type: 'application/yaml' })
+
+const refreshCalls = (calls: Call[]) =>
+  calls.filter((c) => c.method === 'POST' && c.path === '/api/auth/session/refresh')
+
+/** シェルの「権限が無い」の扱いは今の道（window.location）で決まるので、開く道に合わせる。 */
+function atRoleTransfer() {
+  window.history.replaceState(null, '', PATH)
+}
+
+afterEach(() => {
+  window.history.replaceState(null, '', '/')
+})
 
 async function chooseFile(f: File) {
   await userEvent.upload(screen.getByLabelText('ファイルを選ぶ'), f)
@@ -193,11 +212,33 @@ describe('権限の書き出し', () => {
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '知らせを閉じる' }))
 
-    // 403 は知らせない
+    // ACCESS_DENIED でない 403 は、画面は code によらず知らせず、シェルも扱わない
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
     await userEvent.click(exportButton)
     await waitFor(() => expect(exportButton).toHaveAttribute('aria-disabled', 'false'))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
+    expect(saved).toEqual([])
+  })
+
+  it('書き出しの 403（ACCESS_DENIED）はシェルが権限の無い表示に替え、ログインの状態を読み直す', async () => {
+    atRoleTransfer()
+    const { calls } = renderApp(PATH, {
+      routes: {
+        'GET /api/admin/role-transfer/export': { status: 403, body: { code: 'ACCESS_DENIED' } },
+        'POST /api/auth/session/refresh': { body: session(normalUser) },
+      },
+    })
+    await findHeading('権限の受け渡し')
+    await userEvent.click(screen.getByRole('button', { name: '書き出す' }))
+    expect(await screen.findByText('この画面を使う権限がありません')).toBeInTheDocument()
+    expect(await findHeading('権限の受け渡し')).toBeInTheDocument()
+    await waitFor(() => expect(refreshCalls(calls).length).toBe(1))
+    // 画面の失敗の知らせを重ねて出さず、保存もしない
+    expect(
+      screen.queryByText('操作できませんでした。もう一度お試しください。'),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '書き出す' })).not.toBeInTheDocument()
     expect(saved).toEqual([])
   })
 })
@@ -437,6 +478,7 @@ describe('権限の読み込み', () => {
     const expectNotice = async (text: string) => {
       await userEvent.click(check)
       expect(await screen.findByText(text)).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: '確かめた結果' })).not.toBeInTheDocument()
       await userEvent.click(screen.getByRole('button', { name: '知らせを閉じる' }))
     }
     await expectNotice('ファイルが大きすぎます（上限 5 MiB）。')
@@ -448,7 +490,7 @@ describe('権限の読み込み', () => {
     await expectNotice('操作できませんでした。もう一度お試しください。')
     reply = 'network'
     await expectNotice('操作できませんでした。もう一度お試しください。')
-    // 403 は知らせない
+    // ACCESS_DENIED でない 403 は、画面は code によらず知らせず、シェルも扱わない
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
     await userEvent.click(check)
     await waitFor(() =>
@@ -457,6 +499,8 @@ describe('権限の読み込み', () => {
     await waitFor(() => expect(check).toHaveAttribute('aria-disabled', 'false'))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '確かめた結果' })).not.toBeInTheDocument()
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
+    expect(refreshCalls(calls)).toEqual([])
   })
 
   it('適用の失敗を出し分ける', async () => {
@@ -489,10 +533,64 @@ describe('権限の読み込み', () => {
       ),
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '知らせを閉じる' }))
+    const expectNotice = async (text: string) => {
+      await applyOnce()
+      expect(await screen.findByText(text)).toBeInTheDocument()
+      // 確かめた結果は残る
+      expect(screen.getByRole('heading', { name: '確かめた結果' })).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: '知らせを閉じる' }))
+    }
+    reply = { status: 409, body: { code: 'DSL_NOT_APPLIED' } }
+    await expectNotice('DSL が適用されていないため読み込めません。')
+    reply = { status: 500, body: {} }
+    await expectNotice('操作できませんでした。もう一度お試しください。')
+    reply = 'network'
+    await expectNotice('操作できませんでした。もう一度お試しください。')
+    // ACCESS_DENIED でない 403 は、画面は code によらず知らせず、シェルも扱わない
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
     await applyOnce()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(calls.filter((c) => c.path === '/api/admin/role-transfer/apply').length).toBe(3)
+    expect(calls.filter((c) => c.path === '/api/admin/role-transfer/apply').length).toBe(6)
     expect(screen.getByRole('heading', { name: '確かめた結果' })).toBeInTheDocument()
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
+    expect(refreshCalls(calls)).toEqual([])
   })
+
+  it.each([
+    ['確かめ', 'check'],
+    ['適用', 'apply'],
+  ])(
+    '%sの 403（ACCESS_DENIED）はシェルが権限の無い表示に替え、画面は知らせない',
+    async (_label, op) => {
+      atRoleTransfer()
+      const { calls } = renderApp(PATH, {
+        routes: {
+          'POST /api/admin/role-transfer/check':
+            op === 'check'
+              ? { status: 403, body: { code: 'ACCESS_DENIED' } }
+              : { body: checkResult },
+          'POST /api/admin/role-transfer/apply': { status: 403, body: { code: 'ACCESS_DENIED' } },
+          'POST /api/auth/session/refresh': { body: session(normalUser) },
+        },
+      })
+      await findHeading('権限の受け渡し')
+      await chooseFile(yaml())
+      await userEvent.click(screen.getByRole('button', { name: '確かめる' }))
+      if (op === 'apply') {
+        await userEvent.click(await screen.findByRole('button', { name: '適用する' }))
+        const dialog = await screen.findByRole('alertdialog')
+        await userEvent.click(within(dialog).getByRole('button', { name: '適用する' }))
+      }
+      expect(await screen.findByText('この画面を使う権限がありません')).toBeInTheDocument()
+      expect(await findHeading('権限の受け渡し')).toBeInTheDocument()
+      await waitFor(() => expect(refreshCalls(calls).length).toBe(1))
+      expect(calls.filter((c) => c.path === `/api/admin/role-transfer/${op}`).length).toBe(1)
+      // 画面の失敗の知らせを重ねて出さない
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(
+        screen.queryByText('操作できませんでした。もう一度お試しください。'),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: '確かめた結果' })).not.toBeInTheDocument()
+    },
+  )
 })

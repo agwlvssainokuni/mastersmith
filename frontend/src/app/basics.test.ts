@@ -51,11 +51,35 @@ describe('decideRoute', () => {
     expect(decideRoute(routes, '/admin/roles/1/x', true, true).kind).toBe('notFound')
     expect(decideRoute(routes, '/login', true, false).kind).toBe('page')
   })
+
+  it('未ログインで管理の道を開けばログインへ、型の道は値を渡し、権限なしは道を返す（UI-023）', () => {
+    expect(decideRoute(routes, '/admin/users', false, false)).toEqual({
+      kind: 'redirect',
+      to: '/login',
+    })
+    expect(decideRoute(routes, '/login', false, false)).toEqual({
+      kind: 'page',
+      route: routes[0],
+      params: {},
+    })
+    expect(decideRoute(routes, '/admin/roles/12', true, true)).toEqual({
+      kind: 'page',
+      route: routes[3],
+      params: { roleId: '12' },
+    })
+    expect(decideRoute(routes, '/admin/roles/12', true, false)).toEqual({
+      kind: 'forbidden',
+      route: routes[3],
+    })
+  })
 })
 
 describe('i18n', () => {
   it('値を文字として差し込む', () => {
     expect(format('{{name}}を開く', { name: '<b>x</b>' })).toBe('<b>x</b>を開く')
+    // 値に無い名前は残し、値を渡さなければそのまま
+    expect(format('{{a}}と{{x}}', { a: 1 })).toBe('1と{{x}}')
+    expect(format('{{a}}を開く')).toBe('{{a}}を開く')
   })
   it('日本語と英語の鍵がそろう', () => {
     expect(missingKeys()).toEqual([])
@@ -83,7 +107,9 @@ describe('navigation', () => {
     expect(nodeLabel(leaf, 'ja', '（名前なし）')).toBe('t')
     expect(nodeLabel(node('x', { label: { ja: ' ', en: 'E' } }), 'ja', '-')).toBe('E')
     expect(nodeIcon(leaf)).toBe('table')
+    expect(nodeLabel(node('x'), 'en', '(untitled)')).toBe('(untitled)')
     expect(nodeIcon(node('g', { icon: 'Home' }))).toBe('folder')
+    expect(nodeIcon(node('g', { icon: 'home', tableKind: 'TABLE' }))).toBe('home')
     // 仕様の順: 移れないまとまりでも tableKind が先（UI-102）
     expect(nodeIcon(node('g', { tableKind: 'TABLE' }))).toBe('table')
     expect(nodeIcon(node('g', { tableKind: 'VIEW' }))).toBe('view')
@@ -99,6 +125,14 @@ describe('navigation', () => {
     expect(tree).toHaveLength(1)
     expect(tree[0].items).toHaveLength(1)
     expect(currentBusinessId(tree, 's', 't', '9')).toBe('0.0')
+    const twice = [
+      leaf,
+      node('1.0', { table: { schemaName: 's', tableName: 't' }, navigable: true }),
+    ]
+    expect(currentBusinessId(twice, 's', 't', '1.0')).toBe('1.0')
+    expect(currentBusinessId(twice, 's', 't', null)).toBe('0.0')
+    expect(currentBusinessId(twice, null, 't', '1.0')).toBeNull()
+    expect(currentBusinessId(twice, 's', 'u', null)).toBeNull()
     expect(tablesPath('row', 'a&b', 'c', '0.1')).toBe('/tables/row?schema=a%26b&table=c&item=0.1')
     expect(currentAdminItem('/admin/roles/3/assignments')?.id).toBe('roles')
     expect(currentAdminItem('/admin/rolesx')).toBeNull()
@@ -112,6 +146,9 @@ describe('displaySettings', () => {
     expect(loadStored()).toEqual({ language: 'ja', theme: 'dark', fontSize: 'lg' })
     localStorage.setItem(DISPLAY_SETTINGS_KEY, '{broken')
     expect(loadStored()).toEqual({})
+    // 許されない値の軸は除く
+    localStorage.setItem(DISPLAY_SETTINGS_KEY, '{"language":"fr","theme":"blue","fontSize":"md"}')
+    expect(loadStored()).toEqual({ fontSize: 'md' })
   })
 })
 

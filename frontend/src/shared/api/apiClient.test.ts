@@ -146,44 +146,129 @@ describe('API の呼び出し', () => {
     expect(a).toMatchObject({ status: 401 })
     expect(b).toMatchObject({ status: 401 })
     expect(calls.filter((c) => c.path === '/api/auth/session/refresh').length).toBe(1)
+    // 更新できなければ送り直さない（どちらも1回だけ送る）
+    expect(calls.filter((c) => c.path === '/api/x').length).toBe(2)
     expect(onSessionLost).toHaveBeenCalledTimes(1)
+    expect(hasAccessToken()).toBe(false)
     // 通信の失敗も更新の失敗として扱う
     mockApi({ 'POST /api/auth/session/refresh': 'network' })
     expect(await refreshSession()).toBeNull()
   })
 
-  it('管理の API の 403 は知らせてセッションを更新する', async () => {
+  it('401 でも AUTHENTICATION_REQUIRED でなければ更新しない', async () => {
     const calls = mockApi({
-      'GET /api/admin/users': { status: 403, body: { code: 'ACCESS_DENIED' } },
-      'GET /api/me/x': { status: 403, body: { code: 'ACCESS_DENIED' } },
+      'GET /api/x': { status: 401, body: { code: 'OTHER' } },
+      'GET /api/y': { status: 401, body: 'not json', headers: { 'Content-Type': 'text/plain' } },
       'POST /api/auth/session/refresh': refreshed,
     })
-    await api('GET', '/api/me/x')
-    expect(onAdminForbidden).not.toHaveBeenCalled()
-    await api('GET', '/api/admin/users')
-    expect(onAdminForbidden).toHaveBeenCalledWith(window.location.pathname)
-    await vi.waitFor(() =>
-      expect(calls.some((c) => c.path === '/api/auth/session/refresh')).toBe(true),
-    )
+    expect(await api('GET', '/api/x')).toEqual({
+      ok: false,
+      status: 401,
+      problem: { code: 'OTHER' },
+      networkError: false,
+    })
+    expect(await api('GET', '/api/y')).toMatchObject({ ok: false, status: 401 })
+    expect(calls.map((c) => c.path)).toEqual(['/api/x', '/api/y'])
+    expect(onSession).not.toHaveBeenCalled()
+    expect(onSessionLost).not.toHaveBeenCalled()
+    expect(hasAccessToken()).toBe(true)
+  })
+
+  it.each([
+    '/api/auth/login',
+    '/api/auth/session/refresh',
+    '/api/auth/session/logout',
+    '/api/appearance',
+    '/api/registration/verify',
+    '/api/registration/complete',
+  ])('公開の道 %s にはトークンを付けず、401 でも更新しない', async (path) => {
+    const calls = mockApi({ [`POST ${path}`]: unauthorized })
+    expect(await api('POST', path, {})).toEqual({
+      ok: false,
+      status: 401,
+      problem: { code: 'AUTHENTICATION_REQUIRED' },
+      networkError: false,
+    })
+    expect(calls).toHaveLength(1)
+    expect(calls[0].headers.Authorization).toBeUndefined()
+    expect(onSessionLost).not.toHaveBeenCalled()
+    expect(hasAccessToken()).toBe(true)
+  })
+
+  describe('403 の扱い（シェルへの知らせ）', () => {
+    const denied = { status: 403, body: { code: 'ACCESS_DENIED' } }
+    afterEach(() => window.history.pushState({}, '', '/'))
+
+    it('管理の API の 403・ACCESS_DENIED は今の道を知らせてセッションを更新し、結果はそのまま返す', async () => {
+      window.history.pushState({}, '', '/admin/users')
+      const calls = mockApi({
+        'GET /api/admin/users': denied,
+        'GET /api/me/x': { body: {} },
+        'POST /api/auth/session/refresh': refreshed,
+      })
+      expect(await api('GET', '/api/admin/users?page=2')).toEqual({
+        ok: false,
+        status: 403,
+        problem: { code: 'ACCESS_DENIED' },
+        networkError: false,
+      })
+      expect(onAdminForbidden).toHaveBeenCalledTimes(1)
+      expect(onAdminForbidden).toHaveBeenCalledWith('/admin/users')
+      // 送り直しはしない（管理の要求は1回だけ）
+      expect(calls.filter((c) => c.path.startsWith('/api/admin/')).length).toBe(1)
+      await vi.waitFor(() => expect(onSession).toHaveBeenCalledTimes(1))
+      expect(calls.filter((c) => c.path === '/api/auth/session/refresh').length).toBe(1)
+      // 更新で得たトークンを次の要求に付ける
+      await api('GET', '/api/me/x')
+      expect(calls.at(-1)?.headers.Authorization).toBe('Bearer new-token')
+    })
+
+    it.each([
+      ['管理でない道の ACCESS_DENIED', '/api/me/x', denied],
+      ['業務の道の ACCESS_DENIED', '/api/tables/definition', denied],
+      ['/api/admin で始まるが区切りの違う道', '/api/adminx', denied],
+      [
+        '管理の道で code が FORBIDDEN',
+        '/api/admin/users',
+        { status: 403, body: { code: 'FORBIDDEN' } },
+      ],
+      ['管理の道で本文の無い 403', '/api/admin/users', { status: 403 }],
+    ])('%s は知らせず、更新もしない', async (_name, path, reply) => {
+      window.history.pushState({}, '', '/admin/users')
+      const calls = mockApi({ [`GET ${path}`]: reply, 'POST /api/auth/session/refresh': refreshed })
+      expect(await api('GET', path)).toMatchObject({ ok: false, status: 403, networkError: false })
+      expect(onAdminForbidden).not.toHaveBeenCalled()
+      expect(calls.map((c) => c.path)).toEqual([path])
+    })
   })
 
   it('ログインとログアウト', async () => {
     setAccessToken(null)
     let reply: unknown = { status: 401, body: { code: 'LOGIN_FAILED' } }
-    mockApi({
+    const calls = mockApi({
       'POST /api/auth/login': () => reply as never,
       'POST /api/auth/session/logout': 'network',
     })
     expect((await login('a@example.com', 'x')).ok).toBe(false)
     expect(hasAccessToken()).toBe(false)
+    expect(onSession).not.toHaveBeenCalled()
     reply = { body: session() }
     expect((await login('a@example.com', 'x')).ok).toBe(true)
     expect(hasAccessToken()).toBe(true)
     expect(onSession).toHaveBeenCalledTimes(1)
+    expect(onSession).toHaveBeenCalledWith(session())
+    expect(calls[1].body).toEqual({ email: 'a@example.com', password: 'x' })
     // ログアウトは通信に失敗しても画面の側のトークンを捨てる
     await logout()
     expect(hasAccessToken()).toBe(false)
     expect(onSessionLost).toHaveBeenCalledTimes(1)
+    // ログアウトの要求は送っている（公開の道なのでトークンは付けない）
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      'POST /api/auth/login',
+      'POST /api/auth/login',
+      'POST /api/auth/session/logout',
+    ])
+    expect(calls[2].headers.Authorization).toBeUndefined()
   })
 
   it('ファイルの受け取り（401 の更新と通信の失敗）', async () => {

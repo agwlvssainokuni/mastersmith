@@ -37,28 +37,76 @@ describe('プリファレンス', () => {
         },
       },
     })
+    const puts = () => calls.filter((c) => c.method === 'PUT' && c.path === '/api/me/preferences')
     await findHeading('プリファレンス')
     const name = await screen.findByLabelText('氏名')
     expect(name).toHaveValue('管理 太郎')
     expect(await axe(container)).toHaveNoViolations()
+    // light は部品の既定のため data-theme を付けない
+    expect(document.documentElement.getAttribute('data-theme')).toBeNull()
     await userEvent.click(screen.getByLabelText('ダーク'))
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    // 元に戻すと、試したテーマも保存してあるテーマ（light）に戻る
     await userEvent.click(screen.getByRole('button', { name: '元に戻す' }))
+    expect(document.documentElement.getAttribute('data-theme')).toBeNull()
+    expect(screen.getByLabelText('ライト')).toBeChecked()
     await userEvent.clear(name)
     await userEvent.click(screen.getByRole('button', { name: '保存する' }))
     expect(screen.getByText('氏名を入力してください')).toBeInTheDocument()
+    expect(name).toHaveFocus()
+    expect(puts()).toHaveLength(0)
     await userEvent.type(name, '新しい名前')
     await userEvent.click(screen.getByLabelText('English'))
     await userEvent.click(screen.getByRole('button', { name: '保存する' }))
     expect(await findHeading('Preferences')).toBeInTheDocument()
-    expect(calls.find((c) => c.method === 'PUT')?.body).toMatchObject({
-      displayName: '新しい名前',
-      language: 'en',
+    // 変えていない項目も今の値で送る（全部の項目を送る作り）
+    expect(puts().map((c) => c.body)).toEqual([
+      {
+        displayName: '新しい名前',
+        language: 'en',
+        theme: 'light',
+        fontSize: 'md',
+        displayTimeZone: 'Asia/Tokyo',
+      },
+    ])
+  })
+
+  it('保存すると知らせを出し、シェルの名前と表示の設定を保存した値にする', async () => {
+    const { calls } = renderApp('/me/preferences', {
+      routes: {
+        'PUT /api/me/preferences': { body: { ...prefs, displayName: '新しい名前', theme: 'dark' } },
+      },
     })
+    const name = await screen.findByLabelText('氏名')
+    await userEvent.clear(name)
+    await userEvent.type(name, '新しい名前')
+    await userEvent.click(screen.getByLabelText('ダーク'))
+    await userEvent.click(screen.getByRole('button', { name: '保存する' }))
+    expect(await screen.findByText('保存しました')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /新しい名前のメニュー$/ })).toBeInTheDocument()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    // 保存した後の「元に戻す」は保存した値（dark）に戻す
+    await userEvent.click(screen.getByLabelText('ライト'))
+    await userEvent.click(screen.getByRole('button', { name: '元に戻す' }))
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    expect(screen.getByLabelText('氏名')).toHaveValue('新しい名前')
+    expect(
+      calls
+        .filter((c) => c.method === 'PUT' && c.path === '/api/me/preferences')
+        .map((c) => c.body),
+    ).toEqual([
+      {
+        displayName: '新しい名前',
+        language: 'ja',
+        theme: 'dark',
+        fontSize: 'md',
+        displayTimeZone: 'Asia/Tokyo',
+      },
+    ])
   })
 
   it('保存の誤りと読み込みの失敗', async () => {
-    renderApp('/me/preferences', {
+    const { calls } = renderApp('/me/preferences', {
       routes: {
         'PUT /api/me/preferences': {
           status: 400,
@@ -79,6 +127,19 @@ describe('プリファレンス', () => {
     expect(await screen.findByText('入力を確かめてください。')).toBeInTheDocument()
     expect(screen.getByText('氏名は 254 文字以内で入力してください')).toBeInTheDocument()
     expect(screen.getByText('タイムゾーンを選び直してください')).toBeInTheDocument()
+    expect(
+      calls
+        .filter((c) => c.method === 'PUT' && c.path === '/api/me/preferences')
+        .map((c) => c.body),
+    ).toEqual([
+      {
+        displayName: '管理 太郎',
+        language: 'ja',
+        theme: 'light',
+        fontSize: 'md',
+        displayTimeZone: 'UTC',
+      },
+    ])
   })
 
   it('読み込めない・保存できない', async () => {
@@ -95,6 +156,8 @@ describe('プリファレンス', () => {
     await screen.findByLabelText('氏名')
     await userEvent.click(screen.getByRole('button', { name: '保存する' }))
     expect(await screen.findByText(/保存できませんでした/)).toBeInTheDocument()
+    // 保存できなくても入力は残す
+    expect(screen.getByLabelText('氏名')).toHaveValue('管理 太郎')
   })
 
   it('保存されたタイムゾーンを扱えない', async () => {
@@ -110,9 +173,10 @@ describe('プリファレンス', () => {
 describe('パスワードの変更', () => {
   it('確かめと送信', async () => {
     let reply: unknown = { status: 400, body: { code: 'PASSWORD_CURRENT_MISMATCH' } }
-    const { container } = renderApp('/me/password', {
+    const { container, calls } = renderApp('/me/password', {
       routes: { 'POST /api/me/password': () => reply as never },
     })
+    const posts = () => calls.filter((c) => c.method === 'POST' && c.path === '/api/me/password')
     await findHeading('パスワードの変更')
     expect(await axe(container)).toHaveNoViolations()
     await userEvent.click(screen.getByRole('button', { name: '変更する' }))
@@ -123,10 +187,19 @@ describe('パスワードの変更', () => {
     await userEvent.type(screen.getByLabelText('新しいパスワード（確かめ）'), 'different-12345')
     await userEvent.click(screen.getByRole('button', { name: '変更する' }))
     expect(screen.getByText('新しいパスワードと同じ値を入力してください')).toBeInTheDocument()
+    // 入力の誤りでは送らない
+    expect(posts()).toHaveLength(0)
     await userEvent.clear(screen.getByLabelText('新しいパスワード（確かめ）'))
     await userEvent.type(screen.getByLabelText('新しいパスワード（確かめ）'), 'new-password-123')
     await userEvent.click(screen.getByRole('button', { name: '変更する' }))
     expect(await screen.findByText('今のパスワードが正しくありません')).toBeInTheDocument()
+    expect(posts().map((c) => c.body)).toEqual([
+      {
+        currentPassword: 'old',
+        newPassword: 'new-password-123',
+        newPasswordConfirmation: 'new-password-123',
+      },
+    ])
     reply = {
       status: 400,
       body: {
@@ -149,6 +222,9 @@ describe('パスワードの変更', () => {
     await userEvent.click(screen.getByRole('button', { name: '変更する' }))
     expect(await screen.findByText('パスワードを変更しました')).toBeInTheDocument()
     expect(screen.getByLabelText('今のパスワード')).toHaveValue('')
+    expect(screen.getByLabelText('新しいパスワード')).toHaveValue('')
+    expect(screen.getByLabelText('新しいパスワード（確かめ）')).toHaveValue('')
+    expect(posts()).toHaveLength(4)
   })
 })
 

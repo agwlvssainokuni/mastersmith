@@ -16,10 +16,17 @@
 
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 import { holdFetch, hurrySlow } from '../../shared/admin/testHelpers'
-import { findHeading, renderApp, type Handler, type Reply } from '../../test/harness'
+import {
+  findHeading,
+  renderApp,
+  session,
+  type Call,
+  type Handler,
+  type Reply,
+} from '../../test/harness'
 
 const groupItems = (from: number, count: number) =>
   Array.from({ length: count }, (_, i) => ({
@@ -37,6 +44,33 @@ function groupList(): Handler {
       ? { body: { items: groupItems(1, 20), page: 1, size: 20, total: 25 } }
       : { body: { items: groupItems(21, 5), page: 2, size: 20, total: 25 } }
   }
+}
+
+/** 管理の API の権限が無い応答（シェルが権限の無い表示にし、ログイン状態を読み直す。UI-041）。 */
+const accessDenied: Reply = { status: 403, body: { code: 'ACCESS_DENIED' } }
+/** ログインが切れた応答（更新して1回だけ送り直す。AUTH-124）。 */
+const authRequired: Reply = { status: 401, body: { code: 'AUTHENTICATION_REQUIRED' } }
+/** ログイン状態の読み直し（管理者のまま）。 */
+const refreshed: Reply = { body: session() }
+
+const refreshCalls = (calls: Call[]) =>
+  calls.filter((c) => c.method === 'POST' && c.path === '/api/auth/session/refresh')
+
+/** シェルは 403 を受けた画面（window.location.pathname）が今の道と同じときだけ権限の無い表示に替えるため、ブラウザの道を合わせる。 */
+const openAt = (path: string) => window.history.replaceState(null, '', path)
+afterEach(() => window.history.replaceState(null, '', '/'))
+
+/** シェルが権限の無い表示に替え、ログイン状態を読み直したこと。画面は自分の知らせを重ねて出さない。 */
+async function expectShellForbidden(calls: Call[]) {
+  expect(await screen.findByText('この画面を使う権限がありません')).toBeInTheDocument()
+  expect(screen.getAllByText('この画面を使う権限がありません')).toHaveLength(1)
+  expect(screen.queryByText('読み込めませんでした。')).not.toBeInTheDocument()
+  expect(
+    screen.queryByText('操作できませんでした。もう一度お試しください。'),
+  ).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  await waitFor(() => expect(refreshCalls(calls)).toHaveLength(1))
 }
 
 async function openMenu(row: string, item: string) {
@@ -129,13 +163,18 @@ describe('グループの一覧', () => {
     )
   })
 
-  it('権限が無いときは失敗の知らせを出さない', async () => {
-    renderApp('/admin/groups', {
-      routes: { 'GET /api/admin/groups': { status: 403, body: { code: 'FORBIDDEN' } } },
+  it('一覧が権限なし（ACCESS_DENIED）なら、シェルが権限の無い表示にし、失敗の知らせを出さない', async () => {
+    openAt('/admin/groups')
+    const { calls } = renderApp('/admin/groups', {
+      routes: {
+        'GET /api/admin/groups': accessDenied,
+        'POST /api/auth/session/refresh': refreshed,
+      },
     })
-    await findHeading('グループ')
-    await waitFor(() => expect(screen.getByText('読み込んでいます…')).toBeInTheDocument())
-    expect(screen.queryByText('読み込めませんでした。')).not.toBeInTheDocument()
+    await expectShellForbidden(calls)
+    expect(await findHeading('グループ')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'グループを作る' })).not.toBeInTheDocument()
+    expect(screen.queryByText('読み込んでいます…')).not.toBeInTheDocument()
   })
 
   it('作る（画面の確かめ・サーバーの誤り・成功）', async () => {
@@ -190,9 +229,9 @@ describe('グループの一覧', () => {
     expect(screen.queryByText('グループ「営業部」を作りました。')).not.toBeInTheDocument()
   })
 
-  it('作るのをやめる・権限が無い・ログインが切れた', async () => {
+  it('作るのをやめる・ACCESS_DENIED でない 403・本文の無い 401', async () => {
     let reply: Reply = { status: 403, body: { code: 'FORBIDDEN' } }
-    renderApp('/admin/groups', {
+    const { calls } = renderApp('/admin/groups', {
       routes: { 'GET /api/admin/groups': groupList(), 'POST /api/admin/groups': () => reply },
     })
     await screen.findByText('1〜20 件目 / 全 25 件')
@@ -200,17 +239,140 @@ describe('グループの一覧', () => {
     let dialog = await screen.findByRole('dialog', { name: 'グループを作る' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'やめる' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
     await userEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
     dialog = await screen.findByRole('dialog', { name: 'グループを作る' })
     await userEvent.type(within(dialog).getByLabelText('名前'), '総務')
     await userEvent.click(within(dialog).getByRole('button', { name: '作る' }))
+    // ACCESS_DENIED でない 403 はシェルも扱わず、画面も知らせを出さない（ダイアログは開いたまま）
     await waitFor(() =>
       expect(within(dialog).getByLabelText('名前')).not.toHaveAttribute('readonly'),
     )
     expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'グループを作る' })).toBeInTheDocument()
+    // AUTHENTICATION_REQUIRED でない 401 は更新を試さず、ダイアログを閉じるだけ
     reply = { status: 401, body: {} }
     await userEvent.click(within(dialog).getByRole('button', { name: '作る' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([
+      { name: '総務' },
+      { name: '総務' },
+    ])
+    expect(refreshCalls(calls)).toHaveLength(0)
+  })
+
+  it('作るが権限なし（ACCESS_DENIED）なら、シェルが権限の無い表示にし、ダイアログに知らせを出さない', async () => {
+    openAt('/admin/groups')
+    const { calls } = renderApp('/admin/groups', {
+      routes: {
+        'GET /api/admin/groups': groupList(),
+        'POST /api/admin/groups': accessDenied,
+        'POST /api/auth/session/refresh': refreshed,
+      },
+    })
+    await screen.findByText('1〜20 件目 / 全 25 件')
+    await userEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
+    const dialog = await screen.findByRole('dialog', { name: 'グループを作る' })
+    await userEvent.type(within(dialog).getByLabelText('名前'), '総務')
+    await userEvent.click(within(dialog).getByRole('button', { name: '作る' }))
+    await expectShellForbidden(calls)
+    expect(calls.filter((c) => c.method === 'POST' && c.path === '/api/admin/groups')).toHaveLength(
+      1,
+    )
+  })
+
+  it('作るでログインが切れていて更新もできなければ、ログインの画面へ移る', async () => {
+    const { calls, router } = renderApp('/admin/groups', {
+      routes: {
+        'GET /api/admin/groups': groupList(),
+        'POST /api/admin/groups': authRequired,
+        'POST /api/auth/session/refresh': { status: 401, body: {} },
+      },
+    })
+    await screen.findByText('1〜20 件目 / 全 25 件')
+    await userEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
+    const dialog = await screen.findByRole('dialog', { name: 'グループを作る' })
+    await userEvent.type(within(dialog).getByLabelText('名前'), '総務')
+    await userEvent.click(within(dialog).getByRole('button', { name: '作る' }))
+    expect(await findHeading('ログイン')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'POST' && c.path === '/api/admin/groups')).toHaveLength(
+      1,
+    )
+    expect(refreshCalls(calls)).toHaveLength(1)
+  })
+
+  it('削除でログインが切れていて更新もできなければ、ログインの画面へ移る', async () => {
+    const { calls, router } = renderApp('/admin/groups', {
+      routes: {
+        'GET /api/admin/groups': groupList(),
+        'DELETE /api/admin/groups/3': authRequired,
+        'POST /api/auth/session/refresh': { status: 401, body: {} },
+      },
+    })
+    await screen.findByText('1〜20 件目 / 全 25 件')
+    await openMenu('グループ3', '削除')
+    const dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
+    expect(await findHeading('ログイン')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1)
+    expect(refreshCalls(calls)).toHaveLength(1)
+  })
+
+  it('削除が権限なし（ACCESS_DENIED）なら、シェルが権限の無い表示にし、確かめに知らせを出さない', async () => {
+    openAt('/admin/groups')
+    const { calls } = renderApp('/admin/groups', {
+      routes: {
+        'GET /api/admin/groups': groupList(),
+        'DELETE /api/admin/groups/3': accessDenied,
+        'POST /api/auth/session/refresh': refreshed,
+      },
+    })
+    await screen.findByText('1〜20 件目 / 全 25 件')
+    await openMenu('グループ3', '削除')
+    const dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
+    await expectShellForbidden(calls)
+    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(1)
+  })
+
+  it('名前の長さの境界（64 文字は送り、65 文字は送らない・コードポイントで数える）', async () => {
+    const { calls } = renderApp('/admin/groups', {
+      routes: {
+        'GET /api/admin/groups': groupList(),
+        'POST /api/admin/groups': (c) => ({
+          status: 201,
+          body: { groupId: 99, name: (c.body as { name: string }).name },
+        }),
+      },
+    })
+    await screen.findByText('1〜20 件目 / 全 25 件')
+    await userEvent.click(screen.getByRole('button', { name: 'グループを作る' }))
+    const dialog = await screen.findByRole('dialog', { name: 'グループを作る' })
+    const input = within(dialog).getByLabelText('名前')
+    // サロゲートペアの文字も 1 文字と数える（65 文字）
+    await userEvent.click(input)
+    await userEvent.paste('𠮷'.repeat(65))
+    expect(within(dialog).getByText('名前は 64 文字以内で入れてください。')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: '作る' }))
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    // 64 文字ちょうどは誤りにせず送る
+    await userEvent.clear(input)
+    await userEvent.paste('𠮷'.repeat(64))
+    expect(within(dialog).getByText('残り 0 文字')).toBeInTheDocument()
+    expect(
+      within(dialog).queryByText('名前は 64 文字以内で入れてください。'),
+    ).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: '作る' }))
+    expect(
+      await screen.findByText(`グループ「${'𠮷'.repeat(64)}」を作りました。`),
+    ).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([
+      { name: '𠮷'.repeat(64) },
+    ])
   })
 
   it('名前を変える', async () => {
@@ -285,10 +447,12 @@ describe('グループの一覧', () => {
     expect(
       await within(dialog).findByText('操作できませんでした。もう一度お試しください。'),
     ).toBeInTheDocument()
+    // ACCESS_DENIED でない 403 は前の文を残したまま確かめを開いておく
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
     await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
     await waitFor(() => expect(calls.filter((c) => c.method === 'DELETE').length).toBe(4))
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    // AUTHENTICATION_REQUIRED でない 401 は確かめを閉じるだけ
     reply = { status: 401, body: {} }
     await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
@@ -387,6 +551,125 @@ describe('ロールの一覧', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: '作る' }))
     expect(await screen.findByText('ロール「監査」を作りました。')).toBeInTheDocument()
   })
+
+  it('ロールを作る・名前を変える（名前の誤り・サーバーの誤り・変わらない）', async () => {
+    let create: Reply = { status: 400, body: { code: 'VALIDATION_FAILED' } }
+    let rename: Reply = { status: 409, body: { code: 'ROLE_NO_CHANGE' } }
+    const { calls } = renderApp('/admin/roles', {
+      routes: {
+        'GET /api/admin/roles': {
+          body: {
+            items: [{ roleId: 2, name: '閲覧', userCount: 0, groupCount: 0 }],
+            page: 1,
+            size: 20,
+            total: 1,
+          },
+        },
+        'POST /api/admin/roles': () => create,
+        'PUT /api/admin/roles/2': () => rename,
+      },
+    })
+    await screen.findByText('1〜1 件目 / 全 1 件')
+    await userEvent.click(screen.getByRole('button', { name: 'ロールを作る' }))
+    const dialog = await screen.findByRole('dialog', { name: 'ロールを作る' })
+    const input = within(dialog).getByLabelText('名前')
+    await userEvent.click(within(dialog).getByRole('button', { name: '作る' }))
+    expect(within(dialog).getByText('名前を入れてください。')).toBeInTheDocument()
+    await userEvent.click(input)
+    await userEvent.paste('あ'.repeat(65))
+    expect(within(dialog).getByText('名前は 64 文字以内で入れてください。')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: '作る' }))
+    await userEvent.clear(input)
+    await userEvent.type(input, 'a\u0007b')
+    expect(within(dialog).getByText('名前に改行などの制御文字は使えません。')).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: '作る' }))
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    await userEvent.clear(input)
+    await userEvent.type(input, ' 監査 ')
+    await userEvent.click(within(dialog).getByRole('button', { name: '作る' }))
+    expect(await within(dialog).findByText('名前を正しく入れてください。')).toBeInTheDocument()
+    create = { status: 409, body: { code: 'ROLE_BUSY' } }
+    await userEvent.click(within(dialog).getByRole('button', { name: '作る' }))
+    expect(
+      await within(dialog).findByText(
+        'ほかの操作と重なりました。少し待ってからもう一度お試しください。',
+      ),
+    ).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.body)).toEqual([
+      { name: '監査' },
+      { name: '監査' },
+    ])
+    await userEvent.click(within(dialog).getByRole('button', { name: 'やめる' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await openMenu('閲覧', '名前を変える')
+    const renameDialog = await screen.findByRole('dialog', { name: 'ロールの名前を変える' })
+    expect(within(renameDialog).getByLabelText('名前')).toHaveValue('閲覧')
+    await userEvent.click(within(renameDialog).getByRole('button', { name: '保存' }))
+    expect(await within(renameDialog).findByText('今と同じ名前です。')).toBeInTheDocument()
+    rename = { status: 409, body: { code: 'ROLE_NAME_DUPLICATE' } }
+    await userEvent.type(within(renameDialog).getByLabelText('名前'), '2')
+    await userEvent.click(within(renameDialog).getByRole('button', { name: '保存' }))
+    expect(
+      await within(renameDialog).findByText('同じ名前のロールがあります。'),
+    ).toBeInTheDocument()
+    rename = { status: 200, body: { roleId: 2, name: '閲覧2' } }
+    await userEvent.click(within(renameDialog).getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('ロールの名前を「閲覧2」に変えました。')).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([
+      { name: '閲覧' },
+      { name: '閲覧2' },
+      { name: '閲覧2' },
+    ])
+  })
+
+  it('ロールを削除する（失敗・無くなっていた・成功）', async () => {
+    let reply: Reply = { status: 500, body: {} }
+    const { calls } = renderApp('/admin/roles', {
+      routes: {
+        'GET /api/admin/roles': {
+          body: {
+            items: [{ roleId: 2, name: '閲覧', userCount: 0, groupCount: 0 }],
+            page: 1,
+            size: 20,
+            total: 1,
+          },
+        },
+        'DELETE /api/admin/roles/2': () => reply,
+      },
+    })
+    await screen.findByText('1〜1 件目 / 全 1 件')
+    const lists = () => calls.filter((c) => c.path === '/api/admin/roles?page=1').length
+    await openMenu('閲覧', '削除')
+    const dialog = await screen.findByRole('alertdialog', { name: 'ロールを削除する' })
+    await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
+    // 失敗は確かめの中に出し、確かめを開いたまま
+    expect(
+      await within(dialog).findByText('操作できませんでした。もう一度お試しください。'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+
+    // 無くなっていた（404）は確かめを閉じて一覧を読み直す
+    reply = { status: 404, body: { code: 'ROLE_NOT_FOUND' } }
+    const before = lists()
+    await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(lists()).toBe(before + 1))
+    expect(screen.queryByText(/削除しました/)).not.toBeInTheDocument()
+
+    reply = { status: 204 }
+    await openMenu('閲覧', '削除')
+    const again = await screen.findByRole('alertdialog')
+    await userEvent.click(within(again).getByRole('button', { name: '削除する' }))
+    expect(await screen.findByText('ロール「閲覧」を削除しました。')).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(lists()).toBe(before + 2))
+    expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.path)).toEqual([
+      '/api/admin/roles/2',
+      '/api/admin/roles/2',
+      '/api/admin/roles/2',
+    ])
+  })
 })
 
 const member = (userId: number, displayName: string, suspended = false) => ({
@@ -433,6 +716,9 @@ describe('グループの詳細', () => {
     await userEvent.click(screen.getByRole('button', { name: '名前を変える' }))
     const dialog = await screen.findByRole('dialog', { name: 'グループの名前を変える' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'やめる' }))
+    // やめると閉じて、名前を変えない
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
     await userEvent.click(screen.getByRole('button', { name: '名前を変える' }))
     const again = await screen.findByRole('dialog', { name: 'グループの名前を変える' })
     await userEvent.clear(within(again).getByLabelText('名前'))
@@ -441,7 +727,9 @@ describe('グループの詳細', () => {
     expect(
       await screen.findByText('グループの名前を「営業一部」に変えました。'),
     ).toBeInTheDocument()
-    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({ name: '営業一部' })
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([
+      { name: '営業一部' },
+    ])
   })
 
   it('メンバーを外す（ロールも外れる・結果のいろいろ）', async () => {
@@ -548,14 +836,29 @@ describe('グループの詳細', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: '検索' }))
     expect(await within(dialog).findByText('読み込めませんでした。')).toBeInTheDocument()
     expect(calls.at(-1)?.path).toBe('/api/admin/users?page=1')
+    const searches = () => calls.filter((c) => c.path.startsWith('/api/admin/users?'))
     await userEvent.click(query)
     await userEvent.paste('x'.repeat(255))
     await userEvent.click(within(dialog).getByRole('button', { name: '検索' }))
     expect(
       within(dialog).getByText('検索の文字は 254 文字以内で入れてください。'),
     ).toBeInTheDocument()
-    await userEvent.clear(query)
+    // 255 文字は送らない
+    expect(searches()).toHaveLength(1)
+    // 254 文字ちょうどは送る
     users = { body: { items: [], total: 0 } }
+    await userEvent.clear(query)
+    await userEvent.paste('x'.repeat(254))
+    await userEvent.click(within(dialog).getByRole('button', { name: '検索' }))
+    expect(await within(dialog).findByText('見つかりませんでした。')).toBeInTheDocument()
+    expect(
+      within(dialog).queryByText('検索の文字は 254 文字以内で入れてください。'),
+    ).not.toBeInTheDocument()
+    expect(searches().map((c) => c.path)).toEqual([
+      '/api/admin/users?page=1',
+      `/api/admin/users?page=1&q=${'x'.repeat(254)}`,
+    ])
+    await userEvent.clear(query)
     await userEvent.type(query, 'none')
     await userEvent.click(within(dialog).getByRole('button', { name: '検索' }))
     expect(await within(dialog).findByText('見つかりませんでした。')).toBeInTheDocument()

@@ -208,6 +208,91 @@ describe('定義が変わったとき（UI-407・UI-446）', () => {
     await waitFor(() => expect(count(calls, 'POST', '/api/tables/definition')).toBe(3))
     expect(await findHeading('品目: 1')).toBeInTheDocument()
   })
+
+  it('詳細の削除の 409 はダイアログを閉じ、定義と行を読み直して文を出す', async () => {
+    const { calls } = openWithToken('/tables/row?schema=s&table=items', {
+      'POST /api/tables/rows/delete': {
+        status: 409,
+        body: { code: 'BUSINESS_DEFINITION_CHANGED' },
+      },
+    })
+    expect(await findHeading('品目: 1')).toBeInTheDocument()
+    expect(screen.queryByText('表示の設定が変わりました。')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '削除' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(await screen.findByText('表示の設定が変わりました。')).toBeInTheDocument()
+    await waitFor(() => expect(count(calls, 'POST', '/api/tables/definition')).toBe(2))
+    await waitFor(() => expect(count(calls, 'POST', '/api/tables/rows/get')).toBe(2))
+    // 詳細の画面にとどまり、誤りの知らせは出さない
+    expect(await findHeading('品目: 1')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(count(calls, 'POST', '/api/tables/rows/delete')).toBe(1)
+  })
+
+  it('一覧の削除の 409 はダイアログを閉じ、定義を読み直して文を出す', async () => {
+    const { calls } = renderApp('/tables?schema=s&table=items', {
+      routes: routes({
+        'POST /api/tables/rows/delete': {
+          status: 409,
+          body: { code: 'BUSINESS_DEFINITION_CHANGED' },
+        },
+      }),
+    })
+    await screen.findByText('全 25 件（1〜2 件を表示）')
+    await userEvent.click(screen.getAllByRole('button', { name: /^操作:/ })[0])
+    await userEvent.click(await screen.findByText('削除'))
+    const dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(await screen.findByText('表示の設定が変わりました。')).toBeInTheDocument()
+    await waitFor(() => expect(count(calls, 'POST', '/api/tables/definition')).toBe(2))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('全 25 件（1〜2 件を表示）')).toBeInTheDocument()
+  })
+
+  it('更新の 409 は入力を残し、入力できなくなった項目だけを捨てて文を出す', async () => {
+    let definitions = 0
+    const changed: Definition = {
+      ...definition,
+      definitionId: otherId,
+      detailColumns: definition.detailColumns.map((c) =>
+        c.column === 'price' ? { ...c, editableOnUpdate: false } : c,
+      ),
+    }
+    let reply: unknown = { status: 409, body: { code: 'BUSINESS_DEFINITION_CHANGED' } }
+    const { calls } = openWithToken('/tables/edit?schema=s&table=items', {
+      'POST /api/tables/definition': () => ({ body: definitions++ === 0 ? definition : changed }),
+      'PATCH /api/tables/rows': () => reply as never,
+    })
+    expect(await findHeading('品目を更新: 1')).toBeInTheDocument()
+    await userEvent.clear(screen.getByLabelText(/^NAME/))
+    await userEvent.type(screen.getByLabelText(/^NAME/), '新しい')
+    await userEvent.clear(screen.getByLabelText(/^PRICE/))
+    await userEvent.type(screen.getByLabelText(/^PRICE/), '9.99')
+    await userEvent.click(screen.getByRole('button', { name: '保存' }))
+    expect(
+      await screen.findByText(/表示の設定が変わりました。入力できなくなった項目の変更は捨てました/),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(count(calls, 'POST', '/api/tables/definition')).toBe(2))
+    await waitFor(() => expect(screen.queryByLabelText(/^PRICE/)).not.toBeInTheDocument())
+    expect(screen.getByLabelText(/^NAME/)).toHaveValue('新しい')
+    expect(count(calls, 'PATCH', '/api/tables/rows')).toBe(1)
+    // 今の定義で、残した変更だけを送り直す
+    reply = { body: { definitionId: otherId } }
+    await userEvent.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('更新しました。')).toBeInTheDocument()
+    const sent = calls.filter((c) => c.method === 'PATCH' && c.path === '/api/tables/rows')
+    expect(sent.length).toBe(2)
+    expect(sent.at(-1)?.body).toEqual({
+      schema: 's',
+      table: 'items',
+      definitionId: otherId,
+      key: { id: '1' },
+      values: { name: '新しい' },
+    })
+  })
 })
 
 describe('403 でメニューと作業ロールを読み直す（UI-406）', () => {
@@ -219,7 +304,9 @@ describe('403 でメニューと作業ロールを読み直す（UI-406）', () 
     })
     expect(await findHeading(/このテーブルを見る権限がありません/)).toBeInTheDocument()
     await waitFor(() => expect(count(calls, 'GET', '/api/me/navigation')).toBe(2))
-    expect(count(calls, 'GET', '/api/me/work-role')).toBe(2)
+    await waitFor(() => expect(count(calls, 'GET', '/api/me/work-role')).toBe(2))
+    // 業務の 403 は管理の権限が無い表示（シェル）にしない
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
   })
 
   it('詳細', async () => {
@@ -228,6 +315,9 @@ describe('403 でメニューと作業ロールを読み直す（UI-406）', () 
     })
     expect(await findHeading(/このテーブルを見る権限がありません/)).toBeInTheDocument()
     await waitFor(() => expect(count(calls, 'GET', '/api/me/navigation')).toBe(2))
+    await waitFor(() => expect(count(calls, 'GET', '/api/me/work-role')).toBe(2))
+    // 業務の 403 は管理の権限が無い表示（シェル）にしない
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
   })
 
   it('更新の今の値', async () => {
@@ -236,6 +326,9 @@ describe('403 でメニューと作業ロールを読み直す（UI-406）', () 
     })
     expect(await findHeading(/このテーブルを見る権限がありません/)).toBeInTheDocument()
     await waitFor(() => expect(count(calls, 'GET', '/api/me/navigation')).toBe(2))
+    await waitFor(() => expect(count(calls, 'GET', '/api/me/work-role')).toBe(2))
+    // 業務の 403 は管理の権限が無い表示（シェル）にしない
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
   })
 
   it('保存', async () => {
@@ -248,6 +341,9 @@ describe('403 でメニューと作業ロールを読み直す（UI-406）', () 
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
     expect(await findHeading(/権限が変わったため、保存できませんでした/)).toBeInTheDocument()
     await waitFor(() => expect(count(calls, 'GET', '/api/me/navigation')).toBe(2))
+    await waitFor(() => expect(count(calls, 'GET', '/api/me/work-role')).toBe(2))
+    // 業務の 403 は管理の権限が無い表示（シェル）にしない
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
   })
 
   it('削除', async () => {
@@ -261,6 +357,9 @@ describe('403 でメニューと作業ロールを読み直す（UI-406）', () 
     await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
     expect(await findHeading(/このテーブルを見る権限がありません/)).toBeInTheDocument()
     await waitFor(() => expect(count(calls, 'GET', '/api/me/navigation')).toBe(2))
+    await waitFor(() => expect(count(calls, 'GET', '/api/me/work-role')).toBe(2))
+    // 業務の 403 は管理の権限が無い表示（シェル）にしない
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
   })
 })
 

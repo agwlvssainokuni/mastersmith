@@ -16,9 +16,17 @@
 
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
-import { findHeading, renderApp, type Handler, type Reply } from '../../test/harness'
+import {
+  findHeading,
+  normalUser,
+  renderApp,
+  session,
+  type Call,
+  type Handler,
+  type Reply,
+} from '../../test/harness'
 
 const invitation = (id: number, over: Record<string, unknown> = {}) => ({
   invitationId: id,
@@ -53,6 +61,42 @@ const list = (data: unknown = pageData()): Record<string, Handler> => ({
 const listCalls = (calls: { method: string; path: string }[]) =>
   calls.filter((c) => c.method === 'GET' && c.path.startsWith('/api/admin/invitations'))
 
+/** 管理の API の本当の 403（apiClient が /api/admin/ の下の ACCESS_DENIED をシェルへ知らせる）。 */
+const denied: Reply = { status: 403, body: { code: 'ACCESS_DENIED' } }
+
+/** 403 の後のセッションの読み直し（管理者でなくなった利用者を返す）。 */
+const refreshRoute: Record<string, Handler> = {
+  'POST /api/auth/session/refresh': { body: session(normalUser) },
+}
+
+const refreshCalls = (calls: Call[]) =>
+  calls.filter((c) => c.method === 'POST' && c.path === '/api/auth/session/refresh')
+
+/**
+ * シェルは 403 を受けた画面（window.location.pathname）が今の道と同じときだけ権限の無い表示に替えるため、
+ * テストではブラウザの道を開く道に合わせる。
+ */
+const openAt = (path: string) => window.history.replaceState(null, '', path)
+afterEach(() => window.history.replaceState(null, '', '/'))
+
+/** シェルが権限の無い表示に替え、セッションを読み直したこと。画面は自分の知らせを重ねて出さない。 */
+async function expectShellForbidden(calls: Call[]) {
+  expect(await screen.findByText('この画面を使う権限がありません')).toBeInTheDocument()
+  expect(screen.getAllByText('この画面を使う権限がありません')).toHaveLength(1)
+  expect(await findHeading('利用者の招待')).toBeInTheDocument()
+  await waitFor(() => expect(refreshCalls(calls)).toHaveLength(1))
+  // 読み直したセッションは管理者でないので、管理のメニューも消える
+  await waitFor(() =>
+    expect(screen.queryByRole('link', { name: '利用者の招待' })).not.toBeInTheDocument(),
+  )
+  expect(screen.queryByText('招待中の人を読み込んでいます')).not.toBeInTheDocument()
+  expect(screen.queryByText('招待中の人を読み込めませんでした。')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '招待する' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+}
+
 describe('利用者の招待の一覧', () => {
   it('一覧の表示と a11y', async () => {
     const { container } = renderApp('/admin/invitations', { routes: list() })
@@ -71,6 +115,9 @@ describe('利用者の招待の一覧', () => {
     expect(within(table).getAllByText('期限内').length).toBe(2)
     // 招待は使える（理由の知らせは出ない）
     expect(screen.queryByText(/招待を使えません/)).not.toBeInTheDocument()
+    // 1 ページだけなので［前へ］［次へ］は押せない見た目
+    expect(screen.getByRole('button', { name: '前へ' })).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: '次へ' })).toHaveAttribute('aria-disabled', 'true')
     expect(await axe(container)).toHaveNoViolations()
   })
 
@@ -174,6 +221,15 @@ describe('利用者の招待の一覧', () => {
         '招待のリンクに使うアプリの URL が設定されていません。運用者に設定を依頼してください。',
       ),
     ).toBeInTheDocument()
+    // 知らない理由（OTHER）は項目にしない（知っている2つだけを並べる）
+    const reasonList = screen
+      .getByText('メールの送り先が設定されていません。運用者に設定を依頼してください。')
+      .closest('ul') as HTMLElement
+    expect(within(reasonList).getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.queryByText('OTHER')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('必要な設定が足りません。運用者に設定を確かめてもらってください。'),
+    ).not.toBeInTheDocument()
   })
 
   it('知らない理由だけ', async () => {
@@ -200,13 +256,24 @@ describe('利用者の招待の一覧', () => {
     expect(screen.queryByText('招待中の人を読み込めませんでした。')).not.toBeInTheDocument()
   })
 
-  it('403 では失敗を出さない', async () => {
+  it('一覧の 403（ACCESS_DENIED）はシェルが権限の無い表示に替え、画面は失敗を出さない', async () => {
+    openAt('/admin/invitations')
+    const { calls } = renderApp('/admin/invitations', {
+      routes: { 'GET /api/admin/invitations': denied, ...refreshRoute },
+    })
+    await expectShellForbidden(calls)
+    expect(listCalls(calls)).toHaveLength(1)
+  })
+
+  it('ACCESS_DENIED でない 403 でも一覧の失敗を出さない', async () => {
     const { calls } = renderApp('/admin/invitations', {
       routes: { 'GET /api/admin/invitations': { status: 403, body: { code: 'FORBIDDEN' } } },
     })
     await waitFor(() => expect(listCalls(calls).length).toBe(1))
-    expect(screen.getByText('招待中の人を読み込んでいます')).toBeInTheDocument()
     expect(screen.queryByText('招待中の人を読み込めませんでした。')).not.toBeInTheDocument()
+    // シェルが扱う code ではないので、権限の無い表示もセッションの読み直しも無い
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
+    expect(refreshCalls(calls)).toHaveLength(0)
   })
 })
 
@@ -244,9 +311,12 @@ describe('利用者を招待する', () => {
     await waitFor(() => expect(listCalls(calls).length).toBe(2))
   })
 
-  it('作れたが送れなかった', async () => {
+  it.each([
+    ['送った結果の無い 201', {}],
+    ['送った結果が FAILED の 201', { sendResult: 'FAILED' }],
+  ])('作れたが送れなかった（%s）', async (_, body) => {
     renderApp('/admin/invitations', {
-      routes: { ...list(), 'POST /api/admin/invitations': { status: 201, body: {} } },
+      routes: { ...list(), 'POST /api/admin/invitations': { status: 201, body } },
     })
     await screen.findByText('user1@example.com')
     await userEvent.click(screen.getByRole('button', { name: '招待する' }))
@@ -339,7 +409,7 @@ describe('利用者を招待する', () => {
       ),
     ).toBeInTheDocument()
 
-    // 403 では何も出さない
+    // ACCESS_DENIED でない 403（シェルが扱わない）でも、画面は失敗を出さない
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
     await submit()
     await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument())
@@ -388,6 +458,55 @@ describe('利用者を招待する', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(open).toHaveFocus())
   })
+
+  it('送っている間はもう一度押しても送らない', async () => {
+    let release: () => void = () => {}
+    const { calls } = renderApp('/admin/invitations', {
+      routes: {
+        ...list(),
+        'POST /api/admin/invitations': { status: 201, body: { sendResult: 'SENT' } },
+      },
+    })
+    await screen.findByText('user1@example.com')
+    await userEvent.click(screen.getByRole('button', { name: '招待する' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('メールアドレス（必須）'), 'new@example.com')
+    // 招待の要求の応答を待たせる
+    const original = globalThis.fetch
+    globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((resolve) => {
+        release = () => {
+          globalThis.fetch = original
+          resolve(original(input, init))
+        }
+      })) as typeof fetch
+    await userEvent.click(within(dialog).getByRole('button', { name: '招待する' }))
+    const sending = await within(dialog).findByRole('button', { name: '送信しています' })
+    expect(sending).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(sending)
+    // 送信中は［やめる］でも閉じない
+    await userEvent.click(within(dialog).getByRole('button', { name: 'やめる' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    release()
+    expect(await screen.findByText('招待を送りました')).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1)
+  })
+
+  it('招待の 403（ACCESS_DENIED）はシェルが権限の無い表示に替え、ダイアログは失敗を出さない', async () => {
+    openAt('/admin/invitations')
+    const { calls } = renderApp('/admin/invitations', {
+      routes: { ...list(), 'POST /api/admin/invitations': denied, ...refreshRoute },
+    })
+    await screen.findByText('user1@example.com')
+    await userEvent.click(screen.getByRole('button', { name: '招待する' }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('メールアドレス（必須）'), 'new@example.com')
+    await userEvent.click(within(dialog).getByRole('button', { name: '招待する' }))
+    await expectShellForbidden(calls)
+    expect(
+      calls.filter((c) => c.method === 'POST' && c.path === '/api/admin/invitations'),
+    ).toHaveLength(1)
+  })
 })
 
 describe('招待の送り直し', () => {
@@ -419,6 +538,12 @@ describe('招待の送り直し', () => {
       ),
     ).toBeInTheDocument()
 
+    reply = { status: 500, body: {} }
+    await resend()
+    expect(
+      await screen.findByText('サーバーで問題が起きました。しばらくしてからやり直してください'),
+    ).toBeInTheDocument()
+
     reply = 'network'
     await resend()
     expect(
@@ -427,14 +552,27 @@ describe('招待の送り直し', () => {
       ),
     ).toBeInTheDocument()
 
+    // ACCESS_DENIED でない 403（シェルが扱わない）でも、画面は失敗を出さない
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
     await resend()
     await waitFor(() =>
-      expect(calls.filter((c) => c.path === '/api/admin/invitations/1/resend').length).toBe(5),
+      expect(calls.filter((c) => c.path === '/api/admin/invitations/1/resend').length).toBe(6),
     )
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     // 送り直しのたびに一覧を読み直す
-    await waitFor(() => expect(listCalls(calls).length).toBe(6))
+    await waitFor(() => expect(listCalls(calls).length).toBe(7))
+  })
+
+  it('送り直しの 403（ACCESS_DENIED）はシェルが権限の無い表示に替え、画面は失敗を出さない', async () => {
+    openAt('/admin/invitations')
+    const { calls } = renderApp('/admin/invitations', {
+      routes: { ...list(), 'POST /api/admin/invitations/1/resend': denied, ...refreshRoute },
+    })
+    await screen.findByText('user1@example.com')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'user1@example.com への招待を送り直す' }),
+    )
+    await expectShellForbidden(calls)
   })
 
   it('送り直しの間は他の行の送り直しを受け付けない', async () => {
@@ -521,9 +659,33 @@ describe('招待の取り消し', () => {
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '知らせを閉じる' }))
 
+    reply = 'network'
+    await cancelOnce()
+    expect(
+      await screen.findByText(
+        'サーバーにつながりませんでした。通信の状態を確かめてからやり直してください',
+      ),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '知らせを閉じる' }))
+
+    // ACCESS_DENIED でない 403（シェルが扱わない）でも、画面は失敗を出さない
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
     await cancelOnce()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('取り消しの 403（ACCESS_DENIED）はシェルが権限の無い表示に替え、画面は失敗を出さない', async () => {
+    openAt('/admin/invitations')
+    const { calls } = renderApp('/admin/invitations', {
+      routes: { ...list(), 'POST /api/admin/invitations/1/cancel': denied, ...refreshRoute },
+    })
+    await screen.findByText('user1@example.com')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'user1@example.com への招待を取り消す' }),
+    )
+    const dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: '取り消す' }))
+    await expectShellForbidden(calls)
   })
 
   it('取り消せたら前の失敗の知らせを消す', async () => {

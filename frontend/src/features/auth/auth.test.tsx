@@ -14,11 +14,20 @@
  * limitations under the License.
  */
 
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
-import { findHeading, normalUser, renderApp, session } from '../../test/harness'
+import { findHeading, normalUser, renderApp, session, type Handler } from '../../test/harness'
+
+const FAILED = 'メールアドレスまたはパスワードが正しくありません'
+const ERROR = 'ログインできませんでした。しばらくしてから、もう一度お試しください'
+
+async function fillLogin(email: string, password: string) {
+  await userEvent.type(await screen.findByLabelText('メールアドレス'), email)
+  await userEvent.type(screen.getByLabelText('パスワード'), password)
+  await userEvent.click(screen.getByRole('button', { name: 'ログイン' }))
+}
 
 describe('振り分けとログイン', () => {
   it('未ログインではログインへ移り、空の送信は止める', async () => {
@@ -27,8 +36,26 @@ describe('振り分けとログイン', () => {
     await userEvent.click(screen.getByRole('button', { name: 'ログイン' }))
     expect(screen.getByText('メールアドレスを入力してください')).toBeInTheDocument()
     expect(screen.getByText('パスワードを入力してください')).toBeInTheDocument()
+    expect(screen.getByLabelText('メールアドレス')).toHaveFocus()
     expect(calls.some((c) => c.path === '/api/auth/login')).toBe(false)
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('空白だけのメールアドレスは入力なしとし、パスワードだけ空でも送らない', async () => {
+    const { calls } = renderApp('/login', { session: null })
+    await userEvent.type(await screen.findByLabelText('メールアドレス'), '   ')
+    await userEvent.type(screen.getByLabelText('パスワード'), 'x')
+    await userEvent.click(screen.getByRole('button', { name: 'ログイン' }))
+    expect(screen.getByText('メールアドレスを入力してください')).toBeInTheDocument()
+    expect(screen.queryByText('パスワードを入力してください')).toBeNull()
+    await userEvent.clear(screen.getByLabelText('メールアドレス'))
+    await userEvent.type(screen.getByLabelText('メールアドレス'), 'a@example.com')
+    await userEvent.clear(screen.getByLabelText('パスワード'))
+    await userEvent.click(screen.getByRole('button', { name: 'ログイン' }))
+    expect(screen.queryByText('メールアドレスを入力してください')).toBeNull()
+    expect(screen.getByText('パスワードを入力してください')).toBeInTheDocument()
+    expect(screen.getByLabelText('パスワード')).toHaveFocus()
+    expect(calls.some((c) => c.path === '/api/auth/login')).toBe(false)
   })
 
   it('失敗の文を出し、パスワードを空にする', async () => {
@@ -36,32 +63,38 @@ describe('振り分けとログイン', () => {
       session: null,
       routes: { 'POST /api/auth/login': { status: 401, body: { code: 'AUTHENTICATION_FAILED' } } },
     })
-    await userEvent.type(await screen.findByLabelText('メールアドレス'), 'a@example.com')
-    await userEvent.type(screen.getByLabelText('パスワード'), 'wrong')
-    await userEvent.click(screen.getByRole('button', { name: 'ログイン' }))
-    expect(
-      await screen.findByText('メールアドレスまたはパスワードが正しくありません'),
-    ).toBeInTheDocument()
+    await fillLogin('a@example.com', 'wrong')
+    expect(await screen.findByText(FAILED)).toBeInTheDocument()
+    expect(screen.queryByText(ERROR)).toBeNull()
+    expect(screen.getByLabelText('パスワード')).toHaveValue('')
+    expect(screen.getByLabelText('メールアドレス')).toHaveValue('a@example.com')
+  })
+
+  it.each<[string, Handler]>([
+    ['通信の失敗', 'network'],
+    ['500', { status: 500, body: {} }],
+    ['401 でも AUTHENTICATION_FAILED でない', { status: 401, body: { code: 'OTHER' } }],
+    ['429', { status: 429, body: { code: 'TOO_MANY_REQUESTS' } }],
+  ])('通信の失敗とほかの失敗は別の文（%s）', async (_name, reply) => {
+    renderApp('/login', { session: null, routes: { 'POST /api/auth/login': reply } })
+    await fillLogin('a@example.com', 'x')
+    expect(await screen.findByText(ERROR)).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).toBeNull()
     expect(screen.getByLabelText('パスワード')).toHaveValue('')
   })
 
-  it('通信の失敗とほかの失敗は別の文', async () => {
-    renderApp('/login', { session: null, routes: { 'POST /api/auth/login': 'network' } })
-    await userEvent.type(await screen.findByLabelText('メールアドレス'), 'a@example.com')
-    await userEvent.type(screen.getByLabelText('パスワード'), 'x')
-    await userEvent.click(screen.getByRole('button', { name: 'ログイン' }))
-    expect(await screen.findByText(/ログインできませんでした/)).toBeInTheDocument()
-  })
-
   it('成功したらホームへ移る', async () => {
-    renderApp('/login', {
+    const { calls } = renderApp('/login', {
       session: null,
       routes: { 'POST /api/auth/login': { body: session(normalUser) } },
     })
-    await userEvent.type(await screen.findByLabelText('メールアドレス'), 'user@example.com')
-    await userEvent.type(screen.getByLabelText('パスワード'), 'pw')
-    await userEvent.click(screen.getByRole('button', { name: 'ログイン' }))
+    await fillLogin('user@example.com', 'pw')
     expect(await findHeading('ホーム')).toBeInTheDocument()
+    expect(calls.filter((c) => c.path === '/api/auth/login').map((c) => c.body)).toEqual([
+      { email: 'user@example.com', password: 'pw' },
+    ])
+    // ログインした人の名前でシェルを出す
+    expect(screen.getByRole('button', { name: /一般 花子のメニュー$/ })).toBeInTheDocument()
   })
 
   it('言語を切り替える', async () => {
@@ -150,10 +183,10 @@ describe('シェル', () => {
     const { calls } = renderApp('/', { routes: { 'PUT /api/me/work-role': { status: 204 } } })
     await userEvent.click(await screen.findByRole('button', { name: '作業ロール: 営業' }))
     await userEvent.click(await screen.findByText('閲覧'))
-    await waitFor(() =>
-      expect(calls.some((c) => c.method === 'PUT' && c.path === '/api/me/work-role')).toBe(true),
-    )
     expect(await screen.findByText('作業ロールを閲覧に切り替えました')).toBeInTheDocument()
+    expect(
+      calls.filter((c) => c.method === 'PUT' && c.path === '/api/me/work-role').map((c) => c.body),
+    ).toEqual([{ roleId: 2 }])
   })
 
   it('作業ロールの切り替えの拒否', async () => {
@@ -181,7 +214,7 @@ describe('登録', () => {
   })
 
   it('確かめ・フォームの誤り・完了', async () => {
-    const { calls } = renderApp('/register#token=abc', {
+    const { container, calls } = renderApp('/register#token=abc', {
       session: null,
       routes: {
         'POST /api/registration/verify': { body: { email: 'new@example.com', language: 'en' } },
@@ -191,24 +224,55 @@ describe('登録', () => {
     expect(await findHeading('Complete your registration')).toBeInTheDocument()
     const name = await screen.findByLabelText(/^Name/)
     expect(name).toHaveValue('new@example.com')
-    await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'short')
+    expect(calls.find((c) => c.path === '/api/registration/verify')?.body).toEqual({
+      token: 'abc',
+    })
+    expect(await axe(container)).toHaveNoViolations()
+    const completes = () => calls.filter((c) => c.path === '/api/registration/complete')
+    // 11 文字は短い
+    await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'short-pw-11')
     await userEvent.click(screen.getByRole('button', { name: 'Complete registration' }))
     expect(screen.getByText('Enter a password of at least 12 characters')).toBeInTheDocument()
+    expect(completes()).toHaveLength(0)
+    // 12 文字でも確かめが違えば送らない
     await userEvent.clear(screen.getByLabelText('Password', { exact: true }))
-    await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'long-password-123')
-    await userEvent.type(screen.getByLabelText('Password (confirmation)'), 'long-password-123')
+    await userEvent.type(screen.getByLabelText('Password', { exact: true }), 'long-pass-12')
+    await userEvent.type(screen.getByLabelText('Password (confirmation)'), 'long-pass-13')
     await userEvent.click(screen.getByRole('button', { name: 'Complete registration' }))
+    expect(screen.queryByText('Enter a password of at least 12 characters')).toBeNull()
+    expect(screen.getByText('The passwords do not match')).toBeInTheDocument()
+    expect(completes()).toHaveLength(0)
+    await userEvent.clear(screen.getByLabelText('Password (confirmation)'))
+    await userEvent.type(screen.getByLabelText('Password (confirmation)'), 'long-pass-12')
+    await userEvent.click(screen.getByRole('button', { name: 'Complete registration' }))
+    // 完了するとログインの画面へ移り、メールアドレスを入れておく
     expect(
       await screen.findByText('Registration is complete. Log in with the password you set.'),
     ).toBeInTheDocument()
-    expect(calls.find((c) => c.path === '/api/registration/complete')?.body).toMatchObject({
-      token: 'abc',
-      language: 'en',
-    })
+    expect(await findHeading('Sign in')).toBeInTheDocument()
+    expect(screen.getByLabelText('Email address')).toHaveValue('new@example.com')
+    expect(completes().map((c) => c.body)).toEqual([
+      {
+        token: 'abc',
+        displayName: 'new@example.com',
+        password: 'long-pass-12',
+        passwordConfirmation: 'long-pass-12',
+        language: 'en',
+        theme: 'system',
+        fontSize: 'md',
+      },
+    ])
   })
 
   it('ログイン中に開いた', async () => {
-    renderApp('/register', { routes: { 'POST /api/auth/session/logout': { status: 204 } } })
+    const { calls } = renderApp('/register', {
+      routes: { 'POST /api/auth/session/logout': { status: 204 } },
+    })
     expect(await screen.findByText(/ログインしたままです/)).toBeInTheDocument()
+    // ログアウトして続けると、リンクを確かめる（ここではトークンが無いので使えないリンク）
+    await userEvent.click(screen.getByRole('button', { name: 'ログアウトして続ける' }))
+    expect(await screen.findByText(/このリンクは使えません/)).toBeInTheDocument()
+    expect(calls.filter((c) => c.path === '/api/auth/session/logout')).toHaveLength(1)
+    expect(calls.some((c) => c.path === '/api/registration/verify')).toBe(false)
   })
 })

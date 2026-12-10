@@ -16,10 +16,17 @@
 
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 import { holdFetch } from '../../shared/admin/testHelpers'
-import { findHeading, renderApp, type Handler } from '../../test/harness'
+import {
+  findHeading,
+  normalUser,
+  renderApp,
+  session,
+  type Call,
+  type Handler,
+} from '../../test/harness'
 
 const user = (userId: number, extra: Record<string, unknown> = {}) => ({
   userId,
@@ -57,6 +64,18 @@ const routes = (extra: Record<string, Handler> = {}): Record<string, Handler> =>
 const listCalls = (calls: { method: string; path: string }[]) =>
   calls.filter((c) => c.method === 'GET' && c.path.startsWith('/api/admin/users?'))
 
+const refreshCalls = (calls: Call[]) =>
+  calls.filter((c) => c.method === 'POST' && c.path === '/api/auth/session/refresh')
+
+/** シェルの「権限が無い」の扱いは今の道（window.location）で決まるので、開く道に合わせる。 */
+function atAdminUsers() {
+  window.history.replaceState(null, '', '/admin/users')
+}
+
+afterEach(() => {
+  window.history.replaceState(null, '', '/')
+})
+
 async function openMenu(name: string) {
   await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^操作: ${name}`) }))
 }
@@ -74,16 +93,22 @@ describe('利用者の管理', () => {
     expect(screen.getByText(/^2026-04-02 12:04 \S+ まで$/)).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
     // ページ送り
+    // 1 ページ目の「前へ」は送らない
     await userEvent.click(screen.getByRole('button', { name: '前へ' }))
     await userEvent.click(screen.getByRole('button', { name: '次へ' }))
-    await waitFor(() => expect(listCalls(calls).at(-1)?.path).toBe('/api/admin/users?page=2'))
     expect(await screen.findByText('2 / 2ページ（全25件）')).toBeInTheDocument()
+    expect(listCalls(calls).map((c) => c.path)).toEqual([
+      '/api/admin/users?page=1',
+      '/api/admin/users?page=2',
+    ])
     // 検索（長すぎる文字・送信・クリア）
     const box = screen.getByRole('textbox', { name: /検索/ })
     await userEvent.click(box)
     await userEvent.paste('あ'.repeat(255))
     await userEvent.click(screen.getByRole('button', { name: '検索' }))
     expect(await screen.findByText('検索の文字は 254 文字までにしてください。')).toBeInTheDocument()
+    // 長すぎる検索は送らない
+    expect(listCalls(calls).length).toBe(2)
     await userEvent.clear(box)
     await userEvent.type(box, '  太郎 ')
     await userEvent.click(screen.getByRole('button', { name: '検索' }))
@@ -156,6 +181,15 @@ describe('利用者の管理', () => {
     await openMenu('管理 太郎')
     expect(await screen.findByText('自分自身の印は外せません')).toBeInTheDocument()
     expect(screen.getByText('自分自身は止められません')).toBeInTheDocument()
+    // 理由を出した項目は押せない
+    expect(screen.getByRole('menuitem', { name: /管理者の印を外す/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    expect(screen.getByRole('menuitem', { name: /利用を止める/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
     await userEvent.keyboard('{Escape}')
 
     const steps: [string, string, string, string, string][] = [
@@ -183,6 +217,7 @@ describe('利用者の管理', () => {
         'revoke-admin',
       ],
     ]
+    let listsBefore = listCalls(calls).length
     for (const [name, item, submit, done, op] of steps) {
       await openMenu(name)
       await userEvent.click(await screen.findByText(item))
@@ -190,8 +225,13 @@ describe('利用者の管理', () => {
       expect(within(dialog).getByText(new RegExp(`対象: ${name}`))).toBeInTheDocument()
       await userEvent.click(within(dialog).getByRole('button', { name: submit }))
       expect(await screen.findByText(done)).toBeInTheDocument()
-      expect(calls.some((c) => c.method === 'POST' && c.path.endsWith(`/${op}`))).toBe(true)
+      const posts = calls.filter((c) => c.method === 'POST')
+      expect(posts.at(-1)?.path).toBe(`/api/admin/users/${name.split(' ')[1]}/${op}`)
+      expect(posts.at(-1)?.body).toBeUndefined()
       await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      // 成功の後に一覧を読み直す
+      await waitFor(() => expect(listCalls(calls).length).toBe(listsBefore + 1))
+      listsBefore += 1
     }
     // やめると送らない
     const before = calls.length
@@ -235,11 +275,70 @@ describe('利用者の管理', () => {
     reply = 'network'
     await revoke()
     expect(await screen.findByText(/操作を完了できませんでした/)).toBeInTheDocument()
-    // 403 は知らせを出さない（シェルが扱う）
+    // ACCESS_DENIED でない 403 は、画面は code によらず知らせず、シェルも扱わない
     await userEvent.click(screen.getByRole('button', { name: '知らせを閉じる' }))
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
     await revoke()
     expect(screen.queryByText(/操作を完了できませんでした/)).not.toBeInTheDocument()
+    expect(screen.queryByText('この画面を使う権限がありません')).not.toBeInTheDocument()
+    expect(screen.getByText('1〜4 件目 / 全 25 件')).toBeInTheDocument()
+  })
+
+  it('一覧の 403（ACCESS_DENIED）はシェルが権限の無い表示に替え、ログインの状態を読み直す', async () => {
+    atAdminUsers()
+    const { calls } = renderApp('/admin/users', {
+      routes: {
+        'GET /api/admin/users': { status: 403, body: { code: 'ACCESS_DENIED' } },
+        'POST /api/auth/session/refresh': { body: session(normalUser) },
+      },
+    })
+    expect(await screen.findByText('この画面を使う権限がありません')).toBeInTheDocument()
+    expect(await findHeading('利用者の管理')).toBeInTheDocument()
+    await waitFor(() => expect(refreshCalls(calls).length).toBe(1))
+    // 画面の失敗の知らせを重ねて出さない
+    expect(screen.queryByText(/利用者の一覧を読み込めませんでした。/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: /検索/ })).not.toBeInTheDocument()
+    expect(listCalls(calls).length).toBe(1)
+  })
+
+  it('操作の 403（ACCESS_DENIED）はシェルが権限の無い表示に替え、画面は知らせない', async () => {
+    atAdminUsers()
+    const { calls } = renderApp('/admin/users', {
+      routes: routes({
+        'POST /api/admin/users/4/revoke-admin': { status: 403, body: { code: 'ACCESS_DENIED' } },
+        'POST /api/auth/session/refresh': { body: session(normalUser) },
+      }),
+    })
+    await screen.findByText('1〜4 件目 / 全 25 件')
+    await openMenu('利用者 4')
+    await userEvent.click(await screen.findByText('管理者の印を外す'))
+    const dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: '印を外す' }))
+    expect(await screen.findByText('この画面を使う権限がありません')).toBeInTheDocument()
+    expect(await findHeading('利用者の管理')).toBeInTheDocument()
+    await waitFor(() => expect(refreshCalls(calls).length).toBe(1))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.queryByText(/操作を完了できませんでした/)).not.toBeInTheDocument()
+    expect(screen.queryByText('1〜4 件目 / 全 25 件')).not.toBeInTheDocument()
+  })
+
+  it('氏名の保存の 403（ACCESS_DENIED）はシェルが権限の無い表示に替え、ダイアログは知らせない', async () => {
+    atAdminUsers()
+    const { calls } = renderApp('/admin/users', {
+      routes: routes({
+        'PUT /api/admin/users/4/profile': { status: 403, body: { code: 'ACCESS_DENIED' } },
+        'POST /api/auth/session/refresh': { body: session(normalUser) },
+      }),
+    })
+    await screen.findByText('1〜4 件目 / 全 25 件')
+    await openMenu('利用者 4')
+    await userEvent.click(await screen.findByText('氏名・言語を直す'))
+    const dialog = await screen.findByRole('dialog', { name: '氏名と言語を直す' })
+    await userEvent.click(within(dialog).getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('この画面を使う権限がありません')).toBeInTheDocument()
+    await waitFor(() => expect(refreshCalls(calls).length).toBe(1))
+    expect(screen.queryByRole('dialog', { name: '氏名と言語を直す' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/保存できませんでした。/)).not.toBeInTheDocument()
   })
 
   it('氏名と言語を直す', async () => {
@@ -298,6 +397,7 @@ describe('利用者の管理', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
     // 自分自身を直すとシェルの名前も変わる
+    expect(screen.getByRole('button', { name: /管理 太郎のメニュー$/ })).toBeInTheDocument()
     await openMenu('管理 太郎')
     await userEvent.click(await screen.findByText('氏名・言語を直す'))
     const own = await screen.findByRole('dialog', { name: '氏名と言語を直す' })
@@ -307,6 +407,11 @@ describe('利用者の管理', () => {
     await userEvent.click(within(own).getByRole('button', { name: '保存' }))
     expect(await screen.findByText('管理 次郎さんの氏名と言語を直しました')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    const ownPut = calls.filter((c) => c.method === 'PUT').at(-1)
+    expect(ownPut?.path).toBe('/api/admin/users/1/profile')
+    expect(ownPut?.body).toEqual({ displayName: '管理 次郎', language: 'ja' })
+    expect(screen.getByRole('button', { name: /管理 次郎のメニュー$/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /管理 太郎のメニュー$/ })).not.toBeInTheDocument()
 
     // 自分の言語を変えたら、送った言語で知らせる
     await openMenu('管理 太郎')
@@ -317,6 +422,8 @@ describe('利用者の管理', () => {
     expect(
       await screen.findByText('Updated the name and language of 管理 太郎'),
     ).toBeInTheDocument()
+    // 自分の言語を変えると画面の言語も変わる
+    expect(await findHeading('Users')).toBeInTheDocument()
   })
 
   it('読み直しの間は「読み込んでいます…」で、検索・ページ送りを捨てる', async () => {

@@ -16,10 +16,17 @@
 
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 import { holdFetch, hurrySlow } from '../../shared/admin/testHelpers'
-import { findHeading, renderApp, type Handler, type Reply } from '../../test/harness'
+import {
+  findHeading,
+  renderApp,
+  session,
+  type Call,
+  type Handler,
+  type Reply,
+} from '../../test/harness'
 
 const node = (over: Record<string, unknown>) => ({
   schemaName: 'sales',
@@ -69,6 +76,18 @@ const memoColumn = node({
 })
 
 const P = '/api/admin/roles/1/permissions'
+
+/** 管理の API の権限が無い応答（シェルが権限の無い表示にし、ログイン状態を読み直す。UI-041）。 */
+const accessDenied: Reply = { status: 403, body: { code: 'ACCESS_DENIED' } }
+/** ログイン状態の読み直し（管理者のまま）。 */
+const refreshed: Reply = { body: session() }
+
+const refreshCalls = (calls: Call[]) =>
+  calls.filter((c) => c.method === 'POST' && c.path === '/api/auth/session/refresh')
+
+/** シェルは 403 を受けた画面（window.location.pathname）が今の道と同じときだけ権限の無い表示に替えるため、ブラウザの道を合わせる。 */
+const openAt = (path: string) => window.history.replaceState(null, '', path)
+afterEach(() => window.history.replaceState(null, '', '/'))
 
 function roleRoutes(extra: Record<string, Handler> = {}): Record<string, Handler> {
   return {
@@ -123,6 +142,10 @@ describe('ロールの詳細（権限の設定）', () => {
     expect(await screen.findByText('READ（テーブル 品目 から継承）')).toBeInTheDocument()
     expect(screen.getByText('この設定は今の DSL に無いため使われていません。')).toBeInTheDocument()
     expect(screen.getByText('変更はありません')).toBeInTheDocument()
+    // カラムは主権限だけ（CREATE・DELETE は無い）
+    expect(screen.getByLabelText('単価の主権限')).toBeInTheDocument()
+    expect(screen.queryByLabelText('単価の CREATE')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('単価の DELETE')).not.toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
 
     await userEvent.selectOptions(screen.getByLabelText('品目の主権限'), 'FULL')
@@ -173,10 +196,15 @@ describe('ロールの詳細（権限の設定）', () => {
     await saveAndSee('ほかの操作と重なりました。少し待ってからもう一度お試しください。')
     reply = 'network'
     await saveAndSee('操作できませんでした。もう一度お試しください。')
+    // ACCESS_DENIED でない 403（シェルは扱わない）は知らせを出さず、未保存の変更を残す
+    await userEvent.click(screen.getByRole('button', { name: '知らせを閉じる' }))
     reply = { status: 403, body: { code: 'FORBIDDEN' } }
     const puts = calls.filter((c) => c.method === 'PUT').length
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(calls.filter((c) => c.method === 'PUT').length).toBe(puts + 1))
+    await waitFor(() => expect(screen.getByRole('button', { name: '保存' })).toHaveFocus())
+    expect(screen.queryByRole('button', { name: '知らせを閉じる' })).not.toBeInTheDocument()
+    expect(screen.getByText('保存していない変更: 1 件')).toBeInTheDocument()
     reply = { status: 409, body: { code: 'ROLE_NO_CHANGE' } }
     await saveAndSee('変わる点がありませんでした。')
     expect(await screen.findByText('変更はありません')).toBeInTheDocument()
@@ -223,6 +251,54 @@ describe('ロールの詳細（権限の設定）', () => {
     ).toBeInTheDocument()
     expect(await screen.findByText('保存していない変更: 1 件')).toBeInTheDocument()
     expect(screen.queryByLabelText('単価の主権限')).not.toBeInTheDocument()
+    // 残る対象（品目）の変更はそのまま
+    expect(screen.getByLabelText('品目の主権限')).toHaveValue('FULL')
+  })
+
+  it('CREATE を不可・DELETE を可にして保存する', async () => {
+    const { calls } = renderApp('/admin/roles/1', {
+      routes: roleRoutes({ [`PUT ${P}`]: { status: 204 } }),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: '販売' }))
+    await screen.findByRole('heading', { name: 'スキーマの設定: 販売' })
+    await userEvent.selectOptions(screen.getByLabelText('販売の CREATE'), 'false')
+    await userEvent.selectOptions(screen.getByLabelText('販売の DELETE'), 'true')
+    expect(screen.getByText('保存していない変更: 1 件')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('保存しました。')).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([
+      {
+        scope: { schemaName: 'sales' },
+        entries: [{ schemaName: 'sales', main: null, create: false, delete: true }],
+      },
+    ])
+  })
+
+  it('保存が権限なし（ACCESS_DENIED）なら、シェルが権限の無い表示にし、画面の知らせは出さない', async () => {
+    openAt('/admin/roles/1')
+    const { calls } = renderApp('/admin/roles/1', {
+      routes: roleRoutes({
+        [`PUT ${P}`]: accessDenied,
+        'POST /api/auth/session/refresh': refreshed,
+      }),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: '販売' }))
+    await userEvent.selectOptions(await screen.findByLabelText('販売の主権限'), 'READ')
+    await userEvent.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('この画面を使う権限がありません')).toBeInTheDocument()
+    expect(screen.getAllByText('この画面を使う権限がありません')).toHaveLength(1)
+    expect(await findHeading('ロール')).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: '権限の設定' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('操作できませんでした。もう一度お試しください。'),
+    ).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([
+      {
+        scope: { schemaName: 'sales' },
+        entries: [{ schemaName: 'sales', main: 'READ', create: null, delete: null }],
+      },
+    ])
+    await waitFor(() => expect(refreshCalls(calls)).toHaveLength(1))
   })
 
   it('スキーマの権限を保存し、継承の表示を見る', async () => {
@@ -486,6 +562,23 @@ describe('ロールの詳細（割り当て）', () => {
         'GET /api/admin/users/2/roles': {
           body: [{ roleId: 1, name: '営業', sources: [DIRECT, { type: 'GROUP' }] }],
         },
+        'DELETE /api/admin/roles/1/assignments/users/2': { status: 204 },
+      }),
+    })
+    await userEvent.click(await screen.findByRole('button', { name: '鈴木 次郎を外す' }))
+    expect(await screen.findByText('鈴木 次郎さんから営業を外しました。')).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.path)).toEqual([
+      '/api/admin/roles/1/assignments/users/2',
+    ])
+  })
+
+  it('利用者を外すのが ACCESS_DENIED でない 403 なら、知らせを出さない', async () => {
+    const { calls } = renderApp('/admin/roles/1/assignments', {
+      routes: assignRoutes({
+        'GET /api/admin/users/2/roles': {
+          body: [{ roleId: 1, name: '営業', sources: [DIRECT, { type: 'GROUP' }] }],
+        },
         'DELETE /api/admin/roles/1/assignments/users/2': { status: 403, body: { code: 'X' } },
       }),
     })
@@ -493,10 +586,12 @@ describe('ロールの詳細（割り当て）', () => {
     await waitFor(() =>
       expect(calls.some((c) => c.path === '/api/admin/roles/1/assignments/users/2')).toBe(true),
     )
+    // 外した後の読み直しを待ってから、知らせが無いことを見る
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === '/api/admin/roles/1/assignments')).toHaveLength(2),
+    )
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(
-      screen.queryByText('操作できませんでした。もう一度お試しください。'),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '知らせを閉じる' })).not.toBeInTheDocument()
   })
 
   it('グループを外す', async () => {
@@ -585,6 +680,37 @@ describe('ロールの詳細（割り当て）', () => {
     ).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('利用者を足すの検索（長すぎる・読めない・見つからない）', async () => {
+    let users: Reply = { status: 500, body: {} }
+    const { calls } = renderApp('/admin/roles/1/assignments', {
+      routes: assignRoutes({ 'GET /api/admin/users': () => users }),
+    })
+    await screen.findByText('山田 一郎')
+    await userEvent.click(screen.getByRole('button', { name: '利用者を足す' }))
+    const dialog = await screen.findByRole('dialog', { name: '利用者を足す' })
+    const searches = () => calls.filter((c) => c.path.startsWith('/api/admin/users?'))
+    await userEvent.click(within(dialog).getByRole('button', { name: '検索' }))
+    expect(await within(dialog).findByText('読み込めませんでした。')).toBeInTheDocument()
+    const query = within(dialog).getByLabelText('氏名かメールアドレス')
+    await userEvent.click(query)
+    await userEvent.paste('x'.repeat(255))
+    await userEvent.click(within(dialog).getByRole('button', { name: '検索' }))
+    expect(
+      within(dialog).getByText('検索の文字は 254 文字以内で入れてください。'),
+    ).toBeInTheDocument()
+    expect(searches()).toHaveLength(1)
+    users = { body: { items: [], total: 0 } }
+    await userEvent.clear(query)
+    await userEvent.type(query, 'none')
+    await userEvent.click(within(dialog).getByRole('button', { name: '検索' }))
+    expect(await within(dialog).findByText('見つかりませんでした。')).toBeInTheDocument()
+    expect(searches().map((c) => c.path)).toEqual([
+      '/api/admin/users?page=1',
+      '/api/admin/users?page=1&q=none',
+    ])
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
   })
 
   it('グループを足す（ページを送る）', async () => {

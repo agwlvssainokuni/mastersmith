@@ -46,6 +46,12 @@ const routes = (extra: Record<string, Handler> = {}): Record<string, Handler> =>
   ...extra,
 })
 
+const searches = (calls: { path: string }[]) =>
+  calls.filter((c) => c.path === '/api/tables/rows/search').length
+
+const rowWrites = (calls: { method: string; path: string }[]) =>
+  calls.filter((c) => c.path === '/api/tables/rows' && c.method !== 'GET').length
+
 describe('業務データの一覧', () => {
   it('表・件数・並べ替え・ページ・検索', async () => {
     const { container, calls } = renderApp('/tables?schema=s&table=items', { routes: routes() })
@@ -78,17 +84,20 @@ describe('業務データの一覧', () => {
         page: 1,
       }),
     )
-    // 検索の確かめ
+    // 検索の確かめ（誤りがあれば一覧の要求を送らない）
+    await waitFor(() => expect(searches(calls)).toBe(4))
     await userEvent.type(screen.getByLabelText('IDの下限'), '10')
     await userEvent.type(screen.getByLabelText('IDの上限'), '5')
     await userEvent.click(screen.getByRole('button', { name: '検索' }))
     expect(await screen.findByText('下限が上限より大きくなっています。')).toBeInTheDocument()
+    expect(searches(calls)).toBe(4)
     await userEvent.clear(screen.getByLabelText('IDの上限'))
     await userEvent.type(screen.getByLabelText('IDの上限'), 'x')
     await userEvent.click(screen.getByRole('button', { name: '検索' }))
     expect(
       await screen.findByText('値を読めませんでした。形を確かめてください。'),
     ).toBeInTheDocument()
+    expect(searches(calls)).toBe(4)
     await userEvent.clear(screen.getByLabelText('IDの上限'))
     await userEvent.type(screen.getByLabelText('IDの上限'), '20')
     await userEvent.type(screen.getByLabelText('ATの下限'), '2026-04-01 00:00:00')
@@ -119,16 +128,22 @@ describe('業務データの一覧', () => {
     })
     await userEvent.click(await screen.findByRole('link', { name: '詳細: 品目 1' }))
     expect(await findHeading('品目: 1')).toBeInTheDocument()
+    expect(searches(calls)).toBe(1)
     expect(screen.getByText('長いため先頭だけを表示しています')).toBeInTheDocument()
     expect(screen.getByText('はい')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '削除' }))
     const dialog = await screen.findByRole('alertdialog')
     await userEvent.click(within(dialog).getByRole('button', { name: '削除する' }))
     expect(await screen.findByText('削除しました。')).toBeInTheDocument()
-    expect(calls.find((c) => c.path === '/api/tables/rows/delete')?.body).toMatchObject({
+    expect(calls.find((c) => c.path === '/api/tables/rows/delete')?.body).toEqual({
+      schema: 's',
+      table: 'items',
+      definitionId: definition.definitionId,
       key: { id: '1' },
     })
     expect(await findHeading('品目')).toBeInTheDocument()
+    // 一覧へ戻って読み直す
+    await waitFor(() => expect(searches(calls)).toBe(2))
   })
 
   it('削除の拒否と分からない結果', async () => {
@@ -157,6 +172,7 @@ describe('業務データの一覧', () => {
       await within(dialog).findByText('削除されていません。時間をおいてやり直してください。'),
     ).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole('button', { name: 'やめる' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   })
 
   it('開けないときの表示', async () => {
@@ -219,7 +235,7 @@ describe('業務データの一覧', () => {
 
 describe('業務データの作成・更新', () => {
   it('作成の確かめと保存', async () => {
-    const { calls } = renderApp('/tables/new?schema=s&table=items', {
+    const { calls, container } = renderApp('/tables/new?schema=s&table=items', {
       routes: routes({
         'POST /api/tables/rows': {
           status: 201,
@@ -228,8 +244,10 @@ describe('業務データの作成・更新', () => {
       }),
     })
     expect(await findHeading('品目を作成')).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
     expect(await screen.findByText('2 件の入力を確かめてください')).toBeInTheDocument()
+    expect(rowWrites(calls)).toBe(0)
     await userEvent.type(screen.getByLabelText(/^ID/), '5000')
     await userEvent.type(screen.getByLabelText(/^NAME/), 'a')
     await userEvent.type(screen.getByLabelText(/^PRICE/), '123456.7')
@@ -239,6 +257,7 @@ describe('業務データの作成・更新', () => {
     expect(screen.getByText('短すぎます。')).toBeInTheDocument()
     expect(screen.getByText('桁が多すぎます。')).toBeInTheDocument()
     expect(screen.getByText('日時を YYYY-MM-DD HH:mm:ss の形で入れてください')).toBeInTheDocument()
+    expect(rowWrites(calls)).toBe(0)
     await userEvent.clear(screen.getByLabelText(/^ID/))
     await userEvent.type(screen.getByLabelText(/^ID/), '5')
     await userEvent.type(screen.getByLabelText(/^NAME/), 'bc')
@@ -265,9 +284,11 @@ describe('業務データの作成・更新', () => {
     expect(await screen.findByDisplayValue('佐藤 (8)')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
     expect(await screen.findByText('作成しました。')).toBeInTheDocument()
-    expect(
-      calls.find((c) => c.method === 'POST' && c.path === '/api/tables/rows')?.body,
-    ).toMatchObject({
+    // 入れていない項目（memo・secret・day）は送らない
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/api/tables/rows')?.body).toEqual({
+      schema: 's',
+      table: 'items',
+      definitionId: definition.definitionId,
       values: {
         id: '5',
         name: 'abc',
@@ -290,7 +311,7 @@ describe('業務データの作成・更新', () => {
         fieldErrors: [{ field: 'name', reason: 'DUPLICATE' }],
       },
     }
-    renderApp('/tables/new?schema=s&table=items', {
+    const { calls } = renderApp('/tables/new?schema=s&table=items', {
       routes: routes({ 'POST /api/tables/rows': () => reply as never }),
     })
     await findHeading('品目を作成')
@@ -329,7 +350,10 @@ describe('業務データの作成・更新', () => {
     expect(await screen.findByText('保存されたか分かりません。')).toBeInTheDocument()
     await save()
     const resend = await screen.findByRole('alertdialog', { name: '保存済みかもしれません' })
+    const sentBefore = rowWrites(calls)
     await userEvent.click(within(resend).getByRole('button', { name: 'やめる' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(rowWrites(calls)).toBe(sentBefore)
     reply = { status: 403, body: { code: 'ACCESS_DENIED' } }
     await save()
     await userEvent.click(await screen.findByRole('button', { name: 'もう一度送る' }))
@@ -342,7 +366,7 @@ describe('業務データの作成・更新', () => {
     // 印はログインと作業ロールの世代（最初は 0:0）に結びつく
     resetMemory('0:0')
     const token = putRowToken('s', 'items', { id: '1' })
-    const { calls } = renderApp('/tables/edit?schema=s&table=items', {
+    const { calls, container } = renderApp('/tables/edit?schema=s&table=items', {
       state: { rowToken: token },
       routes: routes({
         'PATCH /api/tables/rows': { body: { definitionId: definition.definitionId } },
@@ -351,14 +375,20 @@ describe('業務データの作成・更新', () => {
     expect(await findHeading('品目を更新: 1')).toBeInTheDocument()
     expect(await screen.findByDisplayValue('山田 (7)')).toBeInTheDocument()
     expect(screen.getByText('参照先を読む権限がないため変更できません')).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
     expect(await screen.findByText('変えた項目がありません。')).toBeInTheDocument()
+    expect(rowWrites(calls)).toBe(0)
     await userEvent.clear(screen.getByLabelText(/^NAME/))
     await userEvent.type(screen.getByLabelText(/^NAME/), '新しい')
     await userEvent.click(screen.getByRole('button', { name: 'クリア（OWNER）' }))
     await userEvent.click(screen.getByRole('button', { name: '保存' }))
     expect(await screen.findByText('更新しました。')).toBeInTheDocument()
-    expect(calls.find((c) => c.method === 'PATCH')?.body).toMatchObject({
+    // 変えていない項目（price・kind など）は送らない
+    expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({
+      schema: 's',
+      table: 'items',
+      definitionId: definition.definitionId,
       key: { id: '1' },
       values: { name: '新しい', owner: null },
     })

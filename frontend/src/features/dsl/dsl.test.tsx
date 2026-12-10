@@ -18,7 +18,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import { findHeading, renderApp, type Handler, type Reply } from '../../test/harness'
+import { findHeading, renderApp, session, type Handler, type Reply } from '../../test/harness'
 
 const HASH_A = 'a'.repeat(64)
 const HASH_B = 'b'.repeat(64)
@@ -110,6 +110,11 @@ const history = [
   },
 ]
 
+/** 管理の API の権限が無い応答（シェルが権限の無い表示にし、ログイン状態を読み直す。UI-041）。 */
+const accessDenied: Reply = { status: 403, body: { code: 'ACCESS_DENIED' } }
+/** ログイン状態の読み直し（管理者のまま）。 */
+const refreshed: Reply = { body: session() }
+
 const invalid = (errors: unknown[], total?: number) => ({
   status: 422,
   body: { code: 'DSL_INVALID', errors, ...(total === undefined ? {} : { total }) },
@@ -140,7 +145,11 @@ beforeEach(() => {
 
 afterEach(() => {
   clickSpy.mockRestore()
+  window.history.replaceState(null, '', '/')
 })
+
+/** シェルは 403 を受けた画面（window.location.pathname）が今の道と同じときだけ権限の無い表示に替えるため、ブラウザの道を合わせる。 */
+const openAtDsl = () => window.history.replaceState(null, '', '/admin/dsl')
 
 describe('DSL の状態とプレビュー', () => {
   it('状態・要約・違い・警告・メニューを示し、開け閉めできる', async () => {
@@ -339,15 +348,31 @@ describe('適用と破棄', () => {
   it('警告が無いときの適用の確かめ', async () => {
     renderApp('/admin/dsl', {
       routes: routes({
-        'GET /api/admin/dsl/preview': {
-          body: { ...previewData, warnings: [previewData.warnings[1]] },
-        },
+        'GET /api/admin/dsl/preview': { body: { ...previewData, warnings: [] } },
       }),
     })
     await screen.findByText(/検証を通りました/)
     await userEvent.click(button('適用する'))
     const dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText('ありません')).toBeInTheDocument()
+    expect(within(dialog).queryByText(/対象DB との食い違い \d+件/)).not.toBeInTheDocument()
+  })
+
+  it('対象DB と照合できない旨（TARGET_）だけなら、適用の確かめの食い違いは数えない', async () => {
+    renderApp('/admin/dsl', {
+      routes: routes({
+        'GET /api/admin/dsl/preview': {
+          body: { ...previewData, warnings: [previewData.warnings[1]] },
+        },
+      }),
+    })
+    await screen.findByText(/検証を通りました/)
+    // プレビューの側では照合できなかった旨を出す
+    expect(screen.getByText(/対象DB と照合できませんでした/)).toBeInTheDocument()
+    await userEvent.click(button('適用する'))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText('ありません')).toBeInTheDocument()
+    expect(within(dialog).queryByText(/対象DB との食い違い \d+件/)).not.toBeInTheDocument()
   })
 
   it('適用の失敗（置き換え・破棄・サーバー・権限）', async () => {
@@ -396,12 +421,59 @@ describe('適用と破棄', () => {
     await applyOnce()
     expect(await screen.findByText(/サーバーで問題が起きました/)).toBeInTheDocument()
 
-    // 権限が無い（画面の知らせは出さない）
+    // ACCESS_DENIED でない 403（シェルは扱わない）でも画面の知らせは出さない
     applyReply = { status: 403, body: {} }
     await userEvent.click(button('知らせを閉じる'))
     await applyOnce()
     expect(screen.queryByText(/サーバーで問題が起きました/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '知らせを閉じる' })).not.toBeInTheDocument()
     expect(calls.filter((c) => c.path === '/api/admin/dsl/apply')).toHaveLength(4)
+  })
+
+  it('適用が権限なし（ACCESS_DENIED）なら、シェルが権限の無い表示にし、画面の知らせは出さない', async () => {
+    openAtDsl()
+    const { calls } = renderApp('/admin/dsl', {
+      routes: routes({
+        'POST /api/admin/dsl/apply': accessDenied,
+        'POST /api/auth/session/refresh': refreshed,
+      }),
+    })
+    await screen.findByText(/検証を通りました/)
+    await userEvent.click(button('適用する'))
+    const dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: '適用する' }))
+    expect(await screen.findByText('この画面を使う権限がありません')).toBeInTheDocument()
+    expect(await findHeading('DSL')).toBeInTheDocument()
+    // DSL の画面は消え、確かめも知らせも残らない
+    expect(screen.queryByRole('tab', { name: 'プレビュー' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '知らせを閉じる' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/操作を受け付けられませんでした/)).not.toBeInTheDocument()
+    expect(calls.filter((c) => c.path === '/api/admin/dsl/apply').map((c) => c.body)).toEqual([
+      { previewId: 'p1' },
+    ])
+    // ログイン状態を読み直す
+    await waitFor(() =>
+      expect(calls.filter((c) => c.path === '/api/auth/session/refresh')).toHaveLength(1),
+    )
+  })
+
+  it('適用でログインが切れていて更新もできなければ、ログインの画面へ移る', async () => {
+    const { calls, router } = renderApp('/admin/dsl', {
+      routes: routes({
+        'POST /api/admin/dsl/apply': { status: 401, body: { code: 'AUTHENTICATION_REQUIRED' } },
+        'POST /api/auth/session/refresh': { status: 401, body: {} },
+      }),
+    })
+    await screen.findByText(/検証を通りました/)
+    await userEvent.click(button('適用する'))
+    const dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: '適用する' }))
+    expect(await findHeading('ログイン')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    // 更新できなければ送り直さない
+    expect(calls.filter((c) => c.path === '/api/admin/dsl/apply')).toHaveLength(1)
+    expect(calls.filter((c) => c.path === '/api/auth/session/refresh')).toHaveLength(1)
   })
 
   it('破棄をやめる・破棄の失敗', async () => {
@@ -578,9 +650,12 @@ describe('DSL の投入', () => {
     expect(screen.getByText('ファイルが選ばれていません')).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
 
-    // 選ばずに投入
+    const posts = () => calls.filter((c) => c.method === 'POST')
+
+    // 選ばずに投入（送らない）
     await userEvent.click(button('投入する'))
     expect(screen.getByText('ファイルを選ぶか、貼り付けてください')).toBeInTheDocument()
+    expect(posts()).toHaveLength(0)
 
     // 大きすぎるファイル
     const input = container.querySelector('input[type="file"]') as HTMLInputElement
@@ -589,6 +664,7 @@ describe('DSL の投入', () => {
     await userEvent.upload(input, big)
     await userEvent.click(button('投入する'))
     expect(screen.getByText(/ファイルが 10MB を超えています/)).toBeInTheDocument()
+    expect(posts()).toHaveLength(0)
 
     // 読めないファイル
     const broken = new File(['x'], 'broken.yaml')
@@ -596,6 +672,7 @@ describe('DSL の投入', () => {
     await userEvent.upload(input, broken)
     await userEvent.click(button('投入する'))
     expect(await screen.findByText(/ファイルを読み込めませんでした/)).toBeInTheDocument()
+    expect(posts()).toHaveLength(0)
 
     // サーバーが受け付けない（1件の制限の誤り）
     const file = new File(['version: 2\n'], 'dsl.yaml', { type: 'application/yaml' })
@@ -604,7 +681,8 @@ describe('DSL の投入', () => {
     await userEvent.click(button('投入する'))
     expect(await screen.findByText('DSL を受け付けていません。')).toBeInTheDocument()
     expect(screen.getByText('大きさ')).toBeInTheDocument()
-    const post = calls.find((c) => c.method === 'POST')
+    expect(posts()).toHaveLength(1)
+    const post = posts()[0]
     expect(post?.path).toBe('/api/admin/dsl/preview?source=UPLOAD')
     expect(post?.body).toBe('version: 2\n')
     expect(post?.headers['Content-Type']).toBe('application/yaml')
@@ -629,10 +707,13 @@ describe('DSL の投入', () => {
 
     await userEvent.click(button('投入する'))
     expect(screen.getByText('ファイルを選ぶか、貼り付けてください')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
 
     fireEvent.change(area, { target: { value: 'a'.repeat(10_485_761) } })
     await userEvent.click(button('投入する'))
     expect(screen.getByText(/貼り付けた DSL が 10MB を超えています/)).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST')).toBe(false)
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
 
     fireEvent.change(area, { target: { value: 'version: 2' } })
     await userEvent.click(button('投入する'))
