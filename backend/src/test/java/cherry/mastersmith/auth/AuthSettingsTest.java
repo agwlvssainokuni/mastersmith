@@ -45,9 +45,11 @@ class AuthSettingsTest {
     @Test
     void requiresSigningKeyOfAtLeast32Bytes() {
         assertThatThrownBy(() -> new AuthSettings(props("", 5, 12)))
+                .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("MASTERSMITH_AUTH_SIGNING_KEY");
         String short31 = key(31);
         assertThatThrownBy(() -> new AuthSettings(props(short31, 5, 12)))
+                .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("32")
                 .satisfies(e -> assertThat(e.getMessage()).doesNotContain(short31));
         assertThatThrownBy(() -> new AuthSettings(props("not base64!", 5, 12)))
@@ -57,8 +59,21 @@ class AuthSettingsTest {
 
     @Test
     void rejectsOutOfRangeValues() {
-        assertThatThrownBy(() -> new AuthSettings(props(key(32), 0, 12))).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> new AuthSettings(props(key(32), 5, 3))).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> new AuthSettings(props(key(32), 5, 32))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new AuthSettings(props(key(32), 0, 12)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("MASTERSMITH_AUTH_LOCK_THRESHOLD");
+        assertThatThrownBy(() -> new AuthSettings(props(key(32), 5, 3)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("MASTERSMITH_AUTH_PASSWORD_BCRYPT_COST");
+        assertThatThrownBy(() -> new AuthSettings(props(key(32), 5, 32)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("MASTERSMITH_AUTH_PASSWORD_BCRYPT_COST");
+    }
+
+    @Test
+    void acceptsBoundaryValues() {
+        assertThat(new AuthSettings(props(key(32), 1, 12)).lockThreshold()).isEqualTo(1);
+        assertThat(new AuthSettings(props(key(32), 5, 4)).bcryptCost()).isEqualTo(4);
+        assertThat(new AuthSettings(props(key(32), 5, 31)).bcryptCost()).isEqualTo(31);
     }
 }

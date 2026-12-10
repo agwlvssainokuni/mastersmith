@@ -37,6 +37,10 @@ class EmailAndPasswordRulesTest {
         assertThat((local242 + "@example.com").length()).isEqualTo(254);
         assertThat(EmailAddresses.violation(local242 + "@example.com")).isNull();
         assertThat(EmailAddresses.violation("a" + local242 + "@example.com")).isEqualTo("TOO_LONG");
+        // 複数の誤りを持つ値は、先に判定する誤りになる（改行 → 長さ → 形）
+        assertThat(EmailAddresses.violation("user@example.com\r")).isEqualTo("INVALID_CHARACTER");
+        assertThat(EmailAddresses.violation("a".repeat(300) + "\n")).isEqualTo("INVALID_CHARACTER");
+        assertThat(EmailAddresses.violation("a".repeat(250) + "@example")).isEqualTo("TOO_LONG");
     }
 
     @Test
