@@ -94,30 +94,30 @@
 
 ### frontend
 
-テストファイル 20、テスト 190、列 579、`[要確認]` 22。
+テストファイル 20、テスト 236、列 744、`[要確認]` 12。
 
 | 場所 | テストファイル | 種別 | テスト | 列 | 要確認 |
 | :--- | :--- | :--- | ---: | ---: | ---: |
-| `e2e` | [a11y.e2e.ts](frontend/e2e/a11y.e2e.md) | E2E | 2 | 19 | 0 |
-| `e2e` | [auth.e2e.ts](frontend/e2e/auth.e2e.md) | E2E | 2 | 3 | 0 |
+| `e2e` | [a11y.e2e.ts](frontend/e2e/a11y.e2e.md) | E2E | 3 | 25 | 0 |
+| `e2e` | [auth.e2e.ts](frontend/e2e/auth.e2e.md) | E2E | 2 | 5 | 0 |
 | `e2e` | [business.e2e.ts](frontend/e2e/business.e2e.md) | E2E | 2 | 6 | 0 |
 | `e2e` | [invitation.e2e.ts](frontend/e2e/invitation.e2e.md) | E2E | 1 | 3 | 0 |
-| `src/app` | [basics.test.ts](frontend/src/app/basics.test.md) | 単体 | 6 | 31 | 1 |
-| `src/app/shell` | [shell.test.tsx](frontend/src/app/shell/shell.test.md) | 単体 | 7 | 8 | 0 |
-| `src/features/auth` | [auth.test.tsx](frontend/src/features/auth/auth.test.md) | 単体 | 15 | 17 | 0 |
-| `src/features/dsl` | [dsl.test.tsx](frontend/src/features/dsl/dsl.test.md) | 単体 | 19 | 53 | 2 |
-| `src/features/invitation` | [invitation.test.tsx](frontend/src/features/invitation/invitation.test.md) | 単体 | 19 | 40 | 3 |
-| `src/features/preferences` | [preferences.test.tsx](frontend/src/features/preferences/preferences.test.md) | 単体 | 9 | 23 | 1 |
-| `src/features/registration` | [registration.test.tsx](frontend/src/features/registration/registration.test.md) | 単体 | 1 | 2 | 1 |
-| `src/features/roleadmin` | [groups.test.tsx](frontend/src/features/roleadmin/groups.test.md) | 単体 | 17 | 67 | 2 |
-| `src/features/roleadmin` | [roles.test.tsx](frontend/src/features/roleadmin/roles.test.md) | 単体 | 16 | 61 | 1 |
-| `src/features/roletransfer` | [roletransfer.test.tsx](frontend/src/features/roletransfer/roletransfer.test.md) | 単体 | 10 | 35 | 2 |
-| `src/features/tables` | [search.test.ts](frontend/src/features/tables/search.test.md) | 単体 | 4 | 38 | 2 |
-| `src/features/tables` | [tables-behaviors.test.tsx](frontend/src/features/tables/tables-behaviors.test.md) | 単体 | 26 | 37 | 2 |
-| `src/features/tables` | [tables-pages.test.tsx](frontend/src/features/tables/tables-pages.test.md) | 単体 | 9 | 43 | 2 |
-| `src/features/tables` | [tables.test.ts](frontend/src/features/tables/tables.test.md) | 単体 | 4 | 25 | 1 |
-| `src/features/useradmin` | [useradmin.test.tsx](frontend/src/features/useradmin/useradmin.test.md) | 単体 | 9 | 38 | 1 |
-| `src/shared/api` | [apiClient.test.ts](frontend/src/shared/api/apiClient.test.md) | 単体 | 12 | 30 | 1 |
+| `src/app` | [basics.test.ts](frontend/src/app/basics.test.md) | 単体 | 7 | 44 | 1 |
+| `src/app/shell` | [shell.test.tsx](frontend/src/app/shell/shell.test.md) | 単体 | 10 | 18 | 0 |
+| `src/features/auth` | [auth.test.tsx](frontend/src/features/auth/auth.test.md) | 単体 | 15 | 24 | 0 |
+| `src/features/dsl` | [dsl.test.tsx](frontend/src/features/dsl/dsl.test.md) | 単体 | 22 | 56 | 1 |
+| `src/features/invitation` | [invitation.test.tsx](frontend/src/features/invitation/invitation.test.md) | 単体 | 24 | 49 | 1 |
+| `src/features/preferences` | [preferences.test.tsx](frontend/src/features/preferences/preferences.test.md) | 単体 | 10 | 26 | 2 |
+| `src/features/registration` | [registration.test.tsx](frontend/src/features/registration/registration.test.md) | 単体 | 3 | 8 | 0 |
+| `src/features/roleadmin` | [groups.test.tsx](frontend/src/features/roleadmin/groups.test.md) | 単体 | 24 | 83 | 1 |
+| `src/features/roleadmin` | [roles.test.tsx](frontend/src/features/roleadmin/roles.test.md) | 単体 | 20 | 67 | 0 |
+| `src/features/roletransfer` | [roletransfer.test.tsx](frontend/src/features/roletransfer/roletransfer.test.md) | 単体 | 12 | 41 | 1 |
+| `src/features/tables` | [search.test.ts](frontend/src/features/tables/search.test.md) | 単体 | 6 | 63 | 2 |
+| `src/features/tables` | [tables-behaviors.test.tsx](frontend/src/features/tables/tables-behaviors.test.md) | 単体 | 29 | 40 | 0 |
+| `src/features/tables` | [tables-pages.test.tsx](frontend/src/features/tables/tables-pages.test.md) | 単体 | 9 | 43 | 0 |
+| `src/features/tables` | [tables.test.ts](frontend/src/features/tables/tables.test.md) | 単体 | 10 | 61 | 1 |
+| `src/features/useradmin` | [useradmin.test.tsx](frontend/src/features/useradmin/useradmin.test.md) | 単体 | 12 | 41 | 1 |
+| `src/shared/api` | [apiClient.test.ts](frontend/src/shared/api/apiClient.test.md) | 単体 | 15 | 41 | 1 |
 
 ## 作ってみて分かったこと
 
@@ -142,10 +142,19 @@ PCLを作って見つけたテストの弱いところは、次のように直�
 - 自分への `reset-login-failures` が `SELF_OPERATION` ではなく `USER_ADMIN_NO_CHANGE` になる。
 - `RoleTransferIT` は、書き出しが全ロールを出すため、準備でロール・権限・割り当てを全部消している（同じ Spring の文脈を使うほかのテストに影響しうる）。
 
-### frontend（まだ直していないもの）
+### frontend（直したもの）
 
-- **403 の扱い**: 招待・利用者の管理・権限の受け渡し・DSL・ロール・グループの「403 はシェルが扱う」のテストは、どれも `code: 'FORBIDDEN'` の応答で試している。シェルが扱うのは `/api/admin/` の 403 `ACCESS_DENIED` だけなので、本当の 403 の流れを確かめていない。一覧の 403 の後に「読み込んでいます」のまま残ることを期待どおりとしているテストもある。
-- **送った要求の確かめが緩い**: 更新は変えた項目だけを送ることを `toMatchObject` で比べているため、変えていない項目を送らないことを確かめていない。入力の誤りで要求を送らないことを、直接には確かめていないテストが多い。
-- **名前より確かめが弱いもの**: E2E の「誤ったパスワードでは入れない」が未登録のメールアドレスで試している、「通信の失敗とほかの失敗は別の文」が片方の文しか見ていない、「自分自身を直すとシェルの名前も変わる」が知らせの文しか見ていない、DSL の「警告が無いとき」のデータに警告が1件残っている。
-- **確かめていない経路**: 更新（PATCH）の 409 の扱い、ロールの削除、401 でログインの画面へ移ること、作成・更新の画面の axe、英語の画面の axe、境界の値（名前の 64・65 文字、検索の 254 文字など）。
-- **E2E の後片付け**: 業務データ・招待の E2E は作ったデータを消さない（名前に時刻を入れて重ならないようにしている）。a11y はサーバーに保存した表示の設定を戻さない。
+- **403 の試し方**: 「403 はシェルが扱う」のテストを、シェルが実際に扱う形（`/api/admin/` の下の 403 `ACCESS_DENIED`）で試すようにした。シェルが権限の無い表示を1つだけ出し、ログインの状態を読み直し、画面が自分の知らせを重ねないことを確かめる。シェルはブラウザの道と振り分けの道が同じときだけ表示を替えるので、テストでは道をそろえている。`FORBIDDEN` のテストは「シェルが扱わない 403 でも画面は知らせない」の確かめとして残した。
+- **送った要求**: 作成・更新・保存の本文を `toEqual` でちょうど比べ、変えていない項目を送らないことを確かめる。入力の誤りで要求を送らないことを、モックの呼ばれ方で直接確かめる。
+- **名前より確かめが弱かったもの**: E2E の「誤ったパスワードでは入れない」を登録済みの利用者で試す、「通信の失敗とほかの失敗は別の文」を4つの組で確かめる、「自分自身を直すとシェルの名前も変わる」を上の帯の名前で確かめる、DSL の「警告が無いとき」のデータを警告 0 件にした。
+- **足した経路**: 更新（PATCH）と削除の 409、ロールの削除、401 でログインの画面へ移ること、作成・更新・登録の画面の axe、英語の画面の axe と横のはみ出し、境界の値（名前の 64・65 文字、検索の 254・255 文字）、登録の完了の失敗の出し分け、値の書式・読み取りの関数の抜け。
+- **E2E の後片付け**: 業務データの E2E は作った行を消し、招待の E2E は残った招待を取り消して登録した利用者を停止にする。a11y は表示の設定を元に戻す。
+- **見つけて直した本体の不具合**: 英語・幅 360px の利用者の管理などの一覧で、表の横送りの囲み（`.ms-scroll`）が位置の基準でなかったため、表の中の読み上げ用の文字（絶対配置）が切り取りから抜けてページを 71px 押し広げていた（UI-901）。囲みに `position: relative` を足して直した。
+
+### frontend（本体が怪しい・仕様の判断が要るため、確かめを足していないもの）
+
+- 一覧が `ACCESS_DENIED` でない 403、または道が違うときに「読み込んでいます」のまま残る（招待・利用者・グループの一覧）。
+- 日付の読み取り（`readable`）が実在しない日（`2026-02-30`）を受け付ける。年 1 の近くの日時が飛ぶ時刻として扱われる。
+- `TIME_TZ` を文字の順で比べるため、時差が違うと時点の順にならない。
+- 表示の設定のテーマの項目の誤り（`theme: INVALID_VALUE`）が、画面のどこにも出ない。言語を English に変えて保存すると「保存しました」が日本語で出る。
+- 権限の受け渡しの書き出しのファイル名で `filename*` を使わない。DSL の適用の確かめで `TARGET_` の警告を食い違いに数えない。
